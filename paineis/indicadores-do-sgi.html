@@ -589,7 +589,7 @@ const BLOCOS=[
   {k:'add',l:'Indicadores adicionais (ATA)',ic:'➕',fonte:''}
 ];
 const CAD={d:'Diário',s:'Semanal',m:'Mensal',t:'Trimestral',a:'Anual'};
-function noPer(d,P){return !!d&&d>=P.ini&&d<=P.fim}
+function noPer(d,P){return !!d&&d>=P.ini&&d<=P.fim&&(!P.ok||P.ok(d))}
 function cdOk(v){return bate(S.f.cd,v)}
 const IND=[
   /* ---- RNC ---- */
@@ -685,8 +685,14 @@ const STC={verde:{l:'No alvo',c:'#0E8A7D',bg:'#DDF1EE',tx:'#0A5E55'},amarelo:{l:
 const DADO={ok:'Calculado',est:'Estimado',sem:'Sem dado no Qualiex'};
 
 /* ============================ CÁLCULO ============================ */
-function periodo(){const y=+(lista(S.f.ano)?lista(S.f.ano)[0]:S.f.ano)||HOJE.getFullYear(),m=+(lista(S.f.mes)?lista(S.f.mes)[0]:S.f.mes)||0;
-  if(m)return {ini:new Date(y,m-1,1),fim:new Date(y,m,0),txt:MESL[m-1]+' de '+y,y,m};return {ini:new Date(y,0,1),fim:new Date(y,11,31),txt:'ano de '+y+(y===HOJE.getFullYear()?' (até hoje)':''),y,m:0}}
+function periodo(){
+  const vals=k=>{const l=lista(S.f[k]);return (l||(S.f[k]?[S.f[k]]:[])).map(Number).filter(Boolean)};
+  let A=vals('ano');if(!A.length)A=[HOJE.getFullYear()];A.sort((a,b)=>a-b);const M=vals('mes').sort((a,b)=>a-b);
+  const y=A[A.length-1],m=M.length?M[M.length-1]:0,As=new Set(A),Ms=new Set(M);
+  const ini=new Date(A[0],M.length?M[0]-1:0,1),fim=M.length?new Date(y,m,0):new Date(y,11,31);
+  const txt=(M.length?(M.length===1?MESL[M[0]-1]:M.map(x=>MESN[x-1]).join(', '))+' de ':'')+(A.length>2?A[0]+' a '+y:A.join(' e '))+(!M.length&&A.length===1&&y===HOJE.getFullYear()?' (até hoje)':'');
+  return {ini,fim,txt,y,m,ok:d=>As.has(d.getFullYear())&&(!M.length||Ms.has(d.getMonth()+1))};
+}
 function meses12(P){const o=[],ref=P.m?new Date(P.y,P.m-1,1):new Date(Math.min(new Date(P.y,11,1).getTime(),new Date(HOJE.getFullYear(),HOJE.getMonth(),1).getTime()));for(let i=11;i>=0;i--){const d=new Date(ref.getFullYear(),ref.getMonth()-i,1);o.push({k:mkD(d),ini:d,fim:new Date(d.getFullYear(),d.getMonth()+1,0)})}return o}
 function fonteOk(i){const b=BLOCOS.find(x=>x.k===i.b),fk=i.fonte||(b&&b.fonte);if(!fk)return false;const f=S.fontes[fk];return f&&(f.st==='ok'||f.st==='demo')}
 function calc(){
@@ -856,7 +862,7 @@ function render(){
 function montarFiltros(){
   const anos=new Set([HOJE.getFullYear()]);S.rnc.forEach(r=>anos.add(r.emissao.getFullYear()));S.aud.forEach(a=>anos.add(a.dt.getFullYear()));
   const A=[...anos].filter(y=>y>2000&&y<=HOJE.getFullYear()+1).sort((a,b)=>b-a);
-  $('fAno').innerHTML=A.map(y=>'<option value="'+y+'">'+y+'</option>').join('');$('fAno').value=lista(S.f.ano)?lista(S.f.ano)[0]:S.f.ano;
+  $('fAno').innerHTML='<option value="">Ano atual</option>'+A.map(y=>'<option value="'+y+'">'+y+'</option>').join('');$('fAno').value=lista(S.f.ano)?'':(S.f.ano||'');
   $('fMes').value=lista(S.f.mes)?'':(S.f.mes||'');
   const cds=[...new Set(S.rnc.map(r=>r.cd).concat(S.aud.map(a=>a.gp)))].filter(Boolean).sort();
   $('fCd').innerHTML='<option value="">Todos</option>'+cds.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');$('fCd').value=lista(S.f.cd)?'':(S.f.cd||'');
@@ -1065,7 +1071,7 @@ addEventListener('message',e=>{const d=e.data||{};if(d.bi==='filtros-ler'&&e.sou
 function cbxLista(v){if(v==null||v==='')return null;const s=String(v);if(s.charAt(0)==='['){try{const a=JSON.parse(s);if(Array.isArray(a))return a.map(String)}catch(e){}}return null}
 function mv(fv,v){const L=cbxLista(fv),um=x=>{const a=String(x),b=String(v==null?'':v);return a===b||(a!==''&&b!==''&&!isNaN(a)&&!isNaN(b)&&+a===+b)};return L?L.some(um):um(fv)}
 function temAlgum(set,fv){const L=cbxLista(fv);return L?L.some(x=>set.has(x)):set.has(fv)}
-window.CBX_ESTADO={fCd:()=>S.f.cd,fSt:()=>S.f.st};
+window.CBX_ESTADO={'data-f:*':true};
 (function(){
   const nrm=s=>String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
   const ec=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
