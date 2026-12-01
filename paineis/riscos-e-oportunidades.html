@@ -554,10 +554,10 @@ const lnk=(u,t)=>u?'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(t)
 function matriz(L){
   const ks=['Alta','Média','Baixa'],m={};L.forEach(r=>{if(!r.ine||!CRIT[r.cur]||r.cur==='Sem análise')return;const k=r.ine+'|'+r.cur;m[k]=(m[k]||0)+1});
   const mx=Math.max(1,...Object.values(m));
-  let h='<div class="tw"><table class="mtz"><thead><tr><th>Inerente ↓ · Atual →</th>'+ks.map(k=>'<th class="num">'+pCrit(k)+'</th>').join('')+'</tr></thead><tbody>';
+  let h='<div class="tw"><table class="mtz"><thead><tr><th>1ª análise ↓ · Atual →</th>'+ks.map(k=>'<th class="num">'+pCrit(k)+'</th>').join('')+'</tr></thead><tbody>';
   ks.forEach(i=>{h+='<tr><td>'+pCrit(i)+'</td>'+ks.map(c=>{const n=m[i+'|'+c]||0,ok=CRIT[c].o>CRIT[i].o,ig=c===i,cor=ok?'14,138,125':ig?'91,123,214':'192,48,79';
-    return '<td class="num" style="background:rgba('+cor+','+(n?.12+.55*n/mx:0)+');font-weight:700;font-size:16px" title="Inerente '+i+' → atual '+c+': '+n+' riscos'+(ok?' (o tratamento reduziu)':ig?' (sem mudança)':' (piorou)')+'">'+(n||'')+'</td>'}).join('')+'</tr>'});
-  return h+'</tbody></table></div><p style="margin:6px 0 0;font-size:11.5px;color:#4B586F">Verde: o tratamento reduziu a criticidade · azul: continuou igual · vermelho: ficou maior que a inerente.</p>';
+    return '<td class="num" style="background:rgba('+cor+','+(n?.12+.55*n/mx:0)+');font-weight:700;font-size:16px" title="1ª análise '+i+' → atual '+c+': '+n+' riscos'+(ok?' (baixou)':ig?' (sem mudança)':' (piorou)')+'">'+(n||'')+'</td>'}).join('')+'</tr>'});
+  return h+'</tbody></table></div><p style="margin:6px 0 0;font-size:11.5px;color:#4B586F">Verde: a criticidade baixou desde a 1ª análise · azul: continuou igual · vermelho: subiu. (No Qualiex, a "criticidade inerente" é o resultado da 1ª análise do risco.)</p>';
 }
 
 /* ============================ TELAS ============================ */
@@ -584,7 +584,7 @@ function vGeral(){
   h+='<div class="grid g3" style="margin-top:14px">'
     +card('Criticidade atual','quanto risco sobra depois do tratamento',rosca(cc.map(k=>({l:k,n:L.filter(r=>r.cur===k).length,c:CRIT[k].c,a:'fk',v:'crit='+k})),L.length,nf(L.length),'riscos'))
     +card('Situação das análises','reavaliação periódica de cada risco',rosca(['vencida','v30','ok','sem'].map(k=>({l:AN[k].l,n:L.filter(r=>r.an===k).length,c:AN[k].c,a:'fk',v:'an='+AN[k].l})),L.length,(K.pd==null?'—':K.pd+'%'),'em dia'))
-    +card('Inerente × atual','o tratamento está reduzindo o risco?',matriz(L)+'<p style="margin:8px 0 0"><b style="color:#0E8A7D">'+nf(K.desc)+'</b> de '+nf(K.red.length)+' riscos analisados ('+pct(K.desc,K.red.length)+'%) reduziram a criticidade.</p>')
+    +card('1ª análise × análise atual','a criticidade está baixando com o tratamento?',matriz(L)+'<p style="margin:8px 0 0"><b style="color:#0E8A7D">'+nf(K.desc)+'</b> de '+nf(K.red.length)+' riscos analisados ('+pct(K.desc,K.red.length)+'%) baixaram de criticidade desde a 1ª análise · <b style="color:#C0304F">'+nf(L.filter(r=>r.subiu).length)+'</b> subiram.</p>')
     +'</div>';
   const pg=agrupa(L,r=>r.grupo,r=>r.cur);
   h+='<div class="grid g11" style="margin-top:14px">'
@@ -666,7 +666,7 @@ function vInc(){
   h+=card('Incidências','mais recentes primeiro',tabela(['Data','Risco','Processo','Responsável do risco','Ocorrência (RNC)','Situação da RNC'],I.sort((a,b)=>b.dt-a.dt).slice(0,200).map(i=>'<tr><td class="nw">'+fmtD(i.dt)+'</td><td style="white-space:normal;min-width:220px">'+(i.risco?lnk(i.risco.link,i.rcod):esc(i.rcod))+' · '+esc(i.rnome)+'</td><td>'+esc(i.grupo)+'</td><td>'+esc(i.resp)+'</td><td style="white-space:normal;min-width:220px">'+(i.occ?lnk(i.occL,i.occ)+' · '+esc(i.occT):'<span class="mut">'+esc(i.desc&&i.desc!=='.'?i.desc:'—')+'</span>')+'</td><td>'+esc(i.occS||'—')+'</td></tr>'),'Nenhuma incidência.'),'margin-top:14px');
   return h;
 }
-const COLS=[['cod','Código'],['nome','Risco'],['tipo','Tipo'],['grupo','Processo'],['setor','Setor'],['resp','Responsável'],['ine','Inerente'],['cur','Atual'],['est','Estratégia'],['score','Nota'],['prox','Próxima análise'],['plAb','Planos abertos'],['occN','RNCs']];
+const COLS=[['cod','Código'],['nome','Risco'],['tipo','Tipo'],['grupo','Processo'],['setor','Setor'],['resp','Responsável'],['ine','1ª análise'],['cur','Atual'],['est','Estratégia'],['score','Nota'],['prox','Próxima análise'],['plAb','Planos abertos'],['occN','RNCs']];
 function vDetalhe(){
   const q=norm(S.q);let L=riscos().filter(r=>!q||norm(r.cod+' '+r.nome+' '+r.desc+' '+r.grupo+' '+r.resp).indexOf(q)>=0);
   const o=S.ord,dir=S.dir||1;L=L.slice().sort((a,b)=>{const x=o==='cur'||o==='ine'?(CRIT[a[o]]||{o:9}).o:a[o],y=o==='cur'||o==='ine'?(CRIT[b[o]]||{o:9}).o:b[o];return (x==null||x==='')-(y==null||y==='')||(x<y?-1:x>y?1:0)*dir});
@@ -692,7 +692,7 @@ function render(){
 /* ============================ CSV ============================ */
 function exportarCsv(){
   const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-  const out=[['Código','Risco','Tipo','Processo','Setor','Responsável','Criticidade inerente','Criticidade atual','Estratégia','Metodologia','Nota','Última análise','Próxima análise','Situação da análise','Planos abertos','Planos atrasados','Ações pendentes','Incidências','RNCs ligadas','Link'].map(q).join(';')]
+  const out=[['Código','Risco','Tipo','Processo','Setor','Responsável','Criticidade na 1ª análise','Criticidade atual','Estratégia','Metodologia','Nota','Última análise','Próxima análise','Situação da análise','Planos abertos','Planos atrasados','Ações pendentes','Incidências','RNCs ligadas','Link'].map(q).join(';')]
     .concat(riscos().map(r=>[r.cod,r.nome,r.tipo,r.grupo,r.setor,r.resp,r.ine,r.cur,r.est,r.regra,r.score,fmtD(r.ult),fmtD(r.prox),AN[r.an].l,r.plAb,r.plAtr,r.pend,r.incN,r.occN,r.link].map(q).join(';')));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+out.join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='riscos.csv';document.body.appendChild(a);a.click();a.remove();
 }
@@ -759,7 +759,7 @@ function vTV(){
   let h='<div class="tvw">'+head+'<div class="tvk" style="grid-template-columns:minmax(0,1fr)">'+tvGrupo('Riscos',k1,6)+'</div>';
   h+=tvRow('minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr)',[
     tvCard('Criticidade atual','',rosca(cc.map(k=>({l:k,n:L.filter(r=>r.cur===k).length,c:CRIT[k].c})),L.length,nf(L.length),'riscos')),
-    tvCard('Inerente × atual','o tratamento reduziu?',matriz(L)+'<p style="margin:10px 0 0;font-size:15px"><b style="color:#0E8A7D">'+nf(K.desc)+'</b> de '+nf(K.red.length)+' riscos analisados reduziram a criticidade · <b style="color:#C0304F">'+nf(L.filter(r=>r.subiu).length)+'</b> ficaram acima da inerente.</p>'),
+    tvCard('1ª análise × análise atual','a criticidade baixou?',matriz(L)+'<p style="margin:10px 0 0;font-size:15px"><b style="color:#0E8A7D">'+nf(K.desc)+'</b> de '+nf(K.red.length)+' riscos baixaram desde a 1ª análise · <b style="color:#C0304F">'+nf(L.filter(r=>r.subiu).length)+'</b> subiram.</p>'),
     tvCard('Riscos por processo','criticidade atual',barras(agrupa(L,r=>r.grupo,r=>r.cur),cc,CC,'','',9)+leg(cc,CC))]);
   const sv=agrupa(L,r=>r.resp,r=>AN[r.an].l).filter(g=>g.seg['Análise vencida']).sort((a,b)=>b.seg['Análise vencida']-a.seg['Análise vencida']);
   const P=K.P.filter(p=>!p.done),sk=['Atrasado','Aguardando início','Em execução','Verificando eficácia'];
