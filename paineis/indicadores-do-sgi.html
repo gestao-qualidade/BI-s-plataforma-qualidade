@@ -448,7 +448,7 @@ const CONFIG = {
     A1:[100,90], A3:[95,75], A4:[0,20], A5:[70,70],
     C2:[95,85], C3:[0,10], C4:[100,95],
     D1:[100,90], D2:[0,5], D4:[30,90], D5:[100,90],
-    G2:[100,90], G3:[10,25], G4:[2,10],
+    G2:[100,90], G3:[10,25], G4:[2,10], G5:[100,90], G7:[90,75],
     T1:[95,80], T2:[100,90], T3:[80,60],
     J1:[90,75], J2:[5,15], J3:[20,45],
     O1:[100,90], O2:[85,75], O3:[100,90], O4:[80,60]
@@ -570,7 +570,14 @@ function lerGmud(d){
     const p={cod:str(o.code),ini:pdata(o.start_date),fim,concl:pdata(o.real_end_date),occ:str(o.occurrence_code),ost:str(ST2[o.occurrence_id_status]||o.occurrence_id_status||''),g:ot==='gmud',
       done:st.startsWith('conclu'),ina:st.startsWith('cancel')||st.startsWith('suspens')};p.atr=!p.done&&!p.ina&&!!fim&&fim<HOJE;return p}).filter(p=>p.g&&(p.cod||p.occ));
   const m=new Map();S.gpl.forEach(p=>{const k=p.occ||p.cod;let o=m.get(k);if(!o){o={cod:k,ini:p.ini,st:p.ost,n:0};m.set(k,o)}o.n++;if(p.ini&&(!o.ini||p.ini<o.ini))o.ini=p.ini});
-  S.gm=[...m.values()];return S.gm.length;
+  S.gm=[...m.values()];
+  /* relatório 00-0001 (aba Ocorrências da planilha de GMUD): prazo, conclusão e aprovador oficiais */
+  const to=d.ocorrencias||{}, go=leitor(to);
+  S.gz=(to.rows||[]).filter(r=>/^gmud$/i.test(str(go(r,'type_name')))).map(r=>{const st=norm(go(r,'id_status'));return {cod:str(go(r,'code')),emi:pdata(go(r,'creation_date')),prazo:pdata(go(r,'end_date')),fim:pdata(go(r,'real_end_date')),
+    ab:st==='aberta',conc:st.startsWith('conclu'),fora:st.startsWith('cancel')||st.startsWith('reprov'),aprov:!!str(go(r,'approver_name'))}}).filter(o=>o.cod&&!o.fora);
+  if(S.gz.length){const i=IND.find(x=>x.id==='G5');if(i){i.dado='ok';i.como='GMUDs (não canceladas nem reprovadas) abertas no período que têm aprovador registrado no Qualiex ÷ GMUDs abertas no período (relatório 00-0001).'}
+    const j=IND.find(x=>x.id==='G1');if(j)j.como='GMUDs abertas no período (relatório 00-0001).'}
+  return S.gm.length;
 }
 function lerRiscos(d){
   const ab=d.abas||d, t=ab['Riscos']||{}, g=leitor(t), tp=ab['Planos de ação']||{}, gp=leitor(tp);
@@ -661,12 +668,15 @@ const IND=[
   {id:'D4',b:'docs',n:'Dias desde a última atualização dos documentos',u:'d',t:'min',dado:'ok',cad:'m',agora:true,como:'Dias desde a última importação dos documentos de fornecedores. Meta: atualização mensal (até 30 dias) · tolerância trimestral (90 dias).',
     f:()=>{const d=pdata(String(S.docsInfo).replace(/\s.*$/,''));return {v:d?Math.max(0,Math.round((HOJE-d)/DIA)):null,det:S.docsInfo?'atualizado em '+S.docsInfo:'sem data de atualização'}}},
   /* ---- GMUD ---- */
-  {id:'G1',b:'gmud',n:'Mudanças registradas no período',u:'n',t:'',dado:'ok',cad:'m',como:'GMUDs com início (primeiro plano de ação) no período.',f:P=>{const l=S.gm.filter(o=>o.ini&&noPer(o.ini,P));return {v:l.length,det:nf(S.gm.filter(o=>norm(o.st).startsWith('abert')).length)+' abertas hoje'}}},
+  {id:'G1',b:'gmud',n:'Mudanças registradas no período',u:'n',t:'',dado:'ok',cad:'m',como:'GMUDs com início (primeiro plano de ação) no período.',f:P=>{if(S.gz&&S.gz.length){const l=S.gz.filter(o=>o.emi&&noPer(o.emi,P));return {v:l.length,det:nf(S.gz.filter(o=>o.ab).length)+' abertas hoje'}}const l=S.gm.filter(o=>o.ini&&noPer(o.ini,P));return {v:l.length,det:nf(S.gm.filter(o=>norm(o.st).startsWith('abert')).length)+' abertas hoje'}}},
   {id:'G6',b:'gmud',n:'Planos das GMUDs em dia (complementar)',u:'%',t:'',dado:'ok',cad:'s',como:'Complementar: planos de ação das GMUDs com prazo no período (ou abertos) que não estão atrasados.',
     f:P=>{const l=S.gpl.filter(p=>!p.ina&&p.fim&&(noPer(p.fim,P)||(!p.done&&p.fim<=P.fim)));const a=l.filter(p=>p.atr).length;return {v:l.length?(l.length-a)/l.length*100:null,det:nf(a)+' atrasados de '+nf(l.length)}}},
   {id:'G2',b:'gmud',n:'Mudanças com avaliação de impacto',u:'%',t:'max',dado:'sem',cad:'m',como:'Precisa de um campo "avaliação de impacto realizada" na GMUD do Qualiex.',f:()=>({v:null})},
   {id:'G3',b:'gmud',n:'Mudanças emergenciais (não planejadas)',u:'%',t:'min',dado:'sem',cad:'m',como:'Precisa de um campo "planejada / emergencial" na GMUD do Qualiex.',f:()=>({v:null})},
-  {id:'G5',b:'gmud',n:'Mudanças aprovadas formalmente',u:'%',t:'max',dado:'sem',cad:'m',como:'Precisa do registro de aprovação da GMUD no Qualiex.',f:()=>({v:null})},
+  {id:'G5',b:'gmud',n:'Mudanças aprovadas formalmente',u:'%',t:'max',dado:'sem',cad:'m',como:'Precisa do registro de aprovação da GMUD no Qualiex.',
+    f:P=>{const l=(S.gz||[]).filter(o=>o.emi&&noPer(o.emi,P)),a=l.filter(o=>o.aprov).length;return {v:l.length?a/l.length*100:null,det:nf(a)+' de '+nf(l.length)+' GMUDs com aprovador'}}},
+  {id:'G7',b:'gmud',n:'GMUDs concluídas no prazo',u:'%',t:'max',dado:'ok',cad:'m',como:'GMUDs concluídas no período até o prazo oficial ÷ GMUDs concluídas no período (relatório 00-0001).',
+    f:P=>{if(!S.gz||!S.gz.length)return {v:null,det:'precisa da aba Ocorrências na planilha de GMUD'};const l=S.gz.filter(o=>o.conc&&o.fim&&o.prazo&&noPer(o.fim,P)),k=l.filter(o=>o.fim<=o.prazo).length;return {v:l.length?k/l.length*100:null,det:nf(k)+' de '+nf(l.length)+' · '+nf(S.gz.filter(o=>o.ab&&o.prazo&&o.prazo<REF(P)).length)+' abertas com prazo vencido'}}},
   {id:'G4',b:'gmud',n:'Mudanças revertidas ou com impacto negativo',u:'%',t:'min',dado:'sem',cad:'m',como:'Precisa de um campo de resultado da mudança (revertida / impacto negativo).',f:()=>({v:null})},
   /* ---- TREINAMENTOS ---- */
   {id:'T1',b:'trein',n:'Treinamentos realizados ÷ previstos (matriz)',u:'%',t:'max',dado:'ok',cad:'m',como:'Treinamentos da matriz (ciclo atual, colaboradores ativos) já concluídos no fim do período ÷ treinamentos da matriz. Para períodos passados é estimado pela data de conclusão. Para realizados × PAT anual, falta ligar a planilha PAT × LNT.',
@@ -842,7 +852,7 @@ function vPainel(){
 }
 const ATA=[
   ['Entrada','Status de ações anteriores','Resultado das decisões da última análise crítica',['J1','J2','J3','A3','G6']],
-  ['Entrada','Mudanças no contexto','Alterações externas e internas relevantes ao SGI',['G1','G2','G3','D4']],
+  ['Entrada','Mudanças no contexto','Alterações externas e internas relevantes ao SGI',['G1','G5','G7','G2','G3','D4']],
   ['Entrada','Desempenho e eficácia do SGI','Satisfação, conformidade, objetivos e não conformidades',['R1','R2','R3','R4','R5','A1','A2','A4','A5','C2','C3','D1','D2','D5','O1','O2']],
   ['Entrada','Adequação de recursos','Recursos humanos e materiais (competência e capacitação)',['T1','T2','T4','T5','J4']],
   ['Entrada','Riscos e oportunidades','Eficácia das ações sobre riscos e oportunidades',['O3','R6']],
