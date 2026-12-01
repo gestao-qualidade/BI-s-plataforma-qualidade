@@ -387,6 +387,7 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
     <button role="tab" data-a="tab" data-v="matriz" aria-selected="false">3 · Matrizes e requisitos</button>
     <button role="tab" data-a="tab" data-v="eficacia" aria-selected="false">4 · Eficácia</button>
     <button role="tab" data-a="tab" data-v="detalhe" aria-selected="false">5 · Detalhamento</button>
+    <button role="tab" data-a="tab" data-v="acesso" aria-selected="false">6 · Acesso e integração</button>
   </nav>
   <div class="farol" id="farol" aria-hidden="true"></div>
 </header>
@@ -805,7 +806,7 @@ function render(){
   let h=S.erro?'<div class="err"><b>Não foi possível carregar:</b> '+esc(S.erro)+'</div>':'';
   if(S.mode==='demo') h+='<div class="demo-b"><b>Dados de exemplo.</b> Este painel mostra treinamentos fictícios só para exibir o layout. Publique o script RelatoriosTreinamentos.gs como App da Web e preencha CONFIG.API_URL (ou abra pelo portal de BI) para ver os dados reais.</div>';
   if(!S.tr.length&&!S.ef.length){$('main').innerHTML=h+(S.erro?'':'<div class="empty">Nenhum treinamento nas abas REL_Treinamentos e REL_Eficacia. Rode “Importar agora” na planilha ou clique em “Atualizar”.</div>');return}
-  h+= S.tab==='setores'? vSetores() : S.tab==='matriz'? vMatriz() : S.tab==='eficacia'? vEficacia() : S.tab==='detalhe'? vDetalhe() : vGeral();
+  h+= S.tab==='setores'? vSetores() : S.tab==='matriz'? vMatriz() : S.tab==='eficacia'? vEficacia() : S.tab==='detalhe'? vDetalhe() : S.tab==='acesso'? vAcesso() : vGeral();
   $('main').innerHTML=h;
 }
 
@@ -827,11 +828,58 @@ function fonte(){
   $('src').innerHTML=S.mode==='demo'?'<span class="demo"><i class="dot"></i>Dados de exemplo · conecte ao Apps Script para ver os reais</span>'
     :S.mode?'<span class="live"><i class="dot"></i>Qualiex · '+(S.info?'atualizado em '+esc(S.info):'sem dados')+'</span>':'<span><i class="dot"></i>Sem conexão</span>';
 }
+
+/* ============================ ACESSO E INTEGRAÇÃO (relatório 00-0037 Usuários) ============================ */
+function lerUsuarios(t){
+  const i=idx(t), s=v=>String(v==null?'':v).trim();S.temUs=!!(t.rows&&t.rows.length);S.us=new Map();
+  (t.rows||[]).forEach(r=>{const g=c=>i[c]==null?'':r[i[c]];const nome=s(g('user'));if(!nome)return;
+    const o={nome,email:s(g('email')),papel:s(g('role')),setor:s(g('place')),unid:s(g('registered_unit')),ativo:s(g('is_active'))==='1',removido:s(g('is_removed'))==='1',login:pd(g('last_login_date')),admissao:pd(g('hiring_date'))};
+    const k=norm(nome),ant=S.us.get(k);if(!ant||(o.ativo&&!ant.ativo))S.us.set(k,o)});
+}
+function acPessoas(){
+  const L=filtrar(S.tr,{semPer:true,semStatus:true,semSit:true}),P=new Map();
+  L.forEach(r=>{let p=P.get(r.col);if(!p){p={col:r.col,setor:r.setor,n:0,ok:0,venc:0,pend:0,u:S.us.get(norm(r.col))||null};P.set(r.col,p)}p.n++;if(r.trein)p.ok++;else if(r.sit==='venc')p.venc++;else p.pend++});
+  return [...P.values()];
+}
+function acDiasLogin(p){return p.u&&p.u.login!=null?Math.round((HOJE-p.u.login)/DIA):null}
+function acFaixa(p){if(!p.u||p.u.admissao==null)return 'Sem data de admissão';const m=(HOJE-p.u.admissao)/DIA/30.4;return m<3?'Até 3 meses':m<6?'3 a 6 meses':m<12?'6 a 12 meses':m<24?'1 a 2 anos':'Mais de 2 anos'}
+function vAcesso(){
+  if(!S.temUs) return card('Acesso e integração','','<div class="empty" style="padding:30px">Esta aba usa o relatório <b>00-0037 Usuários</b> (aba "Usuários" da planilha de Treinamentos).<br>Rode "Importar agora", publique a nova versão do script e clique em Atualizar.</div>');
+  const P=acPessoas(),gap=P.filter(p=>p.ok<p.n),semCad=P.filter(p=>!p.u),inat=gap.filter(p=>p.u&&(!p.u.ativo||p.u.removido));
+  const nunca=gap.filter(p=>p.u&&p.u.ativo&&p.u.login==null),sem60=gap.filter(p=>p.u&&p.u.ativo&&acDiasLogin(p)!=null&&acDiasLogin(p)>60);
+  const novos=P.filter(p=>p.u&&p.u.admissao!=null&&(HOJE-p.u.admissao)/DIA<=90),novOk=novos.filter(p=>p.ok===p.n);
+  const nos=new Set(P.map(p=>norm(p.col))),semMatriz=[...S.us.values()].filter(u=>u.ativo&&!u.removido&&!nos.has(norm(u.nome))&&!/forlogic/i.test(u.unid));
+  let h='<p class="note" style="margin:0 0 10px;color:#fff;font-size:13px">Cruza a matriz de treinamentos com o cadastro de usuários do Qualiex (último acesso, admissão e situação do usuário). Os filtros do topo valem aqui, menos Ano e Mês.</p>';
+  h+='<div class="grid g6">'
+    +kpi(gap.length?'k-v30':'k-ok',nf(gap.length),'Pessoas com treinamento pendente','de '+nf(P.length)+' na matriz','x')
+    +kpi(nunca.length+sem60.length?'k-venc':'k-ok',nf(nunca.length+sem60.length),'Pendentes sem acessar o Qualiex',nf(nunca.length)+' nunca acessaram · '+nf(sem60.length)+' há mais de 60 dias','x')
+    +kpi(inat.length?'k-venc':'k-ok',nf(inat.length),'Pendentes com usuário inativo','não conseguem fazer o treinamento no Qualiex','x')
+    +kpi(novos.length?(novOk.length/novos.length>=.9?'k-ok':'k-venc'):'',novos.length?pct(novOk.length,novos.length)+'%':'—','Integração: admitidos em 90 dias',nf(novOk.length)+' de '+nf(novos.length)+' com a matriz 100% em dia','x')
+    +kpi(semCad.length?'k-pend':'k-ok',nf(semCad.length),'Na matriz sem usuário no Qualiex','nome não encontrado no cadastro de usuários','x')
+    +kpi('',nf(semMatriz.length),'Usuários ativos sem matriz','cadastrados no Qualiex mas sem treinamento atribuído','x')
+    +'</div>';
+  const FX=['Até 3 meses','3 a 6 meses','6 a 12 meses','1 a 2 anos','Mais de 2 anos','Sem data de admissão'],fx=FX.map(k=>{const l=P.filter(p=>acFaixa(p)===k),n=l.reduce((s,p)=>s+p.n,0),o=l.reduce((s,p)=>s+p.ok,0);return {k,p:l.length,n,o}}).filter(x=>x.p);
+  const UA=[['Nunca acessou',P.filter(p=>p.u&&p.u.login==null)],['Há mais de 90 dias',P.filter(p=>acDiasLogin(p)!=null&&acDiasLogin(p)>90)],['31 a 90 dias',P.filter(p=>acDiasLogin(p)!=null&&acDiasLogin(p)>30&&acDiasLogin(p)<=90)],['Até 30 dias',P.filter(p=>acDiasLogin(p)!=null&&acDiasLogin(p)<=30)]];
+  const barra=(l,v,t,cor,extra)=>'<div style="display:grid;grid-template-columns:150px 1fr 120px;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid #E6ECF7" title="'+esc(l)+'"><span style="font-size:13px">'+esc(l)+'</span><span style="height:12px;background:#EEF2F9;border-radius:6px;overflow:hidden"><i style="display:block;height:100%;width:'+Math.max(2,v)+'%;background:'+cor+'"></i></span><b style="text-align:right;font-size:13px">'+t+(extra?' <small style="font-weight:400;color:var(--mute)">'+extra+'</small>':'')+'</b></div>';
+  h+='<div class="grid g11" style="margin-top:14px">'
+    +card('Treinamentos em dia por tempo de casa','pela data de admissão do cadastro',fx.map(x=>barra(x.k,x.n?x.o/x.n*100:0,(x.n?pct(x.o,x.n):0)+'%',corAd(x.n?x.o/x.n*100:null),nf(x.p)+' pessoas')).join(''))
+    +card('Último acesso ao Qualiex','pessoas da matriz · aderência de cada grupo',UA.map(([l,g])=>{const n=g.reduce((s,p)=>s+p.n,0),o=g.reduce((s,p)=>s+p.ok,0);return barra(l,n?o/n*100:0,(n?pct(o,n):0)+'%',corAd(n?o/n*100:null),nf(g.length)+' pessoas')}).join(''))+'</div>';
+  const LS=gap.slice().sort((a,b)=>{const ra=(!a.u||!a.u.ativo)?3:a.u.login==null?2:(acDiasLogin(a)>60?1:0),rb=(!b.u||!b.u.ativo)?3:b.u.login==null?2:(acDiasLogin(b)>60?1:0);return rb-ra||(b.n-b.ok)-(a.n-a.ok)});
+  const tag=(t,c)=>'<span class="pill" style="background:'+c+'22;color:'+c+'">'+t+'</span>';
+  h+=card('Pessoas com treinamento pendente','quem não consegue ou não está acessando o Qualiex aparece primeiro',
+    '<div class="tw"><table><thead><tr><th>Colaborador</th><th>Setor</th><th class="num">Matriz</th><th class="num">Pendentes</th><th class="num">Vencidos</th><th>Usuário no Qualiex</th><th>Último acesso</th><th>Admissão</th><th>Papel</th></tr></thead><tbody>'
+    +LS.slice(0,80).map(p=>{const d=acDiasLogin(p);return '<tr><td><b>'+esc(p.col)+'</b></td><td>'+esc(p.setor)+'</td><td class="num">'+nf(p.n)+'</td><td class="num">'+nf(p.pend)+'</td><td class="num" style="'+(p.venc?'color:var(--venc);font-weight:700':'')+'">'+nf(p.venc)+'</td><td>'+(!p.u?tag('Não encontrado','#6B7A93'):(!p.u.ativo||p.u.removido)?tag('Inativo','#C0304F'):tag('Ativo','#0E8A7D'))+'</td><td>'+(!p.u?'—':p.u.login==null?tag('Nunca acessou','#C0304F'):(d>60?'<b style="color:var(--venc)">':'')+new Date(p.u.login).toLocaleDateString('pt-BR')+' · '+nf(d)+' d'+(d>60?'</b>':''))+'</td><td>'+(p.u&&p.u.admissao!=null?new Date(p.u.admissao).toLocaleDateString('pt-BR'):'—')+'</td><td>'+esc(p.u?p.u.papel||'—':'—')+'</td></tr>'}).join('')
+    +'</tbody></table></div>'+(LS.length>80?'<p class="note">Mostrando 80 de '+nf(LS.length)+'.</p>':''),'margin-top:14px');
+  h+=card('Como ler esta aba','','<ul style="margin:0;padding-left:18px;line-height:1.7;font-size:13px"><li>Cruzamos pelo <b>nome</b> do colaborador na matriz e no cadastro de usuários do Qualiex (relatório 00-0037).</li><li><b>Pendentes sem acessar</b>: quem tem treinamento pendente e nunca entrou no Qualiex ou não entra há mais de 60 dias. Sem acesso, a leitura do POP não acontece.</li><li><b>Usuário inativo</b>: está na matriz, mas o usuário está desativado no Qualiex.</li><li><b>Integração</b>: admitidos nos últimos 90 dias (data de admissão do cadastro).</li><li>O cadastro de usuários <b>não tem galpão/unidade</b>, por isso o filtro por CD ainda não vale para Treinamentos.</li></ul>','margin-top:14px');
+  return h;
+}
+
 function setData(d){
   d=d||{};
   S.tr=normTr(d.treinamentos||{});
   const at=new Map();S.tr.forEach(r=>{if(!at.has(r.col)||r.ativo)at.set(r.col,r.ativo)});
   S.ef=normEf(d.eficacia||{},at);
+  lerUsuarios(d.usuarios||{});
   S.info=d.atualizadoEm||'';S.erro='';fonte();montarFiltros();render();
 }
 function falha(m){S.erro=m;fonte();render()}
