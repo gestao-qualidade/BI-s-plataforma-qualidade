@@ -447,7 +447,7 @@ const CONFIG = {
     R2:[90,75], R3:[10,20], R4:[15,30], R5:[60,90],
     A1:[100,90], A3:[95,75], A4:[0,20], A5:[70,70],
     C2:[95,85], C3:[0,10], C4:[100,95],
-    D1:[100,90], D2:[0,5], D4:[30,90],
+    D1:[100,90], D2:[0,5], D4:[30,90], D5:[100,90],
     G2:[100,90], G3:[10,25], G4:[2,10],
     T1:[95,80], T2:[100,90], T3:[80,60],
     J1:[90,75], J2:[5,15], J3:[20,45],
@@ -490,7 +490,7 @@ const media=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
 
 /* ============================ ESTADO ============================ */
 const S={tab:'geral',bloco:'rnc',f:{ano:String(new Date().getFullYear()),mes:'',cd:'',st:''},mode:'',erro:'',busy:false,
-  fontes:{},rk:[],rnc:[],rpl:[],aud:[],apl:[],pop:[],docs:[],docsInfo:'',tr:[],ef:[],gm:[],gpl:[],jira:[],R:null};
+  fontes:{},rk:[],galp:[],rnc:[],rpl:[],aud:[],apl:[],pop:[],docs:[],docsInfo:'',tr:[],ef:[],gm:[],gpl:[],jira:[],R:null};
 Object.keys(CONFIG.FONTES).forEach(k=>S.fontes[k]={st:'',n:0,info:'',msg:''});
 
 /* ============================ LEITURA DAS FONTES ============================ */
@@ -539,6 +539,8 @@ function lerDocs(d){
     const sx=norm(g(r,'Situação do fornecedor'));if(sx==='0'||sx.indexOf('inativ')>=0||sx.indexOf('inactive')>=0)return null;   /* só fornecedores ativos, como o dash de Documentos */
     const o={forn:str(g(r,'Código do fornecedor'))||str(g(r,'Nome do fornecedor')),seg:str(g(r,'Título do segmento (avaliação)'))||'(sem segmento)',obr:['sim','yes','1','true'].indexOf(norm(g(r,'Obrigatório?')))>=0,arq:!!arq,venc};
     o.dias=venc?Math.round((venc-HOJE)/DIA):null;o.st=!o.arq?'pendente':!venc?'semdata':o.dias<0?'vencido':o.dias<=30?'v30':'ok';return o}).filter(Boolean);
+  const tf=d.fornecedores||{}, gf=leitor(tf);
+  S.galp=(tf.rows||[]).map(r=>({cd:str(gf(r,'Galpão')).toUpperCase()||'OUTROS',doc:str(gf(r,'Documento de contato')),venc:pdata(gf(r,'Data de vencimento'))})).filter(o=>o.doc);
   S.docsInfo=d.atualizadoEm||'';
   return S.docs.length;
 }
@@ -590,56 +592,61 @@ const BLOCOS=[
   {k:'add',l:'Indicadores adicionais (ATA)',ic:'➕',fonte:''}
 ];
 const CAD={d:'Diário',s:'Semanal',m:'Mensal',t:'Trimestral',a:'Anual'};
+const REF=P=>P.fim<HOJE?P.fim:HOJE;
+const emTxt=P=>P.fim<HOJE?' · em '+fmtD(P.fim):'';
+function abJ(o,d){return !o.cancel&&!!o.criado&&o.criado<=d&&(o.resolv?o.resolv>d:o.aberta)}
 function noPer(d,P){return !!d&&d>=P.ini&&d<=P.fim&&(!P.ok||P.ok(d))}
 function cdOk(v){return bate(S.f.cd,v)}
 const IND=[
   /* ---- RNC ---- */
-  {id:'R1',b:'rnc',n:'RNCs abertas no período',u:'n',t:'',dado:'ok',cad:'d',como:'RNCs emitidas no período (internas e reclamações).',
+  {id:'R1',b:'rnc',cd:true,n:'RNCs abertas no período',u:'n',t:'',dado:'ok',cad:'d',como:'RNCs emitidas no período (internas e reclamações).',
     f:P=>{const l=S.rnc.filter(r=>cdOk(r.cd)&&noPer(r.emissao,P));return {v:l.length,det:nf(l.filter(r=>r.tipo==='nci').length)+' internas · '+nf(l.filter(r=>r.tipo==='rc').length)+' reclamações'}}},
-  {id:'R2',b:'rnc',n:'Encerramento no prazo',u:'%',t:'max',dado:'est',cad:'m',como:'RNCs emitidas no período: encerradas dentro do prazo (interna 90 dias · reclamação 30 dias) ÷ (encerradas + abertas já fora do prazo). Data de encerramento estimada pela conclusão do último plano de ação.',
+  {id:'R2',b:'rnc',cd:true,n:'Encerramento no prazo',u:'%',t:'max',dado:'est',cad:'m',como:'RNCs emitidas no período: encerradas dentro do prazo (interna 90 dias · reclamação 30 dias) ÷ (encerradas + abertas já fora do prazo). Data de encerramento estimada pela conclusão do último plano de ação.',
     f:P=>{let ok=0,tot=0;S.rnc.forEach(r=>{if(!cdOk(r.cd)||!noPer(r.emissao,P))return;if(!r.aberta&&r.encerr){tot++;if(r.encerr<=r.prazo)ok++}else if(r.aberta&&HOJE>r.prazo)tot++});return {v:tot?ok/tot*100:null,det:nf(ok)+' de '+nf(tot)+' no prazo'}}},
-  {id:'R3',b:'rnc',n:'Taxa de reincidência',u:'%',t:'min',dado:'ok',cad:'m',como:'RNCs com todos os planos concluídos no período em que a mesma Ocorrência voltou em até 60 dias ÷ RNCs com planos concluídos no período (mesma regra da aba Reincidência).',
+  {id:'R3',b:'rnc',cd:true,n:'Taxa de reincidência',u:'%',t:'min',dado:'ok',cad:'m',como:'RNCs com todos os planos concluídos no período em que a mesma Ocorrência voltou em até 60 dias ÷ RNCs com planos concluídos no período (mesma regra da aba Reincidência).',
     f:P=>{const g=new Map();S.rnc.forEach(r=>{if(!cdOk(r.cd))return;const k=norm(r.ocorr);if(!k||k.indexOf('nao informado')>=0)return;if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
       let f=0,a=0;g.forEach(l=>{l.sort((x,y)=>x.emissao-y.emissao);l.forEach(q=>{if(!q.fimPl||!noPer(q.fimPl,P))return;f++;const t=q.fimPl.getTime();if(l.some(z=>z!==q&&z.emissao.getTime()>t&&z.emissao.getTime()<=t+60*DIA))a++})});
       return {v:f?a/f*100:null,det:nf(a)+' de '+nf(f)+' RNCs tratadas voltaram'}}},
-  {id:'R4',b:'rnc',n:'Tempo médio de tratamento · reclamação',u:'d',t:'min',dado:'est',cad:'m',como:'Média de dias entre a emissão e o encerramento das reclamações encerradas no período (encerramento estimado pelo último plano concluído).',
+  {id:'R4',b:'rnc',cd:true,n:'Tempo médio de tratamento · reclamação',u:'d',t:'min',dado:'est',cad:'m',como:'Média de dias entre a emissão e o encerramento das reclamações encerradas no período (encerramento estimado pelo último plano concluído).',
     f:P=>{const l=S.rnc.filter(r=>r.tipo==='rc'&&cdOk(r.cd)&&r.encerr&&noPer(r.encerr,P)).map(r=>(r.encerr-r.emissao)/DIA);return {v:media(l),det:nf(l.length)+' reclamações encerradas'}}},
-  {id:'R5',b:'rnc',n:'Tempo médio de tratamento · interna',u:'d',t:'min',dado:'est',cad:'m',como:'Média de dias entre a emissão e o encerramento das RNCs internas encerradas no período.',
+  {id:'R5',b:'rnc',cd:true,n:'Tempo médio de tratamento · interna',u:'d',t:'min',dado:'est',cad:'m',como:'Média de dias entre a emissão e o encerramento das RNCs internas encerradas no período.',
     f:P=>{const l=S.rnc.filter(r=>r.tipo==='nci'&&cdOk(r.cd)&&r.encerr&&noPer(r.encerr,P)).map(r=>(r.encerr-r.emissao)/DIA);return {v:media(l),det:nf(l.length)+' internas encerradas'}}},
-  {id:'R6',b:'rnc',n:'RNCs abertas fora do prazo (hoje)',u:'n',t:'',dado:'ok',cad:'d',agora:true,como:'RNCs ainda abertas que já passaram do prazo (interna 90 dias · reclamação 30 dias).',
-    f:()=>{const l=S.rnc.filter(r=>cdOk(r.cd)&&r.aberta&&HOJE>r.prazo);return {v:l.length,det:'de '+nf(S.rnc.filter(r=>cdOk(r.cd)&&r.aberta).length)+' abertas'}}},
+  {id:'R6',b:'rnc',cd:true,n:'RNCs abertas fora do prazo',u:'n',t:'',dado:'ok',cad:'d',como:'RNCs abertas no fim do período que já tinham passado do prazo (interna 90 dias · reclamação 30 dias). Para períodos passados, usa o encerramento estimado pelo último plano.',
+    f:P=>{const d=REF(P),ab=S.rnc.filter(r=>cdOk(r.cd)&&r.emissao<=d&&(d>=HOJE?r.aberta:(r.aberta||(!!r.encerr&&r.encerr>d)))),l=ab.filter(r=>r.prazo<d);return {v:l.length,det:'de '+nf(ab.length)+' abertas'+emTxt(P)}}},
   /* ---- AUDITORIAS ---- */
-  {id:'A1',b:'aud',n:'Auditorias realizadas ÷ planejadas',u:'%',t:'max',dado:'est',cad:'m',como:'Auditorias com data no período (até hoje) com status concluído ÷ auditorias cadastradas no Qualiex para o período. Estimado: o programa anual ainda não está no Qualiex.',
+  {id:'A1',b:'aud',cd:true,n:'Auditorias realizadas ÷ planejadas',u:'%',t:'max',dado:'est',cad:'m',como:'Auditorias com data no período (até hoje) com status concluído ÷ auditorias cadastradas no Qualiex para o período. Estimado: o programa anual ainda não está no Qualiex.',
     f:P=>{const m=new Map();S.aud.forEach(a=>{if(!cdOk(a.gp)||!noPer(a.dt,P)||a.dt>HOJE)return;m.set(a.cod,a)});const l=[...m.values()],r=l.filter(a=>/conclu|finaliz|encerr|realiz/.test(norm(a.status))).length;return {v:l.length?r/l.length*100:null,det:nf(r)+' de '+nf(l.length)+' auditorias'}}},
-  {id:'A2',b:'aud',n:'Achados (não conformidades)',u:'n',t:'',dado:'ok',cad:'m',como:'Itens não conformes nas auditorias do período.',
+  {id:'A2',b:'aud',cd:true,n:'Achados (não conformidades)',u:'n',t:'',dado:'ok',cad:'m',como:'Itens não conformes nas auditorias do período.',
     f:P=>{const l=S.aud.filter(a=>cdOk(a.gp)&&noPer(a.dt,P)&&a.c==='nok');return {v:l.length,det:'em '+nf(new Set(l.map(a=>a.cod)).size)+' auditorias'}}},
-  {id:'A3',b:'aud',n:'Planos de ação das auditorias em dia',u:'%',t:'max',dado:'est',cad:'s',como:'Planos de ação das auditorias com prazo no período (ou ainda abertos) que não estão atrasados ÷ total desses planos.',
+  {id:'A3',b:'aud',cd:true,n:'Planos de ação das auditorias em dia',u:'%',t:'max',dado:'est',cad:'s',como:'Planos de ação das auditorias com prazo no período (ou ainda abertos) que não estão atrasados ÷ total desses planos.',
     f:P=>{const l=S.apl.filter(p=>!p.ina&&cdOk(p.gp)&&((p.fim&&noPer(p.fim,P))||(!p.done&&p.fim&&p.fim<=P.fim)));const a=l.filter(p=>p.atr).length;return {v:l.length?(l.length-a)/l.length*100:null,det:nf(a)+' atrasados de '+nf(l.length)}}},
-  {id:'A4',b:'aud',n:'Reincidência de achados',u:'%',t:'min',dado:'ok',cad:'m',como:'Não conformidades do período que já estavam não conformes na auditoria anterior do mesmo galpão (mesmo item e local) ÷ total de não conformidades do período.',
+  {id:'A4',b:'aud',cd:true,n:'Reincidência de achados',u:'%',t:'min',dado:'ok',cad:'m',como:'Não conformidades do período que já estavam não conformes na auditoria anterior do mesmo galpão (mesmo item e local) ÷ total de não conformidades do período.',
     f:P=>{const ord=new Map(),lst=new Map();S.aud.forEach(a=>{if(!lst.has(a.gp))lst.set(a.gp,new Map());lst.get(a.gp).set(a.cod,a.dt)});
       lst.forEach((m,gp)=>[...m.entries()].sort((x,y)=>x[1]-y[1]).forEach(([c],i)=>ord.set(gp+'|'+c,i)));
       const k=a=>norm(a.tit)+'|'+norm(a.local)+'|'+a.gp, set=new Set(S.aud.filter(a=>a.c==='nok').map(a=>k(a)+'|'+ord.get(a.gp+'|'+a.cod)));
       const l=S.aud.filter(a=>a.c==='nok'&&cdOk(a.gp)&&noPer(a.dt,P)),re=l.filter(a=>{const i=ord.get(a.gp+'|'+a.cod);return i>0&&set.has(k(a)+'|'+(i-1))}).length;
       return {v:l.length?re/l.length*100:null,det:nf(re)+' de '+nf(l.length)+' NCs repetidas'}}},
-  {id:'A5',b:'aud',n:'Aderência nas auditorias',u:'%',t:'max',dado:'ok',cad:'m',como:'Itens conformes (parcial vale 50%) ÷ itens avaliados no período, por pergunta. Meta do painel de Auditorias.',
+  {id:'A5',b:'aud',cd:true,n:'Aderência nas auditorias',u:'%',t:'max',dado:'ok',cad:'m',como:'Itens conformes (parcial vale 50%) ÷ itens avaliados no período, por pergunta. Meta do painel de Auditorias.',
     f:P=>{const l=S.aud.filter(a=>cdOk(a.gp)&&noPer(a.dt,P)&&(a.c==='ok'||a.c==='par'||a.c==='nok'));return {v:l.length?l.reduce((s,a)=>s+(a.c==='ok'?1:a.c==='par'?.5:0),0)/l.length*100:null,det:nf(l.length)+' itens avaliados'}}},
-  {id:'A6',b:'aud',n:'Status das certificações',u:'',t:'',dado:'sem',cad:'a',como:'Certificações internas, externas e de fornecedores (aderente / parcialmente / não aderente). Ainda não há essa informação no Qualiex.',f:()=>({v:null})},
-  {id:'A7',b:'aud',n:'Causas raízes por auditoria',u:'',t:'',dado:'sem',cad:'m',como:'Precisa de um campo de causa raiz nos achados da auditoria.',f:()=>({v:null})},
+  {id:'A6',b:'aud',cd:true,n:'Status das certificações',u:'',t:'',dado:'sem',cad:'a',como:'Certificações internas, externas e de fornecedores (aderente / parcialmente / não aderente). Ainda não há essa informação no Qualiex.',f:()=>({v:null})},
+  {id:'A7',b:'aud',cd:true,n:'Causas raízes por auditoria',u:'',t:'',dado:'sem',cad:'m',como:'Precisa de um campo de causa raiz nos achados da auditoria.',f:()=>({v:null})},
   /* ---- INFORMAÇÃO DOCUMENTADA ---- */
   {id:'C1',b:'ci',n:'Documentos ativos no SGI',u:'n',t:'',dado:'ok',cad:'m',agora:true,como:'Documentos da lista mestra do Qualiex Docs.',f:()=>({v:S.pop.length,det:nf(S.pop.filter(d=>/^pop|^it/i.test(d.classif)).length)+' POPs e ITs'})},
-  {id:'C2',b:'ci',n:'Documentos dentro da validade',u:'%',t:'max',dado:'ok',cad:'m',agora:true,como:'Documentos com próxima revisão/validade em dia ÷ total de documentos (sem data conta como fora).',
-    f:()=>{const t=S.pop.length,ok=S.pop.filter(d=>d.st==='ok'||d.st==='v30').length;return {v:t?ok/t*100:null,det:nf(ok)+' de '+nf(t)}}},
-  {id:'C3',b:'ci',n:'Documentos com revisão vencida',u:'%',t:'min',dado:'ok',cad:'s',agora:true,como:'Documentos com revisão/validade vencida ÷ total de documentos.',
-    f:()=>{const t=S.pop.length,v=S.pop.filter(d=>d.st==='vencido').length;return {v:t?v/t*100:null,det:nf(v)+' vencidos · '+nf(S.pop.filter(d=>d.st==='v30').length)+' vencem em 30 dias'}}},
+  {id:'C2',b:'ci',n:'Documentos dentro da validade',u:'%',t:'max',dado:'ok',cad:'m',como:'Documentos com próxima revisão/validade igual ou depois do fim do período ÷ total de documentos (sem data conta como fora). Para períodos passados é estimado: o documento revisado depois aparece com a data nova.',
+    f:P=>{const d=REF(P),t=S.pop.length,ok=S.pop.filter(x=>x.ref&&x.ref>=d).length;return {v:t?ok/t*100:null,det:nf(ok)+' de '+nf(t)+emTxt(P)}}},
+  {id:'C3',b:'ci',n:'Documentos com revisão vencida',u:'%',t:'min',dado:'ok',cad:'s',como:'Documentos com revisão/validade vencida no fim do período ÷ total de documentos.',
+    f:P=>{const d=REF(P),t=S.pop.length,v=S.pop.filter(x=>x.ref&&x.ref<d).length,v30=S.pop.filter(x=>x.ref&&x.ref>=d&&(x.ref-d)/DIA<=30).length;return {v:t?v/t*100:null,det:nf(v)+' vencidos · '+nf(v30)+' vencem em 30 dias'+emTxt(P)}}},
   {id:'C4',b:'ci',n:'Aprovação formal registrada',u:'%',t:'max',dado:'sem',cad:'m',como:'Precisa trazer do Qualiex Docs o registro de aprovação de cada documento.',f:()=>({v:null})},
   {id:'C5',b:'ci',n:'Documentos parados há mais de 15 dias no fluxo',u:'n',t:'',dado:'sem',cad:'s',como:'Precisa trazer do Qualiex Docs as etapas do fluxo de aprovação (em análise, aguardando aprovação).',f:()=>({v:null})},
   /* ---- DOCUMENTOS REGULATÓRIOS (fornecedores) ---- */
-  {id:'D1',b:'docs',n:'Documentos obrigatórios de fornecedores vigentes',u:'%',t:'max',dado:'ok',cad:'m',agora:true,como:'Documentos obrigatórios de fornecedores ativos com arquivo e dentro da validade (os sem data de vencimento, como CNPJ, contam como vigentes) ÷ documentos obrigatórios.',
-    f:()=>{const l=S.docs.filter(d=>d.obr),ok=l.filter(d=>d.st==='ok'||d.st==='v30'||d.st==='semdata').length;return {v:l.length?ok/l.length*100:null,det:nf(ok)+' de '+nf(l.length)}}},
-  {id:'D2',b:'docs',n:'Documentos obrigatórios vencidos ou pendentes',u:'%',t:'min',dado:'ok',cad:'s',agora:true,como:'Documentos obrigatórios sem arquivo ou vencidos ÷ documentos obrigatórios.',
-    f:()=>{const l=S.docs.filter(d=>d.obr),v=l.filter(d=>d.st==='vencido'||d.st==='pendente').length;return {v:l.length?v/l.length*100:null,det:nf(l.filter(d=>d.st==='vencido').length)+' vencidos · '+nf(l.filter(d=>d.st==='pendente').length)+' sem arquivo'}}},
-  {id:'D3',b:'docs',n:'Fornecedores com pendência obrigatória',u:'n',t:'',dado:'ok',cad:'s',agora:true,como:'Fornecedores com pelo menos um documento obrigatório vencido ou sem arquivo.',
-    f:()=>{const s=new Set(S.docs.filter(d=>d.obr&&(d.st==='vencido'||d.st==='pendente')).map(d=>d.forn));return {v:s.size,det:'de '+nf(new Set(S.docs.map(d=>d.forn)).size)+' fornecedores'}}},
+  {id:'D1',b:'docs',n:'Documentos obrigatórios de fornecedores vigentes',u:'%',t:'max',dado:'ok',cad:'m',como:'Documentos obrigatórios de fornecedores ativos com arquivo e válidos no fim do período (os sem data de vencimento, como CNPJ, contam como vigentes) ÷ documentos obrigatórios.',
+    f:P=>{const d=REF(P),l=S.docs.filter(x=>x.obr),ok=l.filter(x=>x.arq&&(!x.venc||x.venc>=d)).length;return {v:l.length?ok/l.length*100:null,det:nf(ok)+' de '+nf(l.length)+emTxt(P)}}},
+  {id:'D2',b:'docs',n:'Documentos obrigatórios vencidos ou pendentes',u:'%',t:'min',dado:'ok',cad:'s',como:'Documentos obrigatórios sem arquivo ou vencidos no fim do período ÷ documentos obrigatórios.',
+    f:P=>{const d=REF(P),l=S.docs.filter(x=>x.obr),ve=l.filter(x=>x.arq&&x.venc&&x.venc<d).length,pe=l.filter(x=>!x.arq).length;return {v:l.length?(ve+pe)/l.length*100:null,det:nf(ve)+' vencidos · '+nf(pe)+' sem arquivo'+emTxt(P)}}},
+  {id:'D3',b:'docs',n:'Fornecedores com pendência obrigatória',u:'n',t:'',dado:'ok',cad:'s',como:'Fornecedores com pelo menos um documento obrigatório vencido ou sem arquivo no fim do período.',
+    f:P=>{const d=REF(P),s=new Set(S.docs.filter(x=>x.obr&&(!x.arq||(x.venc&&x.venc<d))).map(x=>x.forn));return {v:s.size,det:'de '+nf(new Set(S.docs.map(x=>x.forn)).size)+' fornecedores'+emTxt(P)}}},
+  {id:'D5',b:'docs',cd:true,n:'Documentos regulatórios dos galpões em dia',u:'%',t:'max',dado:'ok',cad:'m',como:'Licenças e laudos dos galpões (AVCB, Licença Sanitária, SPDA, Alvará, PGR, PCMSO…) válidos no fim do período ÷ documentos cadastrados. Segue o filtro de CD.',
+    f:P=>{const d=REF(P),l=S.galp.filter(x=>cdOk(x.cd)),ok=l.filter(x=>x.venc&&x.venc>=d).length,sd=l.filter(x=>!x.venc).length;return {v:l.length?ok/l.length*100:null,det:nf(ok)+' de '+nf(l.length)+(sd?' · '+nf(sd)+' sem data':'')+emTxt(P)}}},
   {id:'D4',b:'docs',n:'Dias desde a última atualização dos documentos',u:'d',t:'min',dado:'ok',cad:'m',agora:true,como:'Dias desde a última importação dos documentos de fornecedores. Meta: atualização mensal (até 30 dias) · tolerância trimestral (90 dias).',
     f:()=>{const d=pdata(String(S.docsInfo).replace(/\s.*$/,''));return {v:d?Math.max(0,Math.round((HOJE-d)/DIA)):null,det:S.docsInfo?'atualizado em '+S.docsInfo:'sem data de atualização'}}},
   /* ---- GMUD ---- */
@@ -651,12 +658,12 @@ const IND=[
   {id:'G5',b:'gmud',n:'Mudanças aprovadas formalmente',u:'%',t:'max',dado:'sem',cad:'m',como:'Precisa do registro de aprovação da GMUD no Qualiex.',f:()=>({v:null})},
   {id:'G4',b:'gmud',n:'Mudanças revertidas ou com impacto negativo',u:'%',t:'min',dado:'sem',cad:'m',como:'Precisa de um campo de resultado da mudança (revertida / impacto negativo).',f:()=>({v:null})},
   /* ---- TREINAMENTOS ---- */
-  {id:'T1',b:'trein',n:'Treinamentos realizados ÷ previstos (matriz)',u:'%',t:'max',dado:'ok',cad:'m',agora:true,como:'Treinamentos em dia ÷ treinamentos da matriz (ciclo atual, colaboradores ativos). Para realizados × PAT anual, falta ligar a planilha PAT × LNT.',
-    f:()=>{const l=S.tr.filter(t=>t.ativo&&!t.ant),ok=l.filter(t=>t.trein).length;return {v:l.length?ok/l.length*100:null,det:nf(ok)+' de '+nf(l.length)}}},
-  {id:'T2',b:'trein',n:'Cobertura de colaboradores treinados',u:'%',t:'max',dado:'ok',cad:'m',agora:true,como:'Colaboradores com 100% da matriz em dia ÷ colaboradores ativos.',
-    f:()=>{const m=new Map();S.tr.forEach(t=>{if(!t.ativo||t.ant)return;const o=m.get(t.col)||{n:0,ok:0};o.n++;if(t.trein)o.ok++;m.set(t.col,o)});const P=[...m.values()],ok=P.filter(o=>o.ok===o.n).length;return {v:P.length?ok/P.length*100:null,det:nf(ok)+' de '+nf(P.length)+' pessoas · '+nf(P.length-ok)+' com GAP'}}},
-  {id:'T3',b:'trein',n:'Avaliações de eficácia em dia',u:'%',t:'max',dado:'est',cad:'m',agora:true,como:'Estimado: avaliações de eficácia pendentes que ainda estão no prazo ÷ pendentes. O resultado (eficaz / não eficaz) ainda não vem do Qualiex.',
-    f:()=>{const l=S.ef,a=l.filter(o=>o.atr).length;return {v:l.length?(l.length-a)/l.length*100:null,det:nf(a)+' atrasadas de '+nf(l.length)+' pendentes'}}},
+  {id:'T1',b:'trein',n:'Treinamentos realizados ÷ previstos (matriz)',u:'%',t:'max',dado:'ok',cad:'m',como:'Treinamentos da matriz (ciclo atual, colaboradores ativos) já concluídos no fim do período ÷ treinamentos da matriz. Para períodos passados é estimado pela data de conclusão. Para realizados × PAT anual, falta ligar a planilha PAT × LNT.',
+    f:P=>{const d=REF(P),l=S.tr.filter(t=>t.ativo&&!t.ant),ok=l.filter(t=>t.trein&&(!t.conc||t.conc<=d)).length;return {v:l.length?ok/l.length*100:null,det:nf(ok)+' de '+nf(l.length)+emTxt(P)}}},
+  {id:'T2',b:'trein',n:'Cobertura de colaboradores treinados',u:'%',t:'max',dado:'ok',cad:'m',como:'Colaboradores ativos com 100% da matriz concluída no fim do período ÷ colaboradores ativos.',
+    f:P=>{const d=REF(P),m=new Map();S.tr.forEach(t=>{if(!t.ativo||t.ant)return;const o=m.get(t.col)||{n:0,ok:0};o.n++;if(t.trein&&(!t.conc||t.conc<=d))o.ok++;m.set(t.col,o)});const L=[...m.values()],ok=L.filter(o=>o.ok===o.n).length;return {v:L.length?ok/L.length*100:null,det:nf(ok)+' de '+nf(L.length)+' pessoas · '+nf(L.length-ok)+' com GAP'+emTxt(P)}}},
+  {id:'T3',b:'trein',n:'Avaliações de eficácia em dia',u:'%',t:'max',dado:'est',cad:'m',como:'Estimado: avaliações de eficácia pendentes já abertas no fim do período que ainda estavam no prazo ÷ pendentes. O resultado (eficaz / não eficaz) ainda não vem do Qualiex.',
+    f:P=>{const d=REF(P),l=S.ef.filter(o=>!o.abre||o.abre<=d),a=l.filter(o=>o.prazo&&o.prazo<d).length;return {v:l.length?(l.length-a)/l.length*100:null,det:nf(a)+' atrasadas de '+nf(l.length)+' pendentes'+emTxt(P)}}},
   {id:'T4',b:'trein',n:'Treinamentos obrigatórios em atraso',u:'n',t:'',dado:'ok',cad:'s',agora:true,como:'Treinamentos da matriz com status Vencido (ciclo atual, colaboradores ativos).',
     f:()=>{const l=S.tr.filter(t=>t.ativo&&!t.ant&&t.sit==='venc');return {v:l.length,det:nf(new Set(l.map(t=>t.col)).size)+' pessoas'}}},
   {id:'T5',b:'trein',n:'Horas de treinamento no período',u:'h',t:'',dado:'ok',cad:'m',como:'Soma da carga horária dos treinamentos concluídos no período.',
@@ -664,11 +671,12 @@ const IND=[
   /* ---- JIRA ---- */
   {id:'J1',b:'jira',n:'Ações concluídas no prazo',u:'%',t:'max',dado:'ok',cad:'s',como:'Atividades concluídas no período até a data limite ÷ atividades concluídas no período que tinham data limite.',
     f:P=>{const l=S.jira.filter(o=>o.done&&o.resolv&&noPer(o.resolv,P)&&o.lim),ok=l.filter(o=>o.resolv<=o.lim).length;return {v:l.length?ok/l.length*100:null,det:nf(ok)+' de '+nf(l.length)}}},
-  {id:'J2',b:'jira',n:'Ações vencidas em aberto',u:'%',t:'min',dado:'ok',cad:'d',agora:true,como:'Atividades abertas com data limite vencida ÷ atividades abertas.',
-    f:()=>{const l=S.jira.filter(o=>o.aberta),a=l.filter(o=>o.atr).length;return {v:l.length?a/l.length*100:null,det:nf(a)+' vencidas de '+nf(l.length)+' abertas'}}},
+  {id:'J2',b:'jira',n:'Ações vencidas em aberto',u:'%',t:'min',dado:'ok',cad:'d',como:'Atividades abertas no fim do período com data limite vencida ÷ atividades abertas naquela data.',
+    f:P=>{const d=REF(P),l=S.jira.filter(o=>abJ(o,d)),a=l.filter(o=>o.lim&&o.lim<d).length;return {v:l.length?a/l.length*100:null,det:nf(a)+' vencidas de '+nf(l.length)+' abertas'+emTxt(P)}}},
   {id:'J3',b:'jira',n:'Tempo médio de execução',u:'d',t:'min',dado:'ok',cad:'m',como:'Média de dias entre a criação e a conclusão das atividades concluídas no período.',
     f:P=>{const l=S.jira.filter(o=>o.done&&o.resolv&&o.criado&&noPer(o.resolv,P)).map(o=>(o.resolv-o.criado)/DIA);return {v:media(l),det:nf(l.length)+' atividades concluídas'}}},
-  {id:'J4',b:'jira',n:'Atividades em aberto',u:'n',t:'',dado:'ok',cad:'d',agora:true,como:'Atividades do projeto ainda não concluídas.',f:()=>{const l=S.jira.filter(o=>o.aberta);return {v:l.length,det:nf(new Set(l.map(o=>o.resp)).size)+' responsáveis'}}},
+  {id:'J4',b:'jira',n:'Atividades em aberto',u:'n',t:'',dado:'ok',cad:'d',como:'Atividades do projeto abertas no fim do período.',
+    f:P=>{const d=REF(P),l=S.jira.filter(o=>abJ(o,d));return {v:l.length,det:nf(new Set(l.map(o=>o.resp)).size)+' responsáveis'+emTxt(P)}}},
   /* ---- ADICIONAIS (sem fonte) ---- */
   {id:'O1',b:'add',n:'Objetivos da Qualidade com indicador ativo',u:'%',t:'max',dado:'sem',cad:'t',como:'Quadro de objetivos da Análise Crítica. Precisa de uma planilha com os objetivos, metas e resultados.',f:()=>({v:null})},
   {id:'O2',b:'add',n:'Satisfação das partes interessadas',u:'%',t:'max',dado:'sem',cad:'a',como:'Resultado das pesquisas de satisfação (clientes, fornecedores e outras partes). Precisa de uma planilha com os resultados.',f:()=>({v:null})},
@@ -678,11 +686,12 @@ const IND=[
 ];
 const METAS=CONFIG.METAS;
 function metaDe(i){return METAS[i.id]||null}
+function valTxt(o){return o.dado==='sem'?'sem dado':o.st==='nd'?'não se aplica ao filtro':fmtV(o,o.v)}
 function fmtV(i,v){if(v==null)return '—';return i.u==='%'?nf1(v)+'%':i.u==='d'?nf(Math.round(v))+' dias':i.u==='h'?nf1(v)+' h':nf(Math.round(v))}
 function metaTxt(i){const m=metaDe(i);if(!m||!i.t)return '';const u=i.u==='%'?'%':i.u==='d'?' dias':'';return i.t==='max'?'✅ ≥ '+m[0]+u+' · ⚠ < '+m[1]+u:'✅ ≤ '+m[0]+u+' · ⚠ > '+m[1]+u}
 function status(i,v){if(v==null)return 'sem';const m=metaDe(i);if(!m||!i.t)return 'info';
   if(i.t==='max')return v>=m[0]?'verde':v<m[1]?'vermelho':'amarelo';return v<=m[0]?'verde':v>m[1]?'vermelho':'amarelo'}
-const STC={verde:{l:'No alvo',c:'#0E8A7D',bg:'#DDF1EE',tx:'#0A5E55'},amarelo:{l:'Em alerta',c:'#E3A008',bg:'#FDF3D9',tx:'#7A5300'},vermelho:{l:'Fora da tolerância',c:'#C0304F',bg:'#FBE9ED',tx:'#8E1B35'},info:{l:'Informativo',c:'#2F6BFF',bg:'#E3ECFF',tx:'#17409E'},sem:{l:'Sem dado',c:'#A9B4C6',bg:'#EEF1F6',tx:'#4B586F'}};
+const STC={nd:{l:'Não se aplica ao filtro',c:'#C9D2E0',bg:'#F1F4F9',tx:'#6B7A93'},verde:{l:'No alvo',c:'#0E8A7D',bg:'#DDF1EE',tx:'#0A5E55'},amarelo:{l:'Em alerta',c:'#E3A008',bg:'#FDF3D9',tx:'#7A5300'},vermelho:{l:'Fora da tolerância',c:'#C0304F',bg:'#FBE9ED',tx:'#8E1B35'},info:{l:'Informativo',c:'#2F6BFF',bg:'#E3ECFF',tx:'#17409E'},sem:{l:'Sem dado',c:'#A9B4C6',bg:'#EEF1F6',tx:'#4B586F'}};
 const DADO={ok:'Calculado',est:'Estimado',sem:'Sem dado no Qualiex'};
 
 /* ============================ CÁLCULO ============================ */
@@ -697,12 +706,15 @@ function periodo(){
 function meses12(P){const o=[],ref=P.m?new Date(P.y,P.m-1,1):new Date(Math.min(new Date(P.y,11,1).getTime(),new Date(HOJE.getFullYear(),HOJE.getMonth(),1).getTime()));for(let i=11;i>=0;i--){const d=new Date(ref.getFullYear(),ref.getMonth()-i,1);o.push({k:mkD(d),ini:d,fim:new Date(d.getFullYear(),d.getMonth()+1,0)})}return o}
 function fonteOk(i){const b=BLOCOS.find(x=>x.k===i.b),fk=i.fonte||(b&&b.fonte);if(!fk)return false;const f=S.fontes[fk];return f&&(f.st==='ok'||f.st==='demo')}
 function calc(){
-  const P=periodo(), M=meses12(P);
-  const R=IND.map(i=>{let r={v:null,det:''};
-    if(i.dado!=='sem'&&fonteOk(i)){try{r=i.f(P)||r}catch(e){r={v:null,det:'erro: '+e.message}}}
+  const P=periodo(), M=meses12(P), cdF=!!S.f.cd&&!!(lista(S.f.cd)||[S.f.cd]).length;
+  const R=IND.map(i=>{let r={v:null,det:''},na='';
+    if(i.dado!=='sem'&&cdF&&!i.cd)na='esta fonte não separa por CD (galpão)';
+    else if(i.dado!=='sem'&&i.agora&&P.fim<HOJE)na='a fonte só tem a situação de hoje';
+    if(na)r.det=na;
+    else if(i.dado!=='sem'&&fonteOk(i)){try{r=i.f(P)||r}catch(e){r={v:null,det:'erro: '+e.message}}}
     else if(i.dado!=='sem')r.det='fonte não conectada';
-    const o=Object.assign({},i,{v:r.v,det:r.det||''});o.st=status(i,o.v);
-    if(i.dado!=='sem'&&!i.agora&&fonteOk(i))o.ser=M.map(m=>{try{const x=i.f(m);return x?x.v:null}catch(e){return null}});
+    const o=Object.assign({},i,{v:r.v,det:r.det||''});o.st=na?'nd':status(i,o.v);
+    if(!na&&i.dado!=='sem'&&!i.agora&&fonteOk(i))o.ser=M.map(m=>{try{const x=i.f(m);return x?x.v:null}catch(e){return null}});
     return o});
   S.R={P,M,R};
 }
@@ -723,7 +735,7 @@ function spark(o){
 }
 function linhaInd(o){
   return '<button class="ind" data-a="ind" data-v="'+o.id+'" title="'+esc(o.n+'\n'+o.como+(o.det?'\n'+o.det:''))+'"><span class="ind-n">'+dot(o.st)+'<span><b>'+esc(o.n)+'</b>'+(o.dado==='est'?'<em class="tg-est">estimado</em>':'')+'</span></span>'
-    +'<span class="ind-v" style="color:'+(o.st==='info'||o.st==='sem'?'var(--ink)':STC[o.st].c)+'">'+(o.dado==='sem'?'<span class="mut">sem dado</span>':fmtV(o,o.v))+'</span>'
+    +'<span class="ind-v" style="color:'+(o.st==='info'||o.st==='sem'?'var(--ink)':STC[o.st].c)+'">'+(o.dado==='sem'?'<span class="mut">sem dado</span>':o.st==='nd'?'<span class="mut" style="font-size:12px;font-weight:600">não se aplica</span>':fmtV(o,o.v))+'</span>'
     +'<span class="ind-m">'+(metaTxt(o)||'<span class="mut">'+(o.dado==='sem'?'meta a definir':'informativo')+'</span>')+'</span><span class="ind-s">'+spark(o)+'</span></button>';
 }
 function blocoCard(b,L){
@@ -760,7 +772,7 @@ function vGeral(){
   h+=card('Pontos de atenção','indicadores fora da tolerância e em alerta · clique para ver o painel',fora.length?'<div class="pa">'+fora.map(o=>'<button class="pa-i" data-a="bloco" data-v="'+o.b+'" style="border-left-color:'+STC[o.st].c+'"><span class="pa-b">'+esc(BLOCOS.find(b=>b.k===o.b).l)+'</span><b>'+esc(o.n)+'</b><span class="pa-v" style="color:'+STC[o.st].c+'">'+fmtV(o,o.v)+'</span><span class="mut">'+metaTxt(o)+(o.det?' · '+esc(o.det):'')+'</span></button>').join('')+'</div>':'<div class="empty">Todos os indicadores com meta estão no alvo. 🎉</div>','margin-bottom:14px');
   h+=secT('2','Os 7 painéis do BI Qualidade','indicadores do PPT com metas · passe o mouse para ver como cada um é calculado');
   h+='<div class="grid g2b">'+BLOCOS.map(b=>{const l=L.filter(o=>o.b===b.k);return l.length?blocoCard(b,l):''}).join('')+'</div>';
-  h+='<p class="note">Período: '+esc(R.P.txt)+'. Indicadores marcados “agora” (documentos, treinamentos, backlog) mostram a situação de hoje; os demais usam o período escolhido. “Estimado” = calculado com o melhor dado disponível no Qualiex (veja a aba Metas e regras). As metas vêm do PPT “Mapeamento de Indicadores de B.I. para o SGI” e podem ser ajustadas em CONFIG.METAS.</p>';
+  h+='<p class="note">Período: '+esc(R.P.txt)+'. Todos os indicadores seguem Ano e Mês: os de situação (documentos, treinamentos, backlog) são calculados na data do fim do período. O filtro de CD vale para RNC, Auditorias e documentos regulatórios dos galpões; nas demais fontes aparece “não se aplica”, porque elas não têm galpão. “Estimado” = calculado com o melhor dado disponível no Qualiex (veja a aba Metas e regras). As metas vêm do PPT “Mapeamento de Indicadores de B.I. para o SGI” e podem ser ajustadas em CONFIG.METAS.</p>';
   return h;
 }
 function quebra(b){
@@ -811,7 +823,7 @@ function vPainel(){
   let h=secT('2','Indicadores por painel','nível tático · escolha o painel');
   h+='<div class="sc">'+BLOCOS.map(x=>{const l=R.R.filter(o=>o.b===x.k),v=l.filter(o=>o.st==='vermelho').length;return '<button data-a="bloco" data-v="'+x.k+'" aria-pressed="'+(x.k===b.k)+'">'+x.ic+' '+esc(x.l)+(v?' <b style="color:var(--venc)">'+v+'</b>':'')+'</button>'}).join('')+'</div>';
   h+='<div class="grid g2b">'+L.map(o=>'<div class="card ic"><div class="ct"><h2>'+dot(o.st)+esc(o.n)+'</h2><span>'+pSt(o.st)+'</span></div>'
-    +'<div class="ic-v"><b style="color:'+(o.st==='info'||o.st==='sem'?'var(--navy)':STC[o.st].c)+'">'+(o.dado==='sem'?'sem dado':fmtV(o,o.v))+'</b><span>'+esc(o.det||'')+'</span></div>'
+    +'<div class="ic-v"><b style="color:'+(o.st==='info'||o.st==='sem'||o.st==='nd'?'var(--navy)':STC[o.st].c)+'">'+(valTxt(o))+'</b><span>'+esc(o.det||'')+'</span></div>'
     +'<div class="ic-m">'+(metaTxt(o)?'<span>'+metaTxt(o)+'</span>':'<span class="mut">informativo · sem meta</span>')+'<span class="tg-'+o.dado+'">'+DADO[o.dado]+'</span><span>'+CAD[o.cad]+'</span>'+(o.agora?'<span>situação de hoje</span>':'')+'</div>'
     +'<p class="ic-c">'+esc(o.como)+'</p>'+grafInd(o)+'</div>').join('')+'</div>';
   h+=quebra(b.k);
@@ -820,7 +832,7 @@ function vPainel(){
 const ATA=[
   ['Entrada','Status de ações anteriores','Resultado das decisões da última análise crítica',['J1','J2','J3','A3','G6']],
   ['Entrada','Mudanças no contexto','Alterações externas e internas relevantes ao SGI',['G1','G2','G3','D4']],
-  ['Entrada','Desempenho e eficácia do SGI','Satisfação, conformidade, objetivos e não conformidades',['R1','R2','R3','R4','R5','A1','A2','A4','A5','C2','C3','D1','D2','O1','O2']],
+  ['Entrada','Desempenho e eficácia do SGI','Satisfação, conformidade, objetivos e não conformidades',['R1','R2','R3','R4','R5','A1','A2','A4','A5','C2','C3','D1','D2','D5','O1','O2']],
   ['Entrada','Adequação de recursos','Recursos humanos e materiais (competência e capacitação)',['T1','T2','T4','T5','J4']],
   ['Entrada','Riscos e oportunidades','Eficácia das ações sobre riscos e oportunidades',['O3','R6']],
   ['Entrada','Recall (ISO 22000)','Ocorrências e simulados de recall',[]],
@@ -834,7 +846,7 @@ function vAta(){
   h+='<div class="card"><div class="sc"><span class="mut">Use esta aba na reunião de análise crítica. A exportação traz todos os indicadores do período com meta, resultado e situação.</span><button class="btn sec" data-a="csv" style="margin-left:auto">Exportar para a ATA (CSV)</button></div><div class="tw"><table class="ata"><thead><tr><th>Tipo</th><th>Requisito da ATA</th><th>Indicadores</th><th>Situação</th></tr></thead><tbody>'
     +ATA.map(([t,n,d,ids])=>{const l=ids.map(by).filter(Boolean),st=l.some(o=>o.st==='vermelho')?'vermelho':l.some(o=>o.st==='amarelo')?'amarelo':l.some(o=>o.st==='verde')?'verde':l.some(o=>o.st==='info')?'info':'sem';
       return '<tr><td class="nw"><span class="pill" style="background:'+(t==='Entrada'?'#E3ECFF':'#EEE7FF')+';color:'+(t==='Entrada'?'#17409E':'#4B2BA8')+'">'+t+'</span></td><td style="min-width:200px"><b>'+esc(n)+'</b><br><small class="mut">'+esc(d)+'</small></td><td style="white-space:normal">'
-        +(l.length?l.map(o=>'<span class="ata-i" title="'+esc(o.como)+'">'+dot(o.st)+esc(o.n)+': <b>'+(o.dado==='sem'?'sem dado':fmtV(o,o.v))+'</b></span>').join(''):'<span class="mut">Sem indicador no BI · registrar manualmente na ATA</span>')+'</td><td>'+pSt(st)+'</td></tr>'}).join('')
+        +(l.length?l.map(o=>'<span class="ata-i" title="'+esc(o.como)+'">'+dot(o.st)+esc(o.n)+': <b>'+(valTxt(o))+'</b></span>').join(''):'<span class="mut">Sem indicador no BI · registrar manualmente na ATA</span>')+'</td><td>'+pSt(st)+'</td></tr>'}).join('')
     +'</tbody></table></div></div>';
   h+='<div class="grid g4" style="margin-top:14px">'+['O1','O2','O3','O4'].map(id=>{const o=by(id);return '<div class="card"><div class="ct"><h2>'+esc(o.n)+'</h2><span>'+pSt('sem')+'</span></div><p class="ic-c">'+esc(o.como)+'</p><div class="ic-m"><span>'+metaTxt(o)+'</span><span>'+CAD[o.cad]+'</span></div></div>'}).join('')+'</div>';
   return h;
@@ -865,7 +877,7 @@ function montarFiltros(){
   const A=[...anos].filter(y=>y>2000&&y<=HOJE.getFullYear()+1).sort((a,b)=>b-a);
   $('fAno').innerHTML='<option value="">Ano atual</option>'+A.map(y=>'<option value="'+y+'">'+y+'</option>').join('');$('fAno').value=lista(S.f.ano)?'':(S.f.ano||'');
   $('fMes').value=lista(S.f.mes)?'':(S.f.mes||'');
-  const cds=[...new Set(S.rnc.map(r=>r.cd).concat(S.aud.map(a=>a.gp)))].filter(Boolean).sort();
+  const cds=[...new Set(S.rnc.map(r=>r.cd).concat(S.aud.map(a=>a.gp)).concat(S.galp.map(g=>g.cd)).map(c=>String(c).trim().toUpperCase()))].filter(Boolean).sort();
   $('fCd').innerHTML='<option value="">Todos</option>'+cds.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');$('fCd').value=lista(S.f.cd)?'':(S.f.cd||'');
   $('fSt').value=lista(S.f.st)?'':(S.f.st||'');
   if(window.cbxVarrer)cbxVarrer();
@@ -876,7 +888,7 @@ function exportarCsv(){
   const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"', R=S.R;
   const ata=id=>ATA.filter(a=>a[3].indexOf(id)>=0).map(a=>a[1]).join(' | ');
   const out=[['Período','Painel','Indicador','Resultado','Meta de performance','Limite de tolerância','Situação','Detalhe','Dado','Cadência','Requisito da ATA','Como calculamos'].map(q).join(';')].concat(R.R.map(o=>{const m=metaDe(o),u=o.u==='%'?'%':o.u==='d'?' dias':'';
-    return [R.P.txt,BLOCOS.find(b=>b.k===o.b).l,o.n,o.dado==='sem'?'sem dado':fmtV(o,o.v),m&&o.t?(o.t==='max'?'>= ':'<= ')+m[0]+u:'',m&&o.t?(o.t==='max'?'< ':'> ')+m[1]+u:'',STC[o.st].l,o.det,DADO[o.dado],CAD[o.cad],ata(o.id),o.como].map(q).join(';')}));
+    return [R.P.txt,BLOCOS.find(b=>b.k===o.b).l,o.n,valTxt(o),m&&o.t?(o.t==='max'?'>= ':'<= ')+m[0]+u:'',m&&o.t?(o.t==='max'?'< ':'> ')+m[1]+u:'',STC[o.st].l,o.det,DADO[o.dado],CAD[o.cad],ata(o.id),o.como].map(q).join(';')}));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+out.join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download='indicadores_sgi_'+(R.P.m?R.P.y+'-'+String(R.P.m).padStart(2,'0'):R.P.y)+'.csv';document.body.appendChild(a);a.click();a.remove();
 }
@@ -975,7 +987,7 @@ function vTV(){
     +kpi(c.amarelo?'k-v30':'k-ok',nf(c.amarelo),'Em alerta','entre meta e tolerância','st','amarelo')
     +kpi(c.vermelho?'k-venc':'k-ok',nf(c.vermelho),'Fora da tolerância','pedem plano de ação','st','vermelho')
     +kpi('',nf(c.sem),'Sem dado no Qualiex','indicadores a criar','tab','metas');
-  const V=visiveis().filter(o=>o.dado!=='sem'), bl=k=>V.filter(o=>o.b===k).map(linhaInd).join('')||'<div class="empty">Sem indicadores.</div>', BL=k=>BLOCOS.find(b=>b.k===k);
+  const V=visiveis().filter(o=>o.dado!=='sem'&&o.st!=='nd'&&o.id!=='C1'&&o.id!=='D4'), bl=k=>V.filter(o=>o.b===k).map(linhaInd).join('')||'<div class="empty">Sem indicadores.</div>', BL=k=>BLOCOS.find(b=>b.k===k);
   const fora=R.R.filter(o=>o.st==='vermelho'||o.st==='amarelo').sort((a,b)=>(a.st==='vermelho'?0:1)-(b.st==='vermelho'?0:1)).slice(0,6);
   let h='<div class="tvw">'+head+'<div class="tvk" style="grid-template-columns:minmax(0,1fr)">'+tvGrupo('SGI',k1,4)+'</div>';
   h+=tvRow('minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)',[
