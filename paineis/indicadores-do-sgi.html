@@ -513,6 +513,12 @@ function lerRnc(d){
     r.prazo=new Date(r.emissao.getTime()+CONFIG.PRAZO_RNC[r.tipo]*DIA);
     r.encerr=!r.aberta?(r.fimPl||null):null;   /* data de encerramento estimada pela conclusão do último plano */
   });
+  /* relatório 00-0001 (aba Ocorrências): prazo e encerramento oficiais do Qualiex */
+  const to=d.ocorrencias||{}, go=leitor(to);S.ocReal=!!(to.rows&&to.rows.length);
+  if(S.ocReal){const mo=new Map();to.rows.forEach(x=>mo.set(norm(go(x,'code')),{pz:pdata(go(x,'end_date')),fim:pdata(go(x,'real_end_date'))}));
+    const dia=new Map();rnc.forEach(r=>{const o=mo.get(norm(r.cod));if(!o)return;r.prazo=o.pz||null;r.encerr=!r.aberta&&norm(r.status).startsWith('conclu')?(o.fim||null):null;if(r.encerr){const k=r.encerr.getTime();dia.set(k,(dia.get(k)||0)+1)}});
+    rnc.forEach(r=>{r.lote=!!r.encerr&&(dia.get(r.encerr.getTime())||0)>=40});   /* dias com 40+ encerramentos = encerramento em lote */
+    ['R2','R4','R5'].forEach(id=>{const i=IND.find(x=>x.id===id);if(i){i.dado='ok';i.como=({R2:'RNCs emitidas no período: encerradas até o prazo oficial ÷ (encerradas + abertas com prazo vencido).',R4:'Média de dias entre a emissão e o encerramento das reclamações encerradas no período, sem os dias de encerramento em lote (40+ RNCs no mesmo dia).',R5:'Média de dias entre a emissão e o encerramento das RNCs internas encerradas no período, sem os dias de encerramento em lote (40+ RNCs no mesmo dia).'})[id]+' Prazo e encerramento oficiais do Qualiex (relatório 00-0001).'}});}
   S.rnc=rnc;return rnc.length;
 }
 function classeAud(r){const n=norm(r);if(!n)return'sr';if(/nao se aplica|nao aplic|^n\/?a$/.test(n))return'na';if(/oportunidade|melhoria/.test(n))return'om';if(/parcial/.test(n))return'par';if(/^nao\b|nao conforme|nao atende|reprov|insatisf/.test(n))return'nok';if(/conforme|^sim$|atende|aprov|satisf/.test(n))return'ok';return'sr'}
@@ -602,17 +608,17 @@ const IND=[
   {id:'R1',b:'rnc',cd:true,n:'RNCs abertas no período',u:'n',t:'',dado:'ok',cad:'d',como:'RNCs emitidas no período (internas e reclamações).',
     f:P=>{const l=S.rnc.filter(r=>cdOk(r.cd)&&noPer(r.emissao,P));return {v:l.length,det:nf(l.filter(r=>r.tipo==='nci').length)+' internas · '+nf(l.filter(r=>r.tipo==='rc').length)+' reclamações'}}},
   {id:'R2',b:'rnc',cd:true,n:'Encerramento no prazo',u:'%',t:'max',dado:'est',cad:'m',como:'RNCs emitidas no período: encerradas dentro do prazo (interna 90 dias · reclamação 30 dias) ÷ (encerradas + abertas já fora do prazo). Data de encerramento estimada pela conclusão do último plano de ação.',
-    f:P=>{let ok=0,tot=0;S.rnc.forEach(r=>{if(!cdOk(r.cd)||!noPer(r.emissao,P))return;if(!r.aberta&&r.encerr){tot++;if(r.encerr<=r.prazo)ok++}else if(r.aberta&&HOJE>r.prazo)tot++});return {v:tot?ok/tot*100:null,det:nf(ok)+' de '+nf(tot)+' no prazo'}}},
+    f:P=>{let ok=0,tot=0;S.rnc.forEach(r=>{if(!cdOk(r.cd)||!noPer(r.emissao,P))return;if(!r.prazo)return;if(!r.aberta&&r.encerr){tot++;if(r.encerr<=r.prazo)ok++}else if(r.aberta&&HOJE>r.prazo)tot++});return {v:tot?ok/tot*100:null,det:nf(ok)+' de '+nf(tot)+' no prazo'}}},
   {id:'R3',b:'rnc',cd:true,n:'Taxa de reincidência',u:'%',t:'min',dado:'ok',cad:'m',como:'RNCs com todos os planos concluídos no período em que a mesma Ocorrência voltou em até 60 dias ÷ RNCs com planos concluídos no período (mesma regra da aba Reincidência).',
     f:P=>{const g=new Map();S.rnc.forEach(r=>{if(!cdOk(r.cd))return;const k=norm(r.ocorr);if(!k||k.indexOf('nao informado')>=0)return;if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
       let f=0,a=0;g.forEach(l=>{l.sort((x,y)=>x.emissao-y.emissao);l.forEach(q=>{if(!q.fimPl||!noPer(q.fimPl,P))return;f++;const t=q.fimPl.getTime();if(l.some(z=>z!==q&&z.emissao.getTime()>t&&z.emissao.getTime()<=t+60*DIA))a++})});
       return {v:f?a/f*100:null,det:nf(a)+' de '+nf(f)+' RNCs tratadas voltaram'}}},
   {id:'R4',b:'rnc',cd:true,n:'Tempo médio de tratamento · reclamação',u:'d',t:'min',dado:'est',cad:'m',como:'Média de dias entre a emissão e o encerramento das reclamações encerradas no período (encerramento estimado pelo último plano concluído).',
-    f:P=>{const l=S.rnc.filter(r=>r.tipo==='rc'&&cdOk(r.cd)&&r.encerr&&noPer(r.encerr,P)).map(r=>(r.encerr-r.emissao)/DIA);return {v:media(l),det:nf(l.length)+' reclamações encerradas'}}},
+    f:P=>{const l=S.rnc.filter(r=>r.tipo==='rc'&&cdOk(r.cd)&&r.encerr&&!r.lote&&noPer(r.encerr,P)).map(r=>(r.encerr-r.emissao)/DIA);return {v:media(l),det:nf(l.length)+' reclamações encerradas'}}},
   {id:'R5',b:'rnc',cd:true,n:'Tempo médio de tratamento · interna',u:'d',t:'min',dado:'est',cad:'m',como:'Média de dias entre a emissão e o encerramento das RNCs internas encerradas no período.',
-    f:P=>{const l=S.rnc.filter(r=>r.tipo==='nci'&&cdOk(r.cd)&&r.encerr&&noPer(r.encerr,P)).map(r=>(r.encerr-r.emissao)/DIA);return {v:media(l),det:nf(l.length)+' internas encerradas'}}},
+    f:P=>{const l=S.rnc.filter(r=>r.tipo==='nci'&&cdOk(r.cd)&&r.encerr&&!r.lote&&noPer(r.encerr,P)).map(r=>(r.encerr-r.emissao)/DIA);return {v:media(l),det:nf(l.length)+' internas encerradas'}}},
   {id:'R6',b:'rnc',cd:true,n:'RNCs abertas fora do prazo',u:'n',t:'',dado:'ok',cad:'d',como:'RNCs abertas no fim do período que já tinham passado do prazo (interna 90 dias · reclamação 30 dias). Para períodos passados, usa o encerramento estimado pelo último plano.',
-    f:P=>{const d=REF(P),ab=S.rnc.filter(r=>cdOk(r.cd)&&r.emissao<=d&&(d>=HOJE?r.aberta:(r.aberta||(!!r.encerr&&r.encerr>d)))),l=ab.filter(r=>r.prazo<d);return {v:l.length,det:'de '+nf(ab.length)+' abertas'+emTxt(P)}}},
+    f:P=>{const d=REF(P),ab=S.rnc.filter(r=>cdOk(r.cd)&&r.emissao<=d&&(d>=HOJE?r.aberta:(r.aberta||(!!r.encerr&&r.encerr>d)))),l=ab.filter(r=>r.prazo&&r.prazo<d);return {v:l.length,det:'de '+nf(ab.length)+' abertas'+emTxt(P)}}},
   /* ---- AUDITORIAS ---- */
   {id:'A1',b:'aud',cd:true,n:'Auditorias realizadas ÷ planejadas',u:'%',t:'max',dado:'est',cad:'m',como:'Auditorias com data no período (até hoje) com status concluído ÷ auditorias cadastradas no Qualiex para o período. Estimado: o programa anual ainda não está no Qualiex.',
     f:P=>{const m=new Map();S.aud.forEach(a=>{if(!cdOk(a.gp)||!noPer(a.dt,P)||a.dt>HOJE)return;m.set(a.cod,a)});const l=[...m.values()],r=l.filter(a=>/conclu|finaliz|encerr|realiz/.test(norm(a.status))).length;return {v:l.length?r/l.length*100:null,det:nf(r)+' de '+nf(l.length)+' auditorias'}}},
