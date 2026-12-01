@@ -437,7 +437,8 @@ const CONFIG = {
     docs:  {nome:'Documentos Regulatórios',        url:"https://script.google.com/macros/s/AKfycbxaJQNDpHovTfXmXAUW4e5s60lxVTbF-VCpFwHMX7ccF7R8SgVoLsMru1fsnNKtEuYVOQ/exec",  token:"-ubqCoDqsbJEK9O3SyXnFMZL4_iP0FCo"},
     gmud:  {nome:'GMUD · Gestão de Mudanças',      url:"https://script.google.com/macros/s/AKfycbwhzxHe0KUllkw0suKMql9mBWA-cyDW9OcSJpJ_Ui8TmvS1MJQtnJsXtTVjzG5wMX3C/exec",  token:""},
     trein: {nome:'Gestão de Treinamentos',         url:"https://script.google.com/macros/s/AKfycbx4JItAAbCF2iXXJYUnLiZvO5O52rSMwf9C7S3ttRjwem7jmEPIXKkzrCauIVCZ4Vjf/exec", token:"9KxFL2FuthpMe8FZtSysgRcGj_-aOBAE"},
-    jira:  {nome:'Gestão de Atividades da Qualidade (Jira)', url:"",    token:"xW6s08uvUCs-pNs2wxrV1jJGbJjL4JFH"}
+    jira:  {nome:'Gestão de Atividades da Qualidade (Jira)', url:"",    token:"xW6s08uvUCs-pNs2wxrV1jJGbJjL4JFH"},
+    riscos:{nome:'Riscos e Oportunidades',         url:"https://script.google.com/macros/s/AKfycbzNYHq8UjKD5mn3M9X9x4gSlp1VKb6NrjozrtLFzntCPKCV8_4mSq_UiVFxEeuHQloyJw/exec",    token:"32293d33a54946c881b16d2d7ffb5833"}   /* URL /exec e token do QualiexRiscos.gs */
   },
   JIRA_PROJETO: "Gestão de Atividades da Qualidade",
   /* Metas do PPT "Mapeamento de Indicadores de B.I. para o SGI".
@@ -489,7 +490,7 @@ const media=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
 
 /* ============================ ESTADO ============================ */
 const S={tab:'geral',bloco:'rnc',f:{ano:String(new Date().getFullYear()),mes:'',cd:'',st:''},mode:'',erro:'',busy:false,
-  fontes:{},rnc:[],rpl:[],aud:[],apl:[],pop:[],docs:[],docsInfo:'',tr:[],ef:[],gm:[],gpl:[],jira:[],R:null};
+  fontes:{},rk:[],rnc:[],rpl:[],aud:[],apl:[],pop:[],docs:[],docsInfo:'',tr:[],ef:[],gm:[],gpl:[],jira:[],R:null};
 Object.keys(CONFIG.FONTES).forEach(k=>S.fontes[k]={st:'',n:0,info:'',msg:''});
 
 /* ============================ LEITURA DAS FONTES ============================ */
@@ -557,6 +558,13 @@ function lerGmud(d){
       done:st.startsWith('conclu'),ina:st.startsWith('cancel')||st.startsWith('suspens')};p.atr=!p.done&&!p.ina&&!!fim&&fim<HOJE;return p}).filter(p=>p.g&&(p.cod||p.occ));
   const m=new Map();S.gpl.forEach(p=>{const k=p.occ||p.cod;let o=m.get(k);if(!o){o={cod:k,ini:p.ini,st:p.ost,n:0};m.set(k,o)}o.n++;if(p.ini&&(!o.ini||p.ini<o.ini))o.ini=p.ini});
   S.gm=[...m.values()];return S.gm.length;
+}
+function lerRiscos(d){
+  const ab=d.abas||d, t=ab['Riscos']||{}, g=leitor(t), tp=ab['Planos de ação']||{}, gp=leitor(tp);
+  const pl=new Map();(tp.rows||[]).forEach(r=>{const st=+str(gp(r,'Status'))||0;if(st===5||st===6)return;const k=str(gp(r,'Risk code'));pl.set(k,(pl.get(k)||0)+1)});
+  S.rk=(t.rows||[]).map(r=>{const cod=str(g(r,'Código')),cur=norm(g(r,'Current criticality')),prox=pdata(g(r,'Next analysis date'));
+    return {cod,alta:cur==='alta'&&norm(g(r,'Type name'))!=='oportunidades',trat:(pl.get(cod)||0)>0||numv(g(r,'Pending actions'))>0,an:!!cur,venc:!!prox&&prox<HOJE}}).filter(o=>o.cod);
+  return S.rk.length;
 }
 function lerJira(d){
   const t=(d&&d.jira)||d||{}, g=leitor(t), P=norm(CONFIG.JIRA_PROJETO);
@@ -663,7 +671,8 @@ const IND=[
   /* ---- ADICIONAIS (sem fonte) ---- */
   {id:'O1',b:'add',n:'Objetivos da Qualidade com indicador ativo',u:'%',t:'max',dado:'sem',cad:'t',como:'Quadro de objetivos da Análise Crítica. Precisa de uma planilha com os objetivos, metas e resultados.',f:()=>({v:null})},
   {id:'O2',b:'add',n:'Satisfação das partes interessadas',u:'%',t:'max',dado:'sem',cad:'a',como:'Resultado das pesquisas de satisfação (clientes, fornecedores e outras partes). Precisa de uma planilha com os resultados.',f:()=>({v:null})},
-  {id:'O3',b:'add',n:'Riscos críticos com tratamento ativo',u:'%',t:'max',dado:'sem',cad:'t',como:'Matriz de riscos e oportunidades. Precisa de uma planilha com os riscos e o status do tratamento.',f:()=>({v:null})},
+  {id:'O3',b:'add',fonte:'riscos',n:'Riscos críticos com tratamento ativo',u:'%',t:'max',dado:'ok',cad:'t',agora:true,como:'Ameaças com criticidade atual Alta (Qualiex Riscos) que têm plano de ação vinculado (não cancelado) ou ação pendente ÷ ameaças de criticidade Alta.',
+    f:()=>{const l=S.rk.filter(r=>r.alta),t=l.filter(r=>r.trat).length,v=S.rk.filter(r=>r.an&&r.venc).length;return {v:l.length?t/l.length*100:null,det:nf(t)+' de '+nf(l.length)+' riscos altos · '+nf(v)+' análises vencidas'}}},
   {id:'O4',b:'add',n:'Eficácia das ações de melhoria',u:'%',t:'max',dado:'sem',cad:'t',como:'Melhorias implementadas com resultado comprovado (exceto inerentes). Precisa do registro de verificação de eficácia.',f:()=>({v:null})}
 ];
 const METAS=CONFIG.METAS;
@@ -679,7 +688,7 @@ const DADO={ok:'Calculado',est:'Estimado',sem:'Sem dado no Qualiex'};
 function periodo(){const y=+(lista(S.f.ano)?lista(S.f.ano)[0]:S.f.ano)||HOJE.getFullYear(),m=+(lista(S.f.mes)?lista(S.f.mes)[0]:S.f.mes)||0;
   if(m)return {ini:new Date(y,m-1,1),fim:new Date(y,m,0),txt:MESL[m-1]+' de '+y,y,m};return {ini:new Date(y,0,1),fim:new Date(y,11,31),txt:'ano de '+y+(y===HOJE.getFullYear()?' (até hoje)':''),y,m:0}}
 function meses12(P){const o=[],ref=P.m?new Date(P.y,P.m-1,1):new Date(Math.min(new Date(P.y,11,1).getTime(),new Date(HOJE.getFullYear(),HOJE.getMonth(),1).getTime()));for(let i=11;i>=0;i--){const d=new Date(ref.getFullYear(),ref.getMonth()-i,1);o.push({k:mkD(d),ini:d,fim:new Date(d.getFullYear(),d.getMonth()+1,0)})}return o}
-function fonteOk(i){const b=BLOCOS.find(x=>x.k===i.b);if(!b||!b.fonte)return false;const f=S.fontes[b.fonte];return f&&(f.st==='ok'||f.st==='demo')}
+function fonteOk(i){const b=BLOCOS.find(x=>x.k===i.b),fk=i.fonte||(b&&b.fonte);if(!fk)return false;const f=S.fontes[fk];return f&&(f.st==='ok'||f.st==='demo')}
 function calc(){
   const P=periodo(), M=meses12(P);
   const R=IND.map(i=>{let r={v:null,det:''};
@@ -866,7 +875,7 @@ function exportarCsv(){
 }
 
 /* ============================ DADOS ============================ */
-const LEITORES={rnc:lerRnc,aud:lerAud,pop:lerPop,docs:lerDocs,gmud:lerGmud,trein:lerTrein,jira:lerJira};
+const LEITORES={riscos:lerRiscos,rnc:lerRnc,aud:lerAud,pop:lerPop,docs:lerDocs,gmud:lerGmud,trein:lerTrein,jira:lerJira};
 function fonte(){
   const F=Object.values(S.fontes), ok=F.filter(f=>f.st==='ok').length, err=F.filter(f=>f.st==='erro').length;
   $('src').innerHTML=S.mode==='demo'?'<span class="demo"><i class="dot"></i>Dados de exemplo · confira CONFIG.FONTES</span>'
@@ -928,7 +937,8 @@ function demo(){
   return {rnc:{atualizadoEm:info,rnc:{cols:['Código','Status','Data de emissão','Data da Ocorrência','Categoria','Tipo','Local','Cliente','Nome','Descrição','Responsável','Link','Ocorrência'],rows:rr},planos:{cols:['Código','Nome','Responsável pela ação (Quem?)','Data de início','Data de término','Status','Concluída em','Código da ocorrência'],rows:pr}},
     aud:{atualizadoEm:info,auditorias:{cols:ac,rows:ar},planos:{cols:['Código','Nome','Responsável pela ação (Quem?)','Data de início','Data de término','Status','Código da Auditoria'],rows:apr}},
     pop:{atualizadoEm:info,docs:{cols:dc,rows:dr}},docs:{atualizadoEm:iso(ago(12)),pendentes:{cols:pc,rows:pdr}},
-    trein:{atualizadoEm:info,treinamentos:{cols:tc,rows:tr},eficacia:{cols:ec,rows:er}},gmud:{atualizadoEm:info,rows:gm},jira:{atualizadoEm:info,jira:{cols:jc,rows:jr}}};
+    trein:{atualizadoEm:info,treinamentos:{cols:tc,rows:tr},eficacia:{cols:ec,rows:er}},gmud:{atualizadoEm:info,rows:gm},jira:{atualizadoEm:info,jira:{cols:jc,rows:jr}},
+    riscos:{atualizadoEm:info,abas:{'Riscos':{cols:['Código','Current criticality','Type name','Next analysis date','Pending actions'],rows:Array.from({length:60},(_,i)=>['R-'+i,i%6===0?'Alta':i%3?'Baixa':'Média','Ameaças',iso(new Date(HOJE.getTime()+((i%5)-1)*90*DIA)),String(i%4===0?0:1)])},'Planos de ação':{cols:['Risk code','Status'],rows:[]}}}};
 }
 
 /* ============================ EVENTOS ============================ */
