@@ -500,7 +500,7 @@ function lerRnc(d){
     const tp=norm(g(r,'Tipo'));const tipo=tp.indexOf('reclamacao')>=0?'rc':tp.indexOf('nao conformidade interna')>=0?'nci':'';
     const o={cod:str(g(r,'Código')),status:str(g(r,'Status')),tipo,emissao:pdata(g(r,'Data de emissão'))||pdata(g(r,'Data da Ocorrência')),
       resp:str(g(r,'Responsável'))||'(sem responsável)',cd:str(g(r,'Local'))||'(sem CD)',ocorr:str(g(r,'Ocorrência')),cliente:str(g(r,'Cliente')),link:str(g(r,'Link')),planos:[]};
-    o.aberta=norm(o.status)==='aberta'||norm(o.status)==='em andamento';
+    o.aberta=norm(o.status)==='aberta';   /* mesma regra do dash de RNC */
     return o;
   }).filter(o=>o.cod&&o.tipo&&o.emissao);
   const m=new Map();rnc.forEach(r=>m.set(norm(r.cod),r));
@@ -536,8 +536,9 @@ function lerPop(d){
 function lerDocs(d){
   const t=d.pendentes||{}, g=leitor(t);
   S.docs=(t.rows||[]).map(r=>{const arq=str(g(r,'Arquivo')),venc=pdata(g(r,'Data de vencimento'));
-    const o={forn:str(g(r,'Nome do fornecedor'))||str(g(r,'Código do fornecedor')),seg:str(g(r,'Título do segmento (avaliação)'))||'(sem segmento)',obr:['sim','yes','1','true'].indexOf(norm(g(r,'Obrigatório?')))>=0,arq:!!arq,venc};
-    o.dias=venc?Math.round((venc-HOJE)/DIA):null;o.st=!o.arq?'pendente':!venc?'semdata':o.dias<0?'vencido':o.dias<=30?'v30':'ok';return o});
+    const sx=norm(g(r,'Situação do fornecedor'));if(sx==='0'||sx.indexOf('inativ')>=0||sx.indexOf('inactive')>=0)return null;   /* só fornecedores ativos, como o dash de Documentos */
+    const o={forn:str(g(r,'Código do fornecedor'))||str(g(r,'Nome do fornecedor')),seg:str(g(r,'Título do segmento (avaliação)'))||'(sem segmento)',obr:['sim','yes','1','true'].indexOf(norm(g(r,'Obrigatório?')))>=0,arq:!!arq,venc};
+    o.dias=venc?Math.round((venc-HOJE)/DIA):null;o.st=!o.arq?'pendente':!venc?'semdata':o.dias<0?'vencido':o.dias<=30?'v30':'ok';return o}).filter(Boolean);
   S.docsInfo=d.atualizadoEm||'';
   return S.docs.length;
 }
@@ -633,7 +634,7 @@ const IND=[
   {id:'C4',b:'ci',n:'Aprovação formal registrada',u:'%',t:'max',dado:'sem',cad:'m',como:'Precisa trazer do Qualiex Docs o registro de aprovação de cada documento.',f:()=>({v:null})},
   {id:'C5',b:'ci',n:'Documentos parados há mais de 15 dias no fluxo',u:'n',t:'',dado:'sem',cad:'s',como:'Precisa trazer do Qualiex Docs as etapas do fluxo de aprovação (em análise, aguardando aprovação).',f:()=>({v:null})},
   /* ---- DOCUMENTOS REGULATÓRIOS (fornecedores) ---- */
-  {id:'D1',b:'docs',n:'Documentos obrigatórios de fornecedores vigentes',u:'%',t:'max',dado:'ok',cad:'m',agora:true,como:'Documentos obrigatórios com arquivo e dentro da validade ÷ documentos obrigatórios.',
+  {id:'D1',b:'docs',n:'Documentos obrigatórios de fornecedores vigentes',u:'%',t:'max',dado:'ok',cad:'m',agora:true,como:'Documentos obrigatórios de fornecedores ativos com arquivo e dentro da validade (os sem data de vencimento, como CNPJ, contam como vigentes) ÷ documentos obrigatórios.',
     f:()=>{const l=S.docs.filter(d=>d.obr),ok=l.filter(d=>d.st==='ok'||d.st==='v30'||d.st==='semdata').length;return {v:l.length?ok/l.length*100:null,det:nf(ok)+' de '+nf(l.length)}}},
   {id:'D2',b:'docs',n:'Documentos obrigatórios vencidos ou pendentes',u:'%',t:'min',dado:'ok',cad:'s',agora:true,como:'Documentos obrigatórios sem arquivo ou vencidos ÷ documentos obrigatórios.',
     f:()=>{const l=S.docs.filter(d=>d.obr),v=l.filter(d=>d.st==='vencido'||d.st==='pendente').length;return {v:l.length?v/l.length*100:null,det:nf(l.filter(d=>d.st==='vencido').length)+' vencidos · '+nf(l.filter(d=>d.st==='pendente').length)+' sem arquivo'}}},
