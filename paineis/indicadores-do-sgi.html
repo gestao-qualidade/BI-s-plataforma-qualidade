@@ -530,6 +530,10 @@ function lerAud(d){
   S.apl=(d.planos&&d.planos.rows||[]).map(r=>{const st=norm(gp(r,'Status')),fim=pdata(gp(r,'Data de término'));
     const p={cod:str(gp(r,'Código')),fim,done:st==='concluido',ina:st==='suspenso'||st==='cancelado',aud:str(gp(r,'Código da Auditoria')),resp:str(gp(r,'Responsável pela ação (Quem?)'))};
     p.gp=ag.get(p.aud)||'OUTROS';p.atr=!p.done&&!p.ina&&!!fim&&fim<HOJE;return p}).filter(p=>p.cod);
+  /* relatório 00-0033 (aba Auditorias (resumo)): programa oficial */
+  const tr=d.resumo||{}, gr=leitor(tr);S.audRes=(tr.rows||[]).map(r=>({cod:str(gr(r,'code')),nome:str(gr(r,'name')),ini:pdata(gr(r,'start_date')),st:+str(gr(r,'id_status'))||0})).filter(o=>o.cod&&o.ini);
+  S.audRes.forEach(o=>{o.gp=ag.get(o.cod)||(/SANCA/i.test(o.nome)?'SANCA':/MATRIZ|841/i.test(o.nome)?'MATRIZ':/FILIAL|878/i.test(o.nome)?'FILIAL':/HEINEKEN/i.test(o.nome)?'HEINEKEN':'OUTROS')});
+  if(S.audRes.length){const i=IND.find(x=>x.id==='A1');if(i){i.dado='ok';i.como='Auditorias concluídas ÷ auditorias programadas (não canceladas) com data de início no período, até hoje. Status oficial do Qualiex (relatório 00-0033).'}}
   return S.aud.length;
 }
 function lerPop(d){
@@ -621,7 +625,8 @@ const IND=[
     f:P=>{const d=REF(P),ab=S.rnc.filter(r=>cdOk(r.cd)&&r.emissao<=d&&(d>=HOJE?r.aberta:(r.aberta||(!!r.encerr&&r.encerr>d)))),l=ab.filter(r=>r.prazo&&r.prazo<d);return {v:l.length,det:'de '+nf(ab.length)+' abertas'+emTxt(P)}}},
   /* ---- AUDITORIAS ---- */
   {id:'A1',b:'aud',cd:true,n:'Auditorias realizadas ÷ planejadas',u:'%',t:'max',dado:'est',cad:'m',como:'Auditorias com data no período (até hoje) com status concluído ÷ auditorias cadastradas no Qualiex para o período. Estimado: o programa anual ainda não está no Qualiex.',
-    f:P=>{const m=new Map();S.aud.forEach(a=>{if(!cdOk(a.gp)||!noPer(a.dt,P)||a.dt>HOJE)return;m.set(a.cod,a)});const l=[...m.values()],r=l.filter(a=>/conclu|finaliz|encerr|realiz/.test(norm(a.status))).length;return {v:l.length?r/l.length*100:null,det:nf(r)+' de '+nf(l.length)+' auditorias'}}},
+    f:P=>{if(S.audRes&&S.audRes.length){const l=S.audRes.filter(a=>a.st!==5&&cdOk(a.gp)&&noPer(a.ini,P)&&a.ini<=HOJE),r=l.filter(a=>a.st===4).length;return {v:l.length?r/l.length*100:null,det:nf(r)+' de '+nf(l.length)+' auditorias programadas'}}
+      const m=new Map();S.aud.forEach(a=>{if(!cdOk(a.gp)||!noPer(a.dt,P)||a.dt>HOJE)return;m.set(a.cod,a)});const l=[...m.values()],r=l.filter(a=>/conclu|finaliz|encerr|realiz/.test(norm(a.status))).length;return {v:l.length?r/l.length*100:null,det:nf(r)+' de '+nf(l.length)+' auditorias'}}},
   {id:'A2',b:'aud',cd:true,n:'Achados (não conformidades)',u:'n',t:'',dado:'ok',cad:'m',como:'Itens não conformes nas auditorias do período.',
     f:P=>{const l=S.aud.filter(a=>cdOk(a.gp)&&noPer(a.dt,P)&&a.c==='nok');return {v:l.length,det:'em '+nf(new Set(l.map(a=>a.cod)).size)+' auditorias'}}},
   {id:'A3',b:'aud',cd:true,n:'Planos de ação das auditorias em dia',u:'%',t:'max',dado:'est',cad:'s',como:'Planos de ação das auditorias com prazo no período (ou ainda abertos) que não estão atrasados ÷ total desses planos.',
