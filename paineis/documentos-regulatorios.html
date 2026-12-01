@@ -309,6 +309,18 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
 .tvr4 .card:nth-child(3) th:nth-child(2),.tvr4 .card:nth-child(3) td:nth-child(2),.tvr4 .card:nth-child(3) th:nth-child(4),.tvr4 .card:nth-child(3) td:nth-child(4),.tvr4 .card:nth-child(3) th:nth-child(8),.tvr4 .card:nth-child(3) td:nth-child(8),.tvr4 .card:nth-child(3) th:nth-child(7),.tvr4 .card:nth-child(3) td:nth-child(7),.tvr4 .card:nth-child(2) th:nth-child(6),.tvr4 .card:nth-child(2) td:nth-child(6),.tvr4 .card:nth-child(3) th:nth-child(9),.tvr4 .card:nth-child(3) td:nth-child(9){display:none}
 .tvr4 .card:nth-child(3) .trunc{max-width:170px}
 @media (max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:minmax(0,1fr)}}
+/* abas de reincidência */
+.rg3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rgb{display:grid;gap:7px}
+.rgr{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.6fr) 84px;gap:10px;align-items:center;font-size:13px}
+.rgn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rgt{display:flex;height:14px;background:#EEF1F6;border-radius:4px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(10,31,107,.12)}
+.rgt i{display:block;height:100%}
+.rgv{text-align:right;font-family:var(--num);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rgv small{font-family:'IBM Plex Sans',Arial,sans-serif;font-weight:400;color:var(--mute);font-size:11px;margin-left:4px}
+.rgh{font-size:12.5px}.rgh th{white-space:nowrap}.rgh tbody th{text-align:left;max-width:190px;overflow:hidden;text-overflow:ellipsis;font-weight:600;background:transparent;position:static}
+.rgh td{text-align:center;min-width:46px;border-left:2px solid #fff}
+@media (max-width:1100px){.rg3{grid-template-columns:minmax(0,1fr)}}
 
 /* ===== listas suspensas com busca (filtros) ===== */
 .cbx{position:relative;display:inline-block;vertical-align:middle}
@@ -356,6 +368,7 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
     <button role="tab" data-a="tab" data-v="geral" aria-selected="true">1 · Visão geral</button>
     <button role="tab" data-a="tab" data-v="galpoes" aria-selected="false">2 · Galpões</button>
     <button role="tab" data-a="tab" data-v="detalhe" aria-selected="false">3 · Detalhamento</button>
+    <button role="tab" data-a="tab" data-v="f360" aria-selected="false">4 · Fornecedor 360</button>
   </nav>
   <div class="farol" id="farol" aria-hidden="true"></div>
 </header>
@@ -501,10 +514,108 @@ function normForn(t){
     return o;
   });
 }
+/* ---------- gráficos simples das abas de reincidência ---------- */
+function rgLab(m){return ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+m.slice(5)-1]+'/'+m.slice(2,4)}
+function rgUlt(n){const o=[],d=new Date();for(let i=n-1;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);o.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'))}return o}
+const rgMes=d=>d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'):'';
+function rgLinha(meses,series,fmt,pct){
+  if(!meses.length||!series.length) return '<div class="empty">Sem dados no período.</div>';
+  const W=860,H=230,pl=44,pb=30,pt=16,pr=14;let mx=0;series.forEach(s=>meses.forEach(m=>{const v=s.v[m];if(v!=null&&v>mx)mx=v}));
+  mx=pct?Math.max(10,Math.ceil(mx/10)*10):Math.max(1,Math.ceil(mx));
+  const X=i=>pl+(W-pl-pr)*(meses.length===1?.5:i/(meses.length-1)),Y=v=>H-pb-(H-pb-pt)*v/mx;let g='';
+  for(let i=0;i<=4;i++){const v=mx*i/4,y=Y(v);g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="#E3EAF7"/><text x="'+(pl-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="10" fill="#6B7A93">'+fmt(v)+'</text>'}
+  meses.forEach((m,i)=>{g+='<text x="'+X(i)+'" y="'+(H-10)+'" text-anchor="middle" font-size="10.5" fill="#6B7A93">'+rgLab(m)+'</text>'});
+  series.forEach(s=>{const P=meses.map((m,i)=>s.v[m]==null?null:[X(i),Y(s.v[m]),m]);let d='';P.forEach((p,i)=>{if(!p)return;d+=(d&&P[i-1]?' L':' M')+p[0].toFixed(1)+' '+p[1].toFixed(1)});
+    g+='<path d="'+d+'" fill="none" stroke="'+s.cor+'" stroke-width="2.5" stroke-linejoin="round"/>'+P.filter(Boolean).map(p=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="4.5" fill="#fff" stroke="'+s.cor+'" stroke-width="2.2"><title>'+s.l+' · '+rgLab(p[2])+'\n'+fmt(s.v[p[2]])+(s.t&&s.t[p[2]]?'\n'+s.t[p[2]]:'')+'</title></circle>').join('')});
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img">'+g+'</svg><div class="leg">'+series.map(s=>'<span><i style="background:'+s.cor+'"></i>'+s.l+'</span>').join('')+'</div>';
+}
+function rgBarras(it,fmt,vazio){
+  if(!it.length) return '<div class="empty">'+(vazio||'Nada para mostrar.')+'</div>';
+  const mx=Math.max(1e-9,...it.map(o=>o.v));
+  return '<div class="rgb">'+it.map(o=>'<div class="rgr"'+(o.tip?' title="'+esc(o.tip)+'"':'')+'><span class="rgn" title="'+esc(o.l)+'">'+esc(o.l)+'</span><span class="rgt">'
+    +(o.seg?o.seg.filter(s=>s.v).map(s=>'<i title="'+esc(o.l+'\n'+s.l+': '+fmt(s.v))+'" style="width:'+s.v/mx*100+'%;background:'+s.cor+'"></i>').join(''):'<i title="'+esc(o.tip||o.l+': '+fmt(o.v))+'" style="width:'+o.v/mx*100+'%;background:'+(o.cor||'#C0304F')+'"></i>')
+    +'</span><b class="rgv">'+fmt(o.v)+(o.extra?'<small>'+o.extra+'</small>':'')+'</b></div>').join('')+'</div>';
+}
+function rgLeg(l){return '<div class="leg">'+l.map(x=>'<span><i style="background:'+x[1]+'"></i>'+x[0]+'</span>').join('')+'</div>'}
+function rgHeat(linhas,meses,val,tip){
+  if(!linhas.length) return '<div class="empty">Nada para mostrar.</div>';
+  let mx=1;linhas.forEach(l=>meses.forEach(m=>{mx=Math.max(mx,val(l,m))}));
+  return '<div class="tw"><table class="rgh"><thead><tr><th></th>'+meses.map(m=>'<th>'+rgLab(m)+'</th>').join('')+'</tr></thead><tbody>'
+    +linhas.map(l=>'<tr><th title="'+esc(l.l)+'">'+esc(l.l)+'</th>'+meses.map(m=>{const v=val(l,m),a=v?Math.min(1,.2+.8*v/mx):0;return '<td title="'+esc(tip(l,m,v))+'" style="'+(v?'background:rgba(192,48,79,'+a.toFixed(2)+');color:'+(a>.55?'#fff':'#5B1426')+';font-weight:600':'color:#B9C3D3')+'">'+(v||'·')+'</td>'}).join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+const rgTb=(cols,rows,vazio,n)=>rows.length?'<div class="tw"><table><thead><tr>'+cols.map(c=>'<th'+(c[1]?' class="num"':'')+'>'+c[0]+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(0,n||20).join('')+'</tbody></table></div>'+(rows.length>(n||20)?'<p class="note" style="color:var(--mute);margin:6px 2px 0">mostrando '+(n||20)+' de '+nf(rows.length)+'</p>':''):'<div class="empty">'+vazio+'</div>';
+const rgPc=v=>v==null?'—':(Math.round(v*10)/10).toLocaleString('pt-BR')+'%';
+
+/* ===================== FORNECEDOR 360 (00-0043 · 00-0044 · 00-0048) ===================== */
+function fxT(t){const h={};(t&&t.cols||[]).forEach((c,i)=>h[c]=i);return (r,n)=>{const i=h[n];return i==null?'':r[i]}}
+function fxN(v){const n=parseFloat(String(v==null?'':v).replace(',','.'));return isNaN(n)?null:n}
+function fxD(v){const s=String(v||'');let m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);if(m)return new Date(+m[3],+m[2]-1,+m[1]);m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?new Date(+m[1],+m[2]-1,+m[3]):null}
+function fxLer(d){
+  const tc=d.cadastro||{},g=fxT(tc),tk=d.criterios||{},gk=fxT(tk),tm=d.materiais||{},gm=fxT(tm);
+  S.temFx=!!(tc.rows&&tc.rows.length);
+  S.fx=(tc.rows||[]).map(r=>({cod:String(g(r,'code')).trim(),nome:String(g(r,'name')).trim(),cat:String(g(r,'category_name')).trim()||'(sem categoria)',
+    nota:fxN(g(r,'last_score')),classif:String(g(r,'last_classification')).trim(),seg:String(g(r,'last_segment')).trim(),mat:String(g(r,'materials')).trim(),
+    ativo:String(g(r,'situation')).trim()!=='0',occ:fxN(g(r,'quantity_occurrences'))||0,planos:fxN(g(r,'quantity_plan_tasks'))||0,aud:fxN(g(r,'quantity_audit'))||0,
+    avs:fxN(g(r,'quantity_evaluations'))||0,docsN:fxN(g(r,'quantity_documents'))||0,cidade:[g(r,'city'),g(r,'state')].filter(Boolean).join(' / ')})).filter(o=>o.cod);
+  const byCod=new Map();S.fx.forEach(o=>byCod.set(norm(o.cod),o));
+  if(S.F)S.F.forEach(F=>{const o=byCod.get(norm(F.cod||''));if(o){o.F=F;F.fx=o}});
+  /* critérios de pergunta respondidos, só a última avaliação concluída de cada fornecedor */
+  const K=(tk.rows||[]).map(r=>({av:String(gk(r,'evaluation_code')).trim(),st:String(gk(r,'id_evaluation_status')).trim(),cod:String(gk(r,'supplier_code')).trim(),dt:fxD(gk(r,'evaluation_date')),
+    grupo:String(gk(r,'group_title')).trim(),crit:String(gk(r,'criteria_title')).trim(),resp:String(gk(r,'criteria_answer_name')).trim(),tipo:String(gk(r,'answer_type')).trim(),seg:String(gk(r,'segment_evaluation')).trim()}))
+    .filter(k=>k.resp&&(k.tipo===''||k.tipo==='3')&&(k.st===''||k.st==='3'));
+  const ult=new Map();K.forEach(k=>{const u=ult.get(k.cod);if(!u||(k.dt&&(!u.dt||k.dt>u.dt))||(k.dt&&u.dt&&+k.dt===+u.dt&&k.av>u.av))ult.set(k.cod,{av:k.av,dt:k.dt})});
+  S.fxK=K.filter(k=>ult.get(k.cod)&&ult.get(k.cod).av===k.av);
+  S.fxK.forEach(k=>{const o=byCod.get(norm(k.cod));if(o){o.k=o.k||[];o.k.push(k)}});
+  S.fxM=(tm.rows||[]).map(r=>({t:String(gm(r,'title')).trim(),tipo:String(gm(r,'supply_type_name')).trim()||'(sem tipo)'})).filter(m=>m.t);
+}
+function fxEscopo(){
+  const ativo=typeof filtrosAtivos==='function'&&filtrosAtivos();
+  const L=(S.fx||[]).filter(o=>o.ativo);if(!ativo)return L;
+  const set=new Set(escopoForn());return L.filter(o=>o.F&&set.has(o.F));
+}
+const FX_COR={'Aprovado':'#0E8A7D','Aprovado com Restrição':'#E3A008','Reprovado':'#C0304F','Sem avaliação':'#A9B4C6'};
+function fxCl(o){return o.classif||'Sem avaliação'}
+function fxDocs(o){return o.F?o.F.docs:{t:0,venc:0,pend:0,v30:0}}
+function vF360(){
+  const cardF=(t,s,b)=>'<div class="card" style="margin-top:14px"><div class="ct"><h2>'+t+'</h2><span>'+(s||'')+'</span></div>'+b+'</div>';
+  if(!S.temFx) return cardF('Fornecedor 360','','<div class="empty" style="padding:30px">Esta aba usa os relatórios <b>00-0043 Fornecedores</b>, <b>00-0044 Critérios de avaliação</b> e <b>00-0048 Materiais/Serviços</b>.<br>Rode "Importar Todos os Relatórios", publique a nova versão do script e clique em Atualizar.</div>');
+  const L=fxEscopo(),n=L.length,ap=L.filter(o=>o.classif==='Aprovado'),rs=L.filter(o=>o.classif==='Aprovado com Restrição'),rp=L.filter(o=>o.classif==='Reprovado'),sem=L.filter(o=>!o.classif);
+  const comRnc=L.filter(o=>o.occ>0),apRnc=L.filter(o=>o.classif==='Aprovado'&&o.occ>=5),apDoc=L.filter(o=>/^Aprovado/.test(o.classif)&&(fxDocs(o).venc+fxDocs(o).pend)>0);
+  const KK=S.fxK.filter(k=>L.some(o=>norm(o.cod)===norm(k.cod))),CM=new Map();
+  KK.forEach(k=>{if(/^na\b|nao aplic/i.test(norm(k.resp)))return;let c=CM.get(k.crit);if(!c){c={l:k.crit,g:k.grupo,s:0,p:0,n:0,t:0,f:new Set()};CM.set(k.crit,c)}c.t++;const r=norm(k.resp);if(r==='sim')c.s++;else if(r.indexOf('parcial')===0)c.p++;else if(r==='nao'){c.n++;c.f.add(k.cod)}});
+  const CL=[...CM.values()].filter(c=>c.n+c.p>0).sort((a,b)=>(b.n+b.p)-(a.n+a.p)||b.n-a.n);
+  const pior=CL.filter(c=>c.t>=5).sort((a,b)=>(b.n+b.p)/b.t-(a.n+a.p)/a.t)[0];
+  let h='<p class="note" style="margin:0 0 10px;color:#fff;font-size:13px">Fornecedores <b>ativos</b> do cadastro do Qualiex · os filtros do topo valem aqui · critérios da última avaliação concluída de cada fornecedor.</p>';
+  h+='<div class="grid g6">'
+    +kpi('k-info',nf(n),'Fornecedores ativos',[...new Set(L.map(o=>o.cat))].map(c=>nf(L.filter(o=>o.cat===c).length)+' '+c.toLowerCase()).slice(0,3).join(' · '),'x')
+    +kpi(n&&ap.length/n>=.8?'k-ok':'k-v30',n?Math.round(ap.length/n*100)+'%':'—','Aprovados',nf(rs.length)+' com restrição · '+nf(rp.length)+' reprovados','x')
+    +kpi(sem.length?'k-pend':'k-ok',nf(sem.length),'Ativos sem avaliação','nenhuma classificação registrada','x')
+    +kpi(apDoc.length?'k-venc':'k-ok',nf(apDoc.length),'Aprovados com pendência documental','documento obrigatório vencido ou sem arquivo','x')
+    +kpi(apRnc.length?'k-v30':'k-ok',nf(apRnc.length),'Aprovados com 5+ RNCs',nf(comRnc.length)+' fornecedores têm RNC ligada','x')
+    +kpi(pior?'k-venc':'k-ok',pior?Math.round((pior.n+pior.p)/pior.t*100)+'%':'—','Critério mais reprovado',pior?esc(pior.l.slice(0,60))+' · '+nf(pior.n+pior.p)+' de '+nf(pior.t)+' respostas':'sem critérios reprovados (mín. 5 respostas)','x')
+    +'</div>';
+  const cl=['Aprovado','Aprovado com Restrição','Reprovado','Sem avaliação'];
+  const SG=new Map();L.forEach(o=>{const k=o.seg||'(sem segmento)';let s=SG.get(k);if(!s){s={l:k,t:0,nt:[],c:{}};SG.set(k,s)}s.t++;if(o.nota!=null)s.nt.push(o.nota);s.c[fxCl(o)]=(s.c[fxCl(o)]||0)+1});
+  h+='<div class="grid g11">'+cardF('Critérios com mais "Não" e "Parcialmente"','última avaliação de cada fornecedor',rgBarras(CL.slice(0,12).map(c=>({l:c.l,v:c.n+c.p,extra:' de '+c.t,tip:c.l+'\nGrupo: '+c.g+'\nNão: '+c.n+' · Parcialmente: '+c.p+' · Sim: '+c.s,seg:[{l:'Não',v:c.n,cor:'#C0304F'},{l:'Parcialmente',v:c.p,cor:'#E3A008'}]})),nf,'Nenhum critério reprovado.')+rgLeg([['Não','#C0304F'],['Parcialmente','#E3A008']]))
+    +cardF('Classificação por segmento','segmentos com mais fornecedores',rgBarras([...SG.values()].sort((a,b)=>b.t-a.t).slice(0,12).map(s=>({l:s.l,v:s.t,extra:s.nt.length?' · nota '+Math.round(s.nt.reduce((x,y)=>x+y,0)/s.nt.length):'',seg:cl.map(k=>({l:k,v:s.c[k]||0,cor:FX_COR[k]}))})),nf)+rgLeg(cl.map(k=>[k,FX_COR[k]])))+'</div>';
+  /* RNCs x classificação */
+  const TR=L.filter(o=>o.occ>0).sort((a,b)=>b.occ-a.occ).slice(0,12);
+  h+='<div class="grid g11">'+cardF('Fornecedores com mais RNCs','a classificação combina com o que acontece?',rgBarras(TR.map(o=>({l:o.nome,v:o.occ,extra:' · '+fxCl(o),cor:FX_COR[fxCl(o)]})),nf,'Nenhum fornecedor com RNC.')+rgLeg(cl.slice(0,3).map(k=>[k,FX_COR[k]])))
+    +cardF('Materiais e serviços','quantos fornecedores ativos atendem cada um · ⚠ = fornecedor único',(()=>{const M=new Map();L.forEach(o=>String(o.mat||'').split(/[;,]/).map(x=>x.trim()).filter(Boolean).forEach(m=>{let x=M.get(m);if(!x){x={m,t:0,ap:0,pd:0,rnc:0};M.set(m,x)}x.t++;if(/^Aprovado/.test(o.classif))x.ap++;if(fxDocs(o).venc+fxDocs(o).pend)x.pd++;if(o.occ)x.rnc++}));
+      const tipo=new Map(S.fxM.map(x=>[x.t,x.tipo]));
+      return rgTb([['Material / serviço'],['Tipo'],['Fornecedores',1],['Aprovados',1],['Com pendência doc.',1],['Com RNC',1]],[...M.values()].sort((a,b)=>a.t-b.t||b.pd-a.pd).map(x=>'<tr><td>'+(x.t===1?'<b style="color:var(--v30)">⚠ </b>':'')+esc(x.m)+'</td><td>'+esc(tipo.get(x.m)||'—')+'</td><td class="num">'+nf(x.t)+'</td><td class="num">'+nf(x.ap)+'</td><td class="num" style="'+(x.pd?'color:var(--venc);font-weight:700':'')+'">'+nf(x.pd)+'</td><td class="num">'+nf(x.rnc)+'</td></tr>'),'Sem materiais/serviços nos fornecedores.',15)})())+'</div>';
+  /* tabela 360 */
+  const LS=L.slice().sort((a,b)=>{const pa=(fxDocs(a).venc+fxDocs(a).pend>0)+(a.classif==='Reprovado')+(a.occ>=5),pb=(fxDocs(b).venc+fxDocs(b).pend>0)+(b.classif==='Reprovado')+(b.occ>=5);return pb-pa||b.occ-a.occ});
+  h+=cardF('Fornecedor 360','documentos + avaliação + critérios + RNCs · os que pedem atenção primeiro',rgTb([['Fornecedor'],['Categoria'],['Classificação'],['Nota',1],['Docs vencidos',1],['Docs sem arquivo',1],['Critérios "Não"',1],['RNCs',1],['Planos',1],['Materiais / serviços']],
+    LS.map(o=>{const D=fxDocs(o),kn=(o.k||[]).filter(k=>norm(k.resp)==='nao').length;return '<tr class="clk" data-a="fq" data-v="'+encodeURIComponent(o.cod)+'"><td><div class="trunc" title="'+esc(o.nome)+'"><b>'+esc(o.nome)+'</b></div><small style="color:var(--mute)">'+esc(o.cod)+(o.cidade?' · '+esc(o.cidade):'')+'</small></td><td>'+esc(o.cat)+'</td><td><span class="pill" style="background:'+FX_COR[fxCl(o)]+'22;color:'+FX_COR[fxCl(o)]+'">'+esc(fxCl(o))+'</span></td><td class="num">'+(o.nota==null?'—':nf(Math.round(o.nota)))+'</td><td class="num" style="'+(D.venc?'color:var(--venc);font-weight:700':'')+'">'+nf(D.venc)+'</td><td class="num" style="'+(D.pend?'color:var(--venc);font-weight:700':'')+'">'+nf(D.pend)+'</td><td class="num">'+nf(kn)+'</td><td class="num" style="'+(o.occ>=5?'color:var(--v30);font-weight:700':'')+'">'+nf(o.occ)+'</td><td class="num">'+nf(o.planos)+'</td><td style="white-space:normal;min-width:180px;font-size:12px">'+esc(o.mat||'—')+'</td></tr>'}),'Nenhum fornecedor ativo no filtro.',40));
+  h+=cardF('Como ler esta aba','','<ul style="margin:0;padding-left:18px;line-height:1.7;font-size:13px"><li><b>Classificação e nota</b>: última avaliação do fornecedor no Qualiex (00-0043).</li><li><b>Critérios</b>: respostas Sim / Parcialmente / Não da última avaliação concluída (00-0044). "NA" não entra na conta.</li><li><b>RNCs</b>: ocorrências ligadas ao fornecedor no Qualiex.</li><li><b>Fornecedor único (⚠)</b>: material ou serviço com um só fornecedor ativo — risco de continuidade.</li><li>Clique em um fornecedor para ver os documentos dele no Detalhamento.</li></ul>');
+  return h;
+}
+
 function setData(d){
   S.hoje=inicioDia(new Date());
   S.pend=normPend(d.pendentes||{}); S.galp=normForn(d.fornecedores||{});
-  S.temAval=!!(d.avaliacao&&d.avaliacao.cols&&d.avaliacao.cols.length); S.aval=normAval(d.avaliacao||{}); consolidar();
+  S.temAval=!!(d.avaliacao&&d.avaliacao.cols&&d.avaliacao.cols.length); S.aval=normAval(d.avaliacao||{}); consolidar(); fxLer(d);
   S.info=d.atualizadoEm||''; S.erro='';
   montarFiltros(); render();
 }
@@ -654,7 +765,7 @@ function render(){
   const el=document.getElementById('main');
   let h=S.erro? '<div class="err"><b>Não foi possível carregar os dados ao vivo.</b> '+esc(S.erro)+'. Exibindo a última cópia disponível.</div>':'';
   if(!S.pend.length&&!S.galp.length){el.innerHTML=h+'<div class="empty">Sem dados para exibir. Rode a importação no Qualiex e atualize.</div>';return}
-  h+= S.tab==='geral'? vGeral() : S.tab==='galpoes'? vGalpoes() : subDetalhe()+(S.det==='aval'? vAval() : vDetalhe());
+  h+= S.tab==='geral'? vGeral() : S.tab==='galpoes'? vGalpoes() : S.tab==='f360'? vF360() : subDetalhe()+(S.det==='aval'? vAval() : vDetalhe());
   el.innerHTML=h;
 }
 function farol(){
