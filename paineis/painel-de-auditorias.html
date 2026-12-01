@@ -389,6 +389,7 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
     <button role="tab" data-a="tab" data-v="geral" aria-selected="true">Sanca × Matriz</button>
     <button role="tab" data-a="tab" data-v="heineken" aria-selected="false">Heineken</button>
     <button role="tab" data-a="tab" data-v="plano" aria-selected="false">Planos de ação</button>
+    <button role="tab" data-a="tab" data-v="prog" aria-selected="false">Programa e prazos</button>
     <button role="tab" data-a="tab" data-v="rei" aria-selected="false">Reincidência</button>
     <button role="tab" data-a="tab" data-v="det" aria-selected="false">Detalhamento</button>
   </nav>
@@ -525,9 +526,9 @@ function render(){document.querySelectorAll('nav button').forEach(b=>b.setAttrib
  if(S.demo)h+='<div class="demo-b"><b>Dados de exemplo.</b> Este painel mostra auditorias fictícias só para exibir o layout. Publique o Web App no Apps Script e preencha CONFIG.API_URL para ver os dados reais.</div>';
  document.querySelectorAll('.plo').forEach(e=>e.style.display=S.tab==='plano'?'':'none');document.querySelectorAll('.auo').forEach(e=>e.style.display=S.tab==='plano'?'none':'');
  if(!S.rows.length&&!S.pl.length){document.getElementById('main').innerHTML=h+'<div class="card empty">Nenhuma linha encontrada na aba Auditorias. Rode a importação no menu 🔄 Qualiex.</div>';return}
- h+=S.tab==='geral'?vGeral(GP,false):S.tab==='heineken'?vGeral(HK,true):S.tab==='plano'?vPlano():S.tab==='rei'?vReiA():vDet();document.getElementById('main').innerHTML=h}
+ h+=S.tab==='geral'?vGeral(GP,false):S.tab==='heineken'?vGeral(HK,true):S.tab==='plano'?vPlano():S.tab==='rei'?vReiA():S.tab==='prog'?vProg():vDet();document.getElementById('main').innerHTML=h}
 function fonte(){const el=document.getElementById('src');el.innerHTML=S.demo?'<span class="demo"><i class="dot"></i>Dados de exemplo · conecte ao Apps Script para ver os reais</span>':'<span class="live"><i class="dot"></i>Qualiex via Planilhas · '+esc(S.info||'atualizado')+'</span>';document.getElementById('btnRefresh').textContent=S.mode==='api'?'Atualizar do Qualiex':'Recarregar'}
-function setData(d){S.rows=normalizar(d.auditorias||{});S.pl=normalizarP(d.planos||{});S.info=d.atualizadoEm||'';S.erro='';montarFiltros();render()}
+function setData(d){S.rows=normalizar(d.auditorias||{});S.pl=normalizarP(d.planos||{});pgLer(d);S.info=d.atualizadoEm||'';S.erro='';montarFiltros();render()}
 function carregar(manual){const ok=d=>{if(d&&d.erro){falha(d.erro);return}S.demo=false;setData(d);fonte();if(manual)toast('Dados atualizados.')};
  if(CONFIG.API_URL){S.mode='api';fetch(CONFIG.API_URL+(CONFIG.API_URL.includes('?')?'&':'?')+'token='+encodeURIComponent(CONFIG.API_TOKEN)+'&_='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(ok).catch(e=>falha(e.message))}
  else{S.mode='demo';S.demo=true;setData(gerarDemo());fonte()}}
@@ -650,6 +651,75 @@ function vReiA(){
     +card('Lista: locais com NC repetida','local com NC em auditorias seguidas do galpão',rgTb([['Local'],['Galpão'],['Auditorias com NC',1],['Seguidas',1],['NCs',1]],
       R.locais.map(o=>'<tr><td><b>'+esc(o.local)+'</b></td><td class="nw">'+esc(o.gp)+'</td><td class="num">'+nf(o.na)+'</td><td class="num" style="color:var(--venc);font-weight:700">'+o.seg+'</td><td class="num">'+nf(o.n)+'</td></tr>'),'Nenhum local com NC em auditorias seguidas. 🎉'))+'</div>';
   h+=card('Como ler esta aba','o que cada palavra quer dizer','<div class="note" style="color:var(--ink2);margin:0;max-width:none"><b>Item reprovado mais de uma vez</b>: o mesmo item, no mesmo local e galpão, foi NC em 2 ou mais auditorias. <b>Seguidas</b> = em auditorias uma atrás da outra.<br><b>NC repetida / taxa de reincidência</b>: a NC já tinha acontecido na auditoria anterior do galpão; a taxa é NCs repetidas ÷ total de NCs.<br><b>Plano que não resolveu</b>: o plano foi concluído (data de término) e o mesmo item reprovou de novo em até '+REI_PL_DIAS+' dias.<br>Respeita todos os filtros (ano, mês, local, item, auditoria…). Com Ano/Mês, mostra o que reprovou de novo naquele período.</div>');
+  return h;
+}
+
+/* ===================== PROGRAMA E PRAZOS (00-0033 resumo · 00-0034 planejamentos) ===================== */
+const PG_ST={1:'Planejando',2:'Planejada',3:'Em execução',4:'Concluída',5:'Cancelada'};
+const PG_COR={'Concluída':'#0E8A7D','Em execução':'#2F6BFF','Planejada':'#9BB2E0','Planejando':'#C9D2E0','Atrasada':'#C0304F','Cancelada':'#6B7A93'};
+function pgGalpao(n){const t=String(n||'').toUpperCase();if(t.indexOf('SANCA')>=0)return 'SANCA';if(t.indexOf('MATRIZ')>=0||t.indexOf('841')>=0)return 'MATRIZ';if(t.indexOf('FILIAL')>=0||t.indexOf('878')>=0)return 'FILIAL';if(t.indexOf('HEINEKEN')>=0)return 'HEINEKEN';return 'OUTROS'}
+function pgLer(d){
+  const lt=t=>{const h={};(t&&t.cols||[]).forEach((c,i)=>h[norm(c)]=i);return (r,n)=>{const i=h[norm(n)];return i==null?'':r[i]}};
+  const tr=d.resumo||{},g=lt(tr),tp=d.planejamentos||{},gp=lt(tp);S.temProg=!!(tr.rows&&tr.rows.length);
+  const gpItens=new Map();S.rows.forEach(r=>{if(r.cod&&r.gp)gpItens.set(r.cod,r.gp)});
+  S.au=(tr.rows||[]).map(r=>{const st=PG_ST[+str(g(r,'id_status'))]||str(g(r,'id_status')),cod=str(g(r,'code')),nome=str(g(r,'name'));
+    const o={cod,nome,gp:gpItens.get(cod)||pgGalpao(nome),ini:parseData(g(r,'start_date')),fim:parseData(g(r,'end_date')),concl:parseData(g(r,'conclusion_date')),st,cat:str(g(r,'category_name')),
+      lider:str(g(r,'multi_users_lead_auditor'))||'(sem auditor líder)',ad:str(g(r,'audit_result_weight_adherence'))===''?null:num(g(r,'audit_result_weight_adherence')),
+      itens:num(g(r,'count_auditings_plans_items')),semResp:num(g(r,'count_unanswered')),occ:num(g(r,'count_occurrences')),planos:num(g(r,'count_plan_tasks')),link:str(g(r,'link'))};
+    o.cancel=st==='Cancelada';o.feita=st==='Concluída';o.atr=!o.feita&&!o.cancel&&!!o.fim&&o.fim<pgHoje();o.sit=o.atr?'Atrasada':st;
+    o.dias=o.feita&&o.concl&&o.fim?Math.max(0,Math.round((o.concl-o.fim)/864e5)):null;return o}).filter(o=>o.cod);
+  const mA=new Map();S.au.forEach(a=>mA.set(a.cod,a));
+  S.pj=(tp.rows||[]).map(r=>{const a=mA.get(str(gp(r,'code_audit')));return {cod:str(gp(r,'code_audit')),area:str(gp(r,'name_planning'))||'(sem nome)',lider:str(gp(r,'lead_auditor'))||'(sem auditor líder)',
+    ad:str(gp(r,'adherence_result'))===''?null:num(gp(r,'adherence_result')),itens:num(gp(r,'count_auditings_plans_items')),semResp:num(gp(r,'count_unanswered')),res:str(gp(r,'planning_result')),
+    auditados:str(gp(r,'multi_users_auditeds')),a}}).filter(o=>o.cod);
+}
+function pgHoje(){const d=new Date();d.setHours(0,0,0,0);return d}
+function pgOk(fv,v){return !fv||(typeof mv==='function'?mv(fv,v):String(fv)===String(v))}
+function pgFiltra(){const f=S.f;return S.au.filter(a=>{const d=a.ini;if((f.ano||f.mes)&&!d)return false;
+  if(f.ano&&!pgOk(f.ano,d.getFullYear()))return false;if(f.mes&&!pgOk(f.mes,d.getMonth()+1))return false;
+  if(f.cat&&!pgOk(f.cat,a.cat))return false;if(f.aud&&!pgOk(f.aud,a.cod))return false;if(f.lider&&!pgOk(f.lider,a.lider))return false;return true})}
+function pgMeses(){const f=S.f,L=v=>(typeof cbxLista==='function'&&cbxLista(v))||[v];const y=f.ano?Math.max(...L(f.ano).map(Number)):new Date().getFullYear();const o=[];for(let m=1;m<=12;m++)o.push(y+'-'+String(m).padStart(2,'0'));return o}
+function vProg(){
+  if(!S.temProg) return card('Programa e prazos','','<div class="empty" style="padding:30px">Esta aba usa os relatórios <b>00-0033 Todas as auditorias</b> e <b>00-0034 Todos os planejamentos</b> (abas "Auditorias (resumo)" e "Planejamentos").<br>Rode <b>▶️ Atualizar tudo</b> na planilha, publique a nova versão do script e clique em Atualizar.</div>');
+  const H=pgHoje(),A=pgFiltra(),V=A.filter(a=>!a.cancel),dev=V.filter(a=>a.ini&&a.ini<=H),feitas=dev.filter(a=>a.feita),atr=V.filter(a=>a.atr),fut=V.filter(a=>a.ini&&a.ini>H);
+  const rr=dev.length?feitas.length/dev.length*100:null,dd=feitas.filter(a=>a.dias!=null).map(a=>a.dias),md=dd.length?(()=>{const s=dd.slice().sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:Math.round((s[m-1]+s[m])/2)})():null;
+  const ads=feitas.filter(a=>a.ad!=null).map(a=>a.ad),ad=ads.length?ads.reduce((s,x)=>s+x,0)/ads.length:null,occ=V.reduce((s,a)=>s+a.occ,0),pl=V.reduce((s,a)=>s+a.planos,0),sr=feitas.reduce((s,a)=>s+a.semResp,0);
+  let h='<p class="note" style="margin:0 0 10px;color:#fff;font-size:13px">Auditorias pela data de início · filtros de Ano, Mês, Categoria, Auditoria e Auditor líder valem aqui · status, prazos e aderência oficiais do Qualiex.</p>';
+  h+='<div class="grid g6">'
+    +kpi(rr==null?'':rr>=100?'k-ok':rr>=90?'k-v30':'k-venc',rr==null?'—':fp(rr),'Realizadas ÷ planejadas',nf(feitas.length)+' de '+nf(dev.length)+' que já deviam ter acontecido','x')
+    +kpi(atr.length?'k-venc':'k-ok',nf(atr.length),'Auditorias atrasadas','passaram da data de término sem concluir','x')
+    +kpi('',nf(fut.length),'Programadas a seguir','ainda vão acontecer','x')
+    +kpi(md==null?'':md<=7?'k-ok':md<=15?'k-v30':'k-venc',md==null?'—':nf(md)+' dias','Tempo para concluir o relatório','mediana de dias entre o fim da auditoria e a conclusão no Qualiex','x')
+    +kpi(ad==null?'':ad>=70?'k-ok':'k-venc',ad==null?'—':fp(ad),'Aderência oficial do Qualiex','média das auditorias concluídas (por peso) · meta 70%','x')
+    +kpi(occ?'k-v30':'',nf(occ),'RNCs abertas pelas auditorias',nf(pl)+' planos de ação · '+nf(sr)+' itens ficaram sem resposta','x')
+    +'</div>';
+  /* programa anual */
+  const ms=pgMeses(),gps=[...new Set(A.map(a=>a.gp+' · '+a.cat))].sort();
+  const cel=l=>{if(!l.length)return '<td></td>';const c={};l.forEach(a=>c[a.sit]=(c[a.sit]||0)+1);const ord=['Atrasada','Em execução','Planejada','Planejando','Concluída','Cancelada'];const k=ord.find(x=>c[x]);
+    return '<td title="'+esc(l.map(a=>a.cod+' · '+a.nome+' · '+a.sit).join('\n'))+'" style="text-align:center;background:'+PG_COR[k]+(k==='Concluída'?'22':'33')+';color:'+PG_COR[k]+';font-weight:700">'+ord.filter(x=>c[x]).map(x=>(x==='Concluída'?'✔':x==='Atrasada'?'!':x==='Em execução'?'▶':x==='Cancelada'?'×':'○')+(c[x]>1?c[x]:'')).join(' ')+'</td>'};
+  h+='<div style="margin-top:14px">'+card('Programa anual de auditorias · '+ms[0].slice(0,4),'cada célula = auditorias do mês · passe o mouse para ver quais',
+    (gps.length?'<div class="tw"><table class="rgh"><thead><tr><th>Galpão · categoria</th>'+ms.map(m=>'<th>'+rgLab(m)+'</th>').join('')+'</tr></thead><tbody>'
+      +gps.map(k=>'<tr><th>'+esc(k)+'</th>'+ms.map(m=>cel(A.filter(a=>a.gp+' · '+a.cat===k&&rgMes(a.ini)===m))).join('')+'</tr>').join('')+'</tbody></table></div>':'<div class="empty">Nenhuma auditoria no período.</div>')
+    +rgLeg([['✔ Concluída',PG_COR['Concluída']],['▶ Em execução',PG_COR['Em execução']],['○ Planejada',PG_COR['Planejada']],['! Atrasada',PG_COR['Atrasada']],['× Cancelada',PG_COR['Cancelada']]]))+'</div>';
+  /* planejado x realizado e aderência por galpão */
+  const ms12=rgUlt(12),vPl={},vRe={};ms12.forEach(m=>{const l=S.au.filter(a=>!a.cancel&&rgMes(a.ini)===m&&pgOk(S.f.cat,a.cat)&&pgOk(S.f.lider,a.lider));vPl[m]=l.length;vRe[m]=l.filter(a=>a.feita).length});
+  const GG=[...new Set(S.au.map(a=>a.gp))].sort(),CORG=['#1747B8','#E3A008','#0E8A7D','#7B5CE0','#C0304F'];
+  const serA=GG.map((gp,i)=>{const v={};ms12.forEach(m=>{const l=S.au.filter(a=>a.gp===gp&&a.feita&&a.ad!=null&&rgMes(a.ini)===m&&pgOk(S.f.cat,a.cat));v[m]=l.length?l.reduce((s,a)=>s+a.ad,0)/l.length:null});return {l:gp,cor:CORG[i%CORG.length],v}});
+  h+='<div class="grid g11" style="margin-top:14px">'+card('Planejadas × realizadas, mês a mês','últimos 12 meses',rgLinha(ms12,[{l:'Planejadas',cor:'#9BB2E0',v:vPl},{l:'Realizadas',cor:'#0E8A7D',v:vRe}],v=>Math.round(v)))
+    +card('Aderência oficial por galpão','média das auditorias concluídas no mês',rgLinha(ms12,serA,fp,true))+'</div>';
+  /* auditor líder e áreas */
+  const LM=new Map();V.forEach(a=>{let o=LM.get(a.lider);if(!o){o={n:a.lider,t:0,f:0,atr:0,d:[],ad:[]};LM.set(a.lider,o)}o.t++;if(a.feita)o.f++;if(a.atr)o.atr++;if(a.dias!=null)o.d.push(a.dias);if(a.ad!=null&&a.feita)o.ad.push(a.ad)});
+  const med=l=>l.length?l.reduce((s,x)=>s+x,0)/l.length:null,mdn=l=>{if(!l.length)return null;const s=l.slice().sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+  const codes=new Set(A.map(a=>a.cod)),AR=new Map();S.pj.filter(p=>codes.has(p.cod)&&p.a&&p.a.feita&&p.ad!=null).forEach(p=>{const k=p.area.toUpperCase();let o=AR.get(k);if(!o){o={n:p.area,l:[]};AR.set(k,o)}o.l.push(p.ad)});
+  const ARL=[...AR.values()].map(o=>({l:o.n,v:med(o.l),n:o.l.length})).sort((a,b)=>a.v-b.v).slice(0,14);
+  h+='<div class="grid g11" style="margin-top:14px">'+card('Por auditor líder','auditorias do período',rgTb([['Auditor líder'],['Auditorias',1],['Concluídas',1],['Atrasadas',1],['Dias p/ concluir (mediana)',1],['Aderência média',1]],
+      [...LM.values()].sort((a,b)=>b.t-a.t).map(o=>'<tr><td><b>'+esc(o.n)+'</b></td><td class="num">'+nf(o.t)+'</td><td class="num">'+nf(o.f)+'</td><td class="num" style="'+(o.atr?'color:var(--venc);font-weight:700':'')+'">'+nf(o.atr)+'</td><td class="num">'+(o.d.length?nf(Math.round(mdn(o.d))):'—')+'</td><td class="num">'+fp(med(o.ad))+'</td></tr>'),'Sem auditorias.',12))
+    +card('Áreas com menor aderência','resultado de cada planejamento (área auditada) · auditorias concluídas',rgBarras(ARL.map(o=>({l:o.l,v:o.v,cor:o.v>=70?'#0E8A7D':'#C0304F',extra:' · '+o.n+' aud.'})),fp,'Sem resultados de planejamento.'))+'</div>';
+  /* lista */
+  const LS=A.slice().sort((a,b)=>(b.atr-a.atr)||((b.ini||0)-(a.ini||0)));
+  h+='<div style="margin-top:14px">'+card('Auditorias','atrasadas primeiro',rgTb([['Auditoria'],['Galpão'],['Categoria'],['Início'],['Término'],['Situação'],['Concluída em'],['Dias p/ concluir',1],['Aderência',1],['Itens sem resposta',1],['RNCs',1],['Planos',1]],
+    LS.map(a=>'<tr><td style="white-space:normal;min-width:240px">'+(a.link?'<a href="'+esc(a.link)+'" target="_blank" rel="noopener">'+esc(a.cod)+'</a>':esc(a.cod))+' · '+esc(a.nome)+'</td><td>'+esc(a.gp)+'</td><td>'+esc(a.cat)+'</td><td>'+fmtData(a.ini)+'</td><td>'+fmtData(a.fim)+'</td><td><span class="pill" style="background:'+PG_COR[a.sit]+'22;color:'+PG_COR[a.sit]+'">'+esc(a.sit)+'</span></td><td>'+fmtData(a.concl)+'</td><td class="num">'+(a.dias==null?'—':nf(a.dias))+'</td><td class="num" style="'+(a.ad!=null&&a.ad<70?'color:var(--venc);font-weight:700':'')+'">'+fp(a.ad)+'</td><td class="num">'+nf(a.semResp)+'</td><td class="num">'+nf(a.occ)+'</td><td class="num">'+nf(a.planos)+'</td></tr>'),'Nenhuma auditoria no período.',40))+'</div>';
+  h+='<div style="margin-top:14px">'+card('Como ler esta aba','','<ul style="margin:0;padding-left:18px;line-height:1.7;font-size:13px"><li><b>Realizadas ÷ planejadas</b>: auditorias concluídas ÷ auditorias (não canceladas) cuja data de início já passou.</li><li><b>Atrasada</b>: passou da data de término e não foi concluída no Qualiex.</li><li><b>Tempo para concluir o relatório</b>: mediana de dias entre o fim da auditoria e a conclusão no Qualiex (a mediana não deixa poucas auditorias antigas, concluídas muito depois, distorcerem o número).</li><li><b>Aderência oficial</b>: a calculada pelo Qualiex (por peso). As outras abas calculam pela resposta de cada item.</li><li>O <b>galpão</b> vem dos itens da auditoria; se a auditoria ainda não tem itens, vem do nome.</li></ul>')+'</div>';
   return h;
 }
 
