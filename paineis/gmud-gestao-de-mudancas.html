@@ -108,7 +108,19 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
 .tvw .bl{padding:3px 6px}
 .tvw .ks3{font-size:12.5px;margin:0 0 4px}
 .tvvazio{grid-row:2/5;display:grid;place-items:center;color:#fff;font-size:18px;border:1px dashed rgba(255,255,255,.4);border-radius:14px}
-
+/* abas de reincidência */
+.rg3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rgb{display:grid;gap:7px}
+.rgr{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.6fr) 84px;gap:10px;align-items:center;font-size:13px}
+.rgn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rgt{display:flex;height:14px;background:#EEF1F6;border-radius:4px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(10,31,107,.12)}
+.rgt i{display:block;height:100%}
+.rgv{text-align:right;font-family:var(--num);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rgv small{font-family:'IBM Plex Sans',Arial,sans-serif;font-weight:400;color:var(--mute);font-size:11px;margin-left:4px}
+.rgh{font-size:12.5px}.rgh th{white-space:nowrap}.rgh tbody th{text-align:left;max-width:190px;overflow:hidden;text-overflow:ellipsis;font-weight:600;background:transparent;position:static}
+.rgh td{text-align:center;min-width:46px;border-left:2px solid #fff}
+@media (max-width:1100px){.rg3{grid-template-columns:minmax(0,1fr)}}
+.gzw .card{margin-top:0}
 /* ===== listas suspensas com busca (filtros) ===== */
 .cbx{position:relative;display:inline-block;vertical-align:middle}
 .cbx-b{font:inherit;font-size:13px;border:1px solid #CBD7EE;border-radius:99px;padding:6px 30px 6px 12px;background:#fff;color:var(--ink);max-width:230px;min-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;position:relative;cursor:pointer;line-height:1.35}
@@ -140,7 +152,7 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
 <header><div class="hd"><div><h1>Painel de GMUD e Oportunidades de Melhoria</h1><div class="sub">PierServ · Qualidade · planos de ação do Qualiex</div></div>
 <div class="hr"><span id="src"></span><button class="btn sec" data-a="modo" data-v="tv" title="Tela única para TV ou monitor 1920×1080">Modo TV 1920×1080</button>
       <button class="btn" id="btnRefresh" data-a="refresh">Atualizar do Qualiex</button></div></div>
-<nav role="tablist"><button role="tab" data-a="tab" data-v="geral">GMUDs (ocorrências)</button><button role="tab" data-a="tab" data-v="planos">Planos de ação das GMUDs</button><button role="tab" data-a="tab" data-v="gestao">Responsáveis e áreas</button><button role="tab" data-a="tab" data-v="dgmud">Detalhe das GMUDs</button><button role="tab" data-a="tab" data-v="dplano">Detalhe dos planos</button></nav>
+<nav role="tablist"><button role="tab" data-a="tab" data-v="geral">GMUDs (ocorrências)</button><button role="tab" data-a="tab" data-v="planos">Planos de ação das GMUDs</button><button role="tab" data-a="tab" data-v="gestao">Responsáveis e áreas</button><button role="tab" data-a="tab" data-v="gprazo">Prazos e etapas</button><button role="tab" data-a="tab" data-v="dgmud">Detalhe das GMUDs</button><button role="tab" data-a="tab" data-v="dplano">Detalhe dos planos</button></nav>
 <div class="farol" id="farol" aria-hidden="true"></div></header>
 <div class="fb" id="fb"><div class="fbi">
 <span id="fsel"></span>
@@ -180,7 +192,7 @@ function P(o){const r={cod:o.code||'',nome:o.name||'',pai:o.parent_name||'',resp
  link:o.occurrence_link||'',otipo:o.type_name_of_occurrence||'—',cat:o.category_name||'—',desc:o.description||'',just:o.justification||'',rdesc:o.last_report_progress_description||'',rdata:pd(o.last_report_progress_date),oresp:o.occurrence_responsible_name||'—'};
  r.s=sit(r);r.dias=r.fim==null?null:Math.round((r.fim-HOJE)/DIA);r.g=CONFIG.TIPOS_OCORRENCIA.indexOf(norm(r.otipo).trim())>=0;
  r.busca=norm([r.cod,r.nome,r.resp,r.local,r.ocod,r.otit,r.oresp,r.pai].join(' '));return r}
-function setData(d){S.all=(d.rows||[]).map(P);S.gmN=S.all.filter(r=>r.g).length;S.info=d.atualizadoEm||'';S.erro='';fonte();montarFiltros();render()}
+function setData(d){S.all=(d.rows||[]).map(P);gzLer(d);S.gmN=S.all.filter(r=>r.g).length;S.info=d.atualizadoEm||'';S.erro='';fonte();montarFiltros();render()}
 const base=()=>S.all.filter(r=>r.g);
 function filtrar(rows,o){o=o||{};const f=S.f,q=norm(f.q),de=pd(f.de),ate=pd(f.ate);return rows.filter(r=>{
  for(const [k] of FS)if(f[k]&&!mv(f[k],r[k]))return false;
@@ -271,6 +283,98 @@ function vDetPlanos(rows,r0){const R=resumo(filtrar(r0,{semS:true})),L=srt(rows,
  let h='<div class="card">'+chips(R,ORD,SIT,'s',S.f.s)+'<button class="btn sec" data-a="csvp" style="margin-left:auto">Exportar CSV ('+nf(L.length)+')</button></div>';
  if(!L.length)return h+'<div class="empty">Nenhum plano com os filtros atuais.</div></div>';
  return h+'<div class="tw"><table><thead>'+th(COL,S.sp,'p')+'</thead><tbody>'+L.slice(S.page*50,S.page*50+50).map(r=>'<tr class="clk" data-a="row" data-v="'+enc(pk(r))+'"><td class="nw"><b>'+esc(r.cod)+'</b></td><td><div class="trunc" title="'+esc(r.nome)+'">'+esc(r.nome)+'</div></td><td class="nw">'+lk(r.link,r.ocod)+'<small class="sub2">'+esc(r.otit.slice(0,38))+'</small></td><td>'+esc(r.resp)+'</td><td>'+esc(r.local)+'</td><td class="nw">'+fmtD(r.fim)+'</td><td class="num nw">'+prazo(r)+'</td><td class="nw">'+pbar(r.prog)+'</td><td>'+pill(r.s)+'</td></tr>').join('')+'</tbody></table></div>'+pgn(L.length,50)+'</div>'}
+/* ---------- gráficos simples das abas de reincidência ---------- */
+function rgLab(m){return ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+m.slice(5)-1]+'/'+m.slice(2,4)}
+function rgUlt(n){const o=[],d=new Date();for(let i=n-1;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);o.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'))}return o}
+const rgMes=d=>d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'):'';
+function rgLinha(meses,series,fmt,pct){
+  if(!meses.length||!series.length) return '<div class="empty">Sem dados no período.</div>';
+  const W=860,H=230,pl=44,pb=30,pt=16,pr=14;let mx=0;series.forEach(s=>meses.forEach(m=>{const v=s.v[m];if(v!=null&&v>mx)mx=v}));
+  mx=pct?Math.max(10,Math.ceil(mx/10)*10):Math.max(1,Math.ceil(mx));
+  const X=i=>pl+(W-pl-pr)*(meses.length===1?.5:i/(meses.length-1)),Y=v=>H-pb-(H-pb-pt)*v/mx;let g='';
+  for(let i=0;i<=4;i++){const v=mx*i/4,y=Y(v);g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="#E3EAF7"/><text x="'+(pl-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="10" fill="#6B7A93">'+fmt(v)+'</text>'}
+  meses.forEach((m,i)=>{g+='<text x="'+X(i)+'" y="'+(H-10)+'" text-anchor="middle" font-size="10.5" fill="#6B7A93">'+rgLab(m)+'</text>'});
+  series.forEach(s=>{const P=meses.map((m,i)=>s.v[m]==null?null:[X(i),Y(s.v[m]),m]);let d='';P.forEach((p,i)=>{if(!p)return;d+=(d&&P[i-1]?' L':' M')+p[0].toFixed(1)+' '+p[1].toFixed(1)});
+    g+='<path d="'+d+'" fill="none" stroke="'+s.cor+'" stroke-width="2.5" stroke-linejoin="round"/>'+P.filter(Boolean).map(p=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="4.5" fill="#fff" stroke="'+s.cor+'" stroke-width="2.2"><title>'+s.l+' · '+rgLab(p[2])+'\n'+fmt(s.v[p[2]])+(s.t&&s.t[p[2]]?'\n'+s.t[p[2]]:'')+'</title></circle>').join('')});
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img">'+g+'</svg><div class="leg">'+series.map(s=>'<span><i style="background:'+s.cor+'"></i>'+s.l+'</span>').join('')+'</div>';
+}
+function rgBarras(it,fmt,vazio){
+  if(!it.length) return '<div class="empty">'+(vazio||'Nada para mostrar.')+'</div>';
+  const mx=Math.max(1e-9,...it.map(o=>o.v));
+  return '<div class="rgb">'+it.map(o=>'<div class="rgr"'+(o.tip?' title="'+esc(o.tip)+'"':'')+'><span class="rgn" title="'+esc(o.l)+'">'+esc(o.l)+'</span><span class="rgt">'
+    +(o.seg?o.seg.filter(s=>s.v).map(s=>'<i title="'+esc(o.l+'\n'+s.l+': '+fmt(s.v))+'" style="width:'+s.v/mx*100+'%;background:'+s.cor+'"></i>').join(''):'<i title="'+esc(o.tip||o.l+': '+fmt(o.v))+'" style="width:'+o.v/mx*100+'%;background:'+(o.cor||'#C0304F')+'"></i>')
+    +'</span><b class="rgv">'+fmt(o.v)+(o.extra?'<small>'+o.extra+'</small>':'')+'</b></div>').join('')+'</div>';
+}
+function rgLeg(l){return '<div class="leg">'+l.map(x=>'<span><i style="background:'+x[1]+'"></i>'+x[0]+'</span>').join('')+'</div>'}
+function rgHeat(linhas,meses,val,tip){
+  if(!linhas.length) return '<div class="empty">Nada para mostrar.</div>';
+  let mx=1;linhas.forEach(l=>meses.forEach(m=>{mx=Math.max(mx,val(l,m))}));
+  return '<div class="tw"><table class="rgh"><thead><tr><th></th>'+meses.map(m=>'<th>'+rgLab(m)+'</th>').join('')+'</tr></thead><tbody>'
+    +linhas.map(l=>'<tr><th title="'+esc(l.l)+'">'+esc(l.l)+'</th>'+meses.map(m=>{const v=val(l,m),a=v?Math.min(1,.2+.8*v/mx):0;return '<td title="'+esc(tip(l,m,v))+'" style="'+(v?'background:rgba(192,48,79,'+a.toFixed(2)+');color:'+(a>.55?'#fff':'#5B1426')+';font-weight:600':'color:#B9C3D3')+'">'+(v||'·')+'</td>'}).join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+const rgTb=(cols,rows,vazio,n)=>rows.length?'<div class="tw"><table><thead><tr>'+cols.map(c=>'<th'+(c[1]?' class="num"':'')+'>'+c[0]+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(0,n||20).join('')+'</tbody></table></div>'+(rows.length>(n||20)?'<p class="note" style="color:var(--mute);margin:6px 2px 0">mostrando '+(n||20)+' de '+nf(rows.length)+'</p>':''):'<div class="empty">'+vazio+'</div>';
+const rgPc=v=>v==null?'—':(Math.round(v*10)/10).toLocaleString('pt-BR')+'%';
+
+/* ===================== PRAZOS E ETAPAS DAS GMUDs (relatório 00-0001) ===================== */
+const GZ_ET=[
+  {k:'aval',l:'Avaliação',resp:'',ini:'evaluation_real_start_date',prev:'evaluation_end_date',fim:'evaluation_real_end_date',ph:['avaliacao','aprovacao da avaliacao']},
+  {k:'causa',l:'Análise',resp:'cause_analysis_responsible_name',ini:'cause_analysis_real_start_date',prev:'cause_analysis_end_date',fim:'cause_analysis_real_end_date',ph:['analise de causa','aprovacao da analise de causa']},
+  {k:'elab',l:'Elaboração do plano',resp:'action_plan_elaboration_responsible_name',ini:'elaboration_plan_real_start_date',prev:'elaboration_plan_end_date',fim:'elaboration_plan_real_end_date',ph:['elaboracao do plano','aprovacao da elaboracao do plano']},
+  {k:'exec',l:'Execução do plano',resp:'action_plan_execution_responsible_name',ini:'execution_plan_real_start_date',prev:'execution_plan_end_date',fim:'execution_plan_real_end_date',ph:['execucao do plano','aprovacao da execucao do plano']}
+];
+function gzD(v){if(!v)return null;const s=String(v);let m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);if(m)return new Date(+m[3],+m[2]-1,+m[1]);m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?new Date(+m[1],+m[2]-1,+m[3]):null}
+function gzHoje(){const d=new Date();d.setHours(0,0,0,0);return d}
+function gzLer(d){
+  const t=d.ocorrencias||{},h={};(t.cols||[]).forEach((c,i)=>h[c]=i);const g=(r,n)=>{const i=h[n];return i==null?'':r[i]};const H=gzHoje();
+  S.gz=(t.rows||[]).map(r=>{const o={cod:String(g(r,'code')).trim(),tit:g(r,'title'),st:String(g(r,'id_status')).trim(),tipo:String(g(r,'type_name')).trim(),etapa:String(g(r,'phase_id_status')).trim(),
+    emi:gzD(g(r,'creation_date')),prazo:gzD(g(r,'end_date')),fim:gzD(g(r,'real_end_date')),resp:String(g(r,'responsible_name')||'').trim()||'(sem responsável)',
+    cat:String(g(r,'category_name')||'').trim()||'—',local:String(g(r,'place_name')||'').trim()||'—',cli:String(g(r,'customer_name')||'').trim(),aprov:String(g(r,'approver_name')||'').trim(),aprovEm:gzD(g(r,'approved_in')),
+    custo:nm(g(r,'total_reported_cost')),horas:parseFloat(String(g(r,'total_reported_time')||'0').replace(',','.'))||0,planos:nm(g(r,'plan_task_count')),riscos:nm(g(r,'occurrence_risks_count')),link:g(r,'link_occurrence'),et:{}};
+    const st=norm(o.st);o.aberta=st==='aberta';o.concl=st.startsWith('conclu');o.fora=st.startsWith('cancel')||st.startsWith('reprov');
+    o.noPrazo=o.concl&&o.fim&&o.prazo?o.fim<=o.prazo:null;o.atr=o.aberta&&!!o.prazo&&H>o.prazo;
+    GZ_ET.forEach(e=>{const x={ini:gzD(g(r,e.ini)),prev:gzD(g(r,e.prev)),fim:gzD(g(r,e.fim)),resp:(e.resp?String(g(r,e.resp)||'').trim():'')||o.resp};
+      x.aqui=o.aberta&&e.ph.indexOf(norm(o.etapa))>=0;x.atr=x.prev?(x.fim?x.fim>x.prev:(x.aqui&&H>x.prev)):false;
+      x.dias=x.ini&&x.fim?Math.max(0,Math.round((x.fim-x.ini)/DIA)):null;x.diasPrev=x.ini&&x.prev?Math.max(0,Math.round((x.prev-x.ini)/DIA)):null;o.et[e.k]=x});
+    o.dur=o.concl&&o.fim&&o.emi?Math.max(0,Math.round((o.fim-o.emi)/DIA)):null;return o}).filter(o=>o.cod);
+}
+function gzEscopo(){
+  /* respeita os filtros do topo: GMUDs que têm plano no filtro; sem filtro, todas */
+  const f=S.f,ativo=Object.keys(f).some(k=>f[k]);const L=S.gz||[];if(!ativo)return L;
+  const cods=new Set(filtrar(base()).map(r=>r.ocod));const fo=f.otipo?L.filter(o=>typeof mv==='function'?mv(f.otipo,o.tipo):o.tipo===f.otipo):L;
+  return fo.filter(o=>cods.has(o.cod)||(!['cat','ost','oresp','local','resp','tipo','q','de','ate','mes','s','os','omes'].some(k=>f[k])));
+}
+function gzMed(l){if(!l.length)return null;const s=l.slice().sort((a,b)=>a-b),m=s.length>>1;return s.length%2?s[m]:Math.round((s[m-1]+s[m])/2)}
+function gzCard(t,s,b){return '<div class="card" style="margin-top:14px"><div class="ct"><h2>'+t+'</h2><span>'+(s||'')+'</span></div>'+b+'</div>'}
+function vPrazoG(){
+  if(!S.gz||!S.gz.length) return gzCard('Prazos e etapas','','<div class="empty" style="padding:30px">Esta aba usa o relatório <b>00-0001 Todas as ocorrências</b> (aba "Ocorrências" da planilha de GMUD).<br>Rode "Importar Agora", publique a nova versão do script e clique em Atualizar.</div>');
+  const L=gzEscopo().filter(o=>!o.fora),C=L.filter(o=>o.noPrazo!=null),ok=C.filter(o=>o.noPrazo).length,ab=L.filter(o=>o.aberta),atr=ab.filter(o=>o.atr);
+  const md=gzMed(L.filter(o=>o.dur!=null).map(o=>o.dur)),comAp=L.filter(o=>o.aprov).length,tx=C.length?ok/C.length*100:null;
+  const ET=GZ_ET.map(e=>{const l=L.map(o=>o.et[e.k]).filter(x=>x.ini||x.prev),a=l.filter(x=>x.atr).length,dd=l.filter(x=>x.dias!=null).map(x=>x.dias),dp=l.filter(x=>x.diasPrev!=null).map(x=>x.diasPrev);
+    return {e,n:l.length,a,p:l.length?a/l.length*100:null,med:dd.length?dd.reduce((s,x)=>s+x,0)/dd.length:null,prev:dp.length?dp.reduce((s,x)=>s+x,0)/dp.length:null,ag:l.filter(x=>x.aqui).length,agA:l.filter(x=>x.aqui&&x.atr).length}});
+  const pior=ET.filter(x=>x.p!=null&&x.n>=3).sort((a,b)=>b.p-a.p)[0];
+  let h='<div class="grid g6">'
+    +kpi('k-acc',null,'GMUDs e melhorias',nf(L.length),nf(L.filter(o=>/gmud/i.test(o.tipo)).length)+' GMUDs · '+nf(L.filter(o=>!/gmud/i.test(o.tipo)).length)+' oportunidades de melhoria')
+    +kpi(tx==null?'':tx>=90?'k-ok':tx>=75?'k-v30':'k-venc',null,'Concluídas no prazo',tx==null?'—':Math.round(tx)+'%',nf(ok)+' de '+nf(C.length)+' concluídas · prazo oficial do Qualiex')
+    +kpi(atr.length?'k-venc':'k-ok',null,'Abertas com prazo vencido',nf(atr.length),'de '+nf(ab.length)+' em aberto')
+    +kpi('',null,'Tempo para implantar',md==null?'—':nf(md)+' dias','mediana da abertura até a conclusão')
+    +kpi(pior&&pior.p>=25?'k-venc':'k-v30',null,'Etapa que mais atrasa',pior?esc(pior.e.l):'—',pior?Math.round(pior.p)+'% estouraram o prazo da etapa':'')
+    +kpi(L.length&&comAp/L.length>=.95?'k-ok':'k-v30',null,'Com aprovação registrada',L.length?Math.round(comAp/L.length*100)+'%':'—',nf(comAp)+' de '+nf(L.length)+' têm aprovador no Qualiex')
+    +'</div>';
+  h+='<div class="grid g11">'+gzCard('Tempo em cada etapa','média real × prazo previsto (dias)',rgBarras(ET.filter(x=>x.med!=null).map(x=>({l:x.e.l,v:x.med,extra:x.prev!=null?' · previsto '+Math.round(x.prev):'',seg:[{l:'Dentro do previsto',v:Math.min(x.med,x.prev||x.med),cor:'#0E8A7D'},{l:'Além do previsto',v:Math.max(0,x.med-(x.prev||x.med)),cor:'#C0304F'}]})),v=>Math.round(v)+' d')+rgLeg([['Dentro do previsto','#0E8A7D'],['Além do previsto','#C0304F']]))
+    +gzCard('Onde as GMUDs abertas estão','etapa atual · atrasadas em vermelho',rgBarras(ET.filter(x=>x.ag).map(x=>({l:x.e.l,v:x.ag,seg:[{l:'Etapa atrasada',v:x.agA,cor:'#C0304F'},{l:'No prazo da etapa',v:x.ag-x.agA,cor:'#2F6BFF'}]})),nf,'Nenhuma GMUD aberta.')+rgLeg([['Etapa atrasada','#C0304F'],['No prazo da etapa','#2F6BFF']]))+'</div>';
+  const ms=rgUlt(12),vp={},vn={};ms.forEach(k=>{const l=(S.gz||[]).filter(o=>o.noPrazo!=null&&rgMes(o.fim)===k);vp[k]=l.length?l.filter(o=>o.noPrazo).length/l.length*100:null;vn[k]=(S.gz||[]).filter(o=>!o.fora&&rgMes(o.emi)===k).length});
+  h+='<div class="grid g11">'+gzCard('Concluídas no prazo, mês a mês','pelo mês de conclusão · últimos 12 meses',rgLinha(ms,[{l:'% no prazo',cor:'#0E8A7D',v:vp}],rgPc,true))
+    +gzCard('GMUDs abertas por mês','novas mudanças registradas · últimos 12 meses',rgLinha(ms,[{l:'Abertas no mês',cor:'#1747B8',v:vn}],v=>Math.round(v)))+'</div>';
+  const RM=new Map();L.forEach(o=>{let x=RM.get(o.resp);if(!x){x={n:o.resp,t:0,ab:0,atr:0,c:0,ok:0,d:[]};RM.set(o.resp,x)}x.t++;if(o.aberta)x.ab++;if(o.atr)x.atr++;if(o.noPrazo!=null){x.c++;if(o.noPrazo)x.ok++}if(o.dur!=null)x.d.push(o.dur)});
+  h+=gzCard('Por responsável da GMUD','',rgTb([['Responsável'],['GMUDs',1],['Em aberto',1],['Prazo vencido',1],['Concluídas no prazo',1],['Tempo p/ implantar (mediana)',1]],
+    [...RM.values()].sort((a,b)=>b.atr-a.atr||b.t-a.t).map(x=>'<tr><td><b>'+esc(x.n)+'</b></td><td class="num">'+nf(x.t)+'</td><td class="num">'+nf(x.ab)+'</td><td class="num" style="'+(x.atr?'color:var(--venc);font-weight:700':'')+'">'+nf(x.atr)+'</td><td class="num">'+(x.c?Math.round(x.ok/x.c*100)+'%':'—')+'</td><td class="num">'+(x.d.length?nf(gzMed(x.d))+' d':'—')+'</td></tr>'),'Sem dados.',15));
+  const LA=ab.map(o=>{const e=GZ_ET.find(e=>o.et[e.k].aqui);return {o,e,x:e?o.et[e.k]:null}}).sort((a,b)=>(b.o.atr-a.o.atr)||((a.o.prazo||0)-(b.o.prazo||0)));
+  h+=gzCard('GMUDs em aberto','prazo vencido primeiro',rgTb([['GMUD'],['Tipo'],['Etapa atual'],['Responsável da etapa'],['Aberta em'],['Prazo'],['Dias de atraso',1]],
+    LA.map(a=>'<tr><td style="white-space:normal;min-width:240px">'+lk(a.o.link,a.o.cod)+' · '+esc(a.o.tit)+'</td><td>'+esc(a.o.tipo)+'</td><td>'+esc(a.o.etapa)+(a.x&&a.x.atr?' <b style="color:var(--venc)">· etapa atrasada</b>':'')+'</td><td>'+esc(a.x?a.x.resp:a.o.resp)+'</td><td>'+(a.o.emi?a.o.emi.toLocaleDateString('pt-BR'):'—')+'</td><td>'+(a.o.prazo?a.o.prazo.toLocaleDateString('pt-BR'):'—')+'</td><td class="num" style="'+(a.o.atr?'color:var(--venc);font-weight:700':'')+'">'+(a.o.atr?nf(Math.round((gzHoje()-a.o.prazo)/DIA)):'—')+'</td></tr>'),'Nenhuma GMUD em aberto.',40));
+  h+=gzCard('Como ler esta aba','','<ul style="margin:0;padding-left:18px;line-height:1.7;font-size:13px"><li>Prazo, conclusão, etapa e aprovador vêm da própria GMUD no Qualiex (relatório 00-0001). As outras abas olham os <b>planos de ação</b> das GMUDs.</li><li><b>Etapa atrasada</b>: terminou depois do prazo dela, ou está aberta com o prazo vencido.</li><li>Canceladas e reprovadas ficam fora das contas.</li><li>Os filtros do topo valem aqui: com filtro, entram só as GMUDs que têm plano de ação dentro do filtro. Os gráficos mês a mês mostram sempre os últimos 12 meses.</li></ul>');
+  return h;
+}
+
 function render(){const r0=base(),pr=filtrar(r0),isO=S.tab==='geral'||S.tab==='dgmud';
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===S.tab));
  const FR=isO?cnt(ocorrencias(filtrar(r0,{semS:true})),'os',OORD):resumo(pr),pal=isO?OS:SIT,ord=isO?OORD:ORD;
@@ -279,7 +383,7 @@ function render(){const r0=base(),pr=filtrar(r0),isO=S.tab==='geral'||S.tab==='d
  if(!S.all.length){$('main').innerHTML=h+(S.erro?'':'<div class="empty">Nenhum dado na aba. Clique em “Atualizar do Qualiex”.</div>');return}
  if(!S.gmN)h+='<div class="err">Nenhum registro com Tipo da ocorrência “GMUD” ou “Oportunidade de Melhoria” foi encontrado.</div>';
  ['mes','omes'].forEach(k=>{if(S.f[k])h+='<div class="chip">Prazo em '+lab(S.f[k])+(k==='omes'?' (GMUDs)':' (planos)')+'<button data-a="rm" data-v="'+k+'" aria-label="Remover">×</button></div> '});
- $('main').innerHTML=h+(S.tab==='geral'?vGeral(r0):S.tab==='planos'?vPlanos(pr):S.tab==='gestao'?vGestao(pr,resumo(pr)):S.tab==='dgmud'?vDetOc(r0):vDetPlanos(pr,r0))}
+ $('main').innerHTML=h+(S.tab==='geral'?vGeral(r0):S.tab==='planos'?vPlanos(pr):S.tab==='gestao'?vGestao(pr,resumo(pr)):S.tab==='gprazo'?vPrazoG():S.tab==='dgmud'?vDetOc(r0):vDetPlanos(pr,r0))}
 /* ===== exportação ===== */
 function baixar(nome,cab,linhas){const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob(['\ufeff'+[cab.map(q).join(';')].concat(linhas.map(l=>l.map(q).join(';'))).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download=nome+'_'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove()}
