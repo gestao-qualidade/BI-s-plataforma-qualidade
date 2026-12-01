@@ -551,6 +551,10 @@ let sessao = localStorage.getItem('bi_sessao') || '';
 let eu = null;
 const paineisBI = () => (eu && eu.paineis || []).filter(p => p.id !== ATA_ID);
 const ataPainel = () => (eu && eu.paineis || []).find(p => p.id === ATA_ID);
+/* Painéis que aparecem no menu dentro de "Gestão do SGI" (e não em "Painéis").
+   Continuam no Início, no Modo TV e no Painel de incorporação como os outros. */
+const SGI_IDS = ['indicadores-do-sgi', 'indicadores-sgi'];
+const ehSgi = p => SGI_IDS.indexOf(p.id) >= 0;
 /* A Ata roda no Google (outro site): ela mesma avisa ao portal os filtros escolhidos para a TV. */
 let ataFiltroTv = { estado: '', ativos: 0 };
 window.addEventListener('message', e => { const d = e.data || {}; if (d.bi === 'filtros-ata') ataFiltroTv = { estado: String(d.estado || ''), ativos: parseInt(d.ativos, 10) || 0 }; });
@@ -702,12 +706,15 @@ function renderApp() {
 
   let m = '<button class="mi' + (r.t === 'home' ? ' on' : '') + '" data-go="#/">' + ico('home') + '<span>Início</span></button>';
   m += '<div class="sec">Painéis</div>';
-  m += paineisBI().length
-    ? paineisBI().map(p => '<button class="mi' + (r.t === 'painel' && r.p.id === p.id ? ' on' : '') + '" data-go="#/painel/' + esc(p.id) + '">' + ico(p.icone) + '<span>' + esc(p.nome) + '</span></button>').join('')
+  const pnMenu = paineisBI().filter(p => !ehSgi(p)), pnSgi = paineisBI().filter(ehSgi);
+  const itemPn = p => '<button class="mi' + (r.t === 'painel' && r.p.id === p.id ? ' on' : '') + '" data-go="#/painel/' + esc(p.id) + '">' + ico(p.icone) + '<span>' + esc(p.nome) + '</span></button>';
+  m += pnMenu.length
+    ? pnMenu.map(p => '<button class="mi' + (r.t === 'painel' && r.p.id === p.id ? ' on' : '') + '" data-go="#/painel/' + esc(p.id) + '">' + ico(p.icone) + '<span>' + esc(p.nome) + '</span></button>').join('')
     : '<div class="vazio-menu">Nenhum painel liberado ainda.</div>';
-  if (ataPainel()) {
+  if (ataPainel() || pnSgi.length) {
     m += '<div class="sec">Gestão do SGI</div>'
-      + '<button class="mi' + (r.t === 'ata' ? ' on' : '') + '" data-go="#/ata">' + ico('file') + '<span>Análise Crítica</span></button>';
+      + pnSgi.map(itemPn).join('')
+      + (ataPainel() ? '<button class="mi' + (r.t === 'ata' ? ' on' : '') + '" data-go="#/ata">' + ico('file') + '<span>Análise Crítica</span></button>' : '');
   }
   if (eu.papel === 'admin') {
     m += '<div class="sec">Administração</div>'
@@ -1486,6 +1493,53 @@ setInterval(async () => {
     if (mudou) renderApp();
   } catch (e) {}
 }, 120000);
+})();
+</script>
+<!-- ============================================================
+     MENU LATERAL MAIS PROFISSIONAL — cole TUDO isto logo ANTES de </body>
+     no index.html do portal. Não apaga nada: só ajusta o visual.
+     ============================================================ -->
+<style>
+/* largura maior para caber os nomes */
+aside{width:300px!important;min-width:300px!important}
+aside.collapsed{width:68px!important;min-width:68px!important}
+aside.collapsed:hover{width:300px!important}
+
+/* títulos das seções (PAINÉIS, GESTÃO DO SGI, ADMINISTRAÇÃO) */
+.sec{font-size:11.5px!important;font-weight:600;letter-spacing:1.6px!important;color:#A9BDEB!important;padding:18px 14px 8px!important;
+  display:flex;align-items:center;gap:10px}
+.sec::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(255,255,255,.18),transparent)}
+
+/* itens do menu: letra maior, nome inteiro em até 2 linhas */
+.menu{padding:8px 10px 14px!important;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
+.menu::-webkit-scrollbar{width:6px}
+.menu::-webkit-scrollbar-thumb{background:rgba(255,255,255,.22);border-radius:6px}
+.mi{position:relative;white-space:normal!important;font-size:14.5px!important;line-height:1.25!important;letter-spacing:.1px;
+  padding:10px 12px 10px 14px!important;margin:2px 0;border-radius:10px!important;min-height:44px;color:#E4ECFD!important}
+.mi span{display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:clip!important;word-break:normal}
+.mi svg{width:19px!important;height:19px!important;opacity:.85}
+.mi:hover{background:rgba(255,255,255,.10)!important;color:#fff!important}
+.mi:hover svg{opacity:1}
+.mi.on{color:var(--navy)!important;font-weight:600}
+.mi.on svg{opacity:1}
+.mi.on::before{content:"";position:absolute;left:-10px;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:#7FB2FF;box-shadow:0 0 12px rgba(127,178,255,.8)}
+
+/* rodapé do usuário */
+.sb-user .n b{font-size:14px!important}
+.sb-user .n small{font-size:12px!important}
+
+/* menu recolhido continua igual (só ícones) */
+aside.collapsed:not(:hover) .mi{justify-content:center;padding:10px 0!important}
+aside.collapsed:not(:hover) .mi.on::before{left:0}
+aside.collapsed:not(:hover) .sec{display:none!important}
+</style>
+<script>
+/* mostra o nome completo ao passar o mouse (útil com o menu recolhido) */
+(function(){
+  function titulos(){document.querySelectorAll('.mi').forEach(function(b){var s=b.querySelector('span');if(s&&!b.title)b.title=s.textContent.trim()})}
+  titulos();
+  var m=document.querySelector('.menu')||document.body;
+  new MutationObserver(titulos).observe(m,{childList:true,subtree:true});
 })();
 </script>
 </body>
