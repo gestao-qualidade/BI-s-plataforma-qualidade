@@ -553,7 +553,9 @@ const paineisBI = () => (eu && eu.paineis || []).filter(p => p.id !== ATA_ID);
 const ataPainel = () => (eu && eu.paineis || []).find(p => p.id === ATA_ID);
 /* Painéis que aparecem no menu dentro de "Gestão do SGI" (e não em "Painéis").
    Continuam no Início, no Modo TV e no Painel de incorporação como os outros. */
-const SGI_IDS = ['indicadores-do-sgi', 'indicadores-sgi'];
+const SGI_IDS = ['indicadores-do-sgi', 'indicadores-sgi', 'painel-da-equipe'];
+/* Painéis que nunca vão para o Modo TV (informação por pessoa) */
+const FORA_TV = ['painel-da-equipe'];
 const ehSgi = p => SGI_IDS.indexOf(p.id) >= 0;
 /* A Ata roda no Google (outro site): ela mesma avisa ao portal os filtros escolhidos para a TV. */
 let ataFiltroTv = { estado: '', ativos: 0 };
@@ -886,7 +888,7 @@ async function montarTvConfig() {
   $('vTvConfig').innerHTML = '<div class="pg"><h1>Modo Apresentação TV (Loop)</h1><div class="sub">Carregando a configuração…</div></div>';
   tvCfg = await tvCfgCarregar();
   tvFormato = tvCfg.formato === 'tv' ? 'tv' : 'normal';
-  const pSelec = eu.paineis || [];
+  const pSelec = (eu.paineis || []).filter(p => FORA_TV.indexOf(p.id) < 0);
   const marcado = id => !tvCfg.sel || tvCfg.sel.indexOf(id) >= 0;
   const op = (v, t) => '<option value="' + v + '"' + (String(tvCfg.tempo) === String(v) || String(tvCfg.vel) === String(v) ? ' selected' : '') + '>' + t + '</option>';
   $('vTvConfig').innerHTML = '<div class="pg"><h1>Modo Apresentação TV (Loop)</h1><div class="sub">Configure aqui e inicie em qualquer computador: a seleção, o formato, o tempo e os filtros de cada painel ficam salvos'
@@ -1038,7 +1040,7 @@ function iniciarApresentacaoTv() {
   const marcados = tvCfg.sel || [];
   if (!marcados.length) { toast('Selecione ao menos um painel para apresentar.', true); return; }
   
-  tvLista = eu.paineis.filter(p => marcados.includes(p.id));
+  tvLista = eu.paineis.filter(p => marcados.includes(p.id) && FORA_TV.indexOf(p.id) < 0);
   tvTempo = tvCfg.tempo || 60;
   tvIndex = 0;
   tvPausado = false;
