@@ -616,7 +616,10 @@ async function chamar(corpo) {
 }
 
 window.BI = {
-  dados: async (painel, op, fresh) => (await chamar({ acao: 'dados', painel: painel, op: op || '', fresh: !!fresh })).dados
+  dados: async (painel, op, fresh) => (await chamar({ acao: 'dados', painel: painel, op: op || '', fresh: !!fresh })).dados,
+  /* Metas do SGI (aba "Metas" da planilha do portal): lidas pelo Indicadores do SGI e pelo Painel da Equipe; só admin grava */
+  metas: async () => await chamar({ acao: 'metas' }),
+  salvarMetas: async (metas) => await chamar({ acao: 'metasSalvar', metas: metas })
 };
 
 let homeCardsSignature = null;
