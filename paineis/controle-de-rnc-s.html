@@ -795,6 +795,9 @@ const PZ_ETAPAS=[
   {k:'exec', l:'Execução do plano',   resp:'action_plan_execution_responsible_name',    ini:'execution_plan_real_start_date', prev:'execution_plan_end_date', fim:'execution_plan_real_end_date', ph:['execucao do plano','aprovacao da execucao do plano']}
 ];
 const PZ_LOTE_MIN=40;   /* dias com 40+ encerramentos são tratados como "encerramento em lote" */
+/* Prazo da RNC = regra do PPT, contado da data de emissão: reclamação do cliente 30 dias · não conformidade interna 90 dias.
+   (Os prazos de cada ETAPA continuam os cadastrados no Qualiex.) */
+const PZ_PRAZO={rc:30,nci:90};
 function pzJuntar(t){
   S.temOc=!!(t&&t.rows&&t.rows.length);S.pzLote=[];
   S.rnc.forEach(r=>r.oc=null);
@@ -803,7 +806,7 @@ function pzJuntar(t){
   const porDia=new Map(),todos=[];
   t.rows.forEach(row=>{
     const r=m.get(norm(g(row,'code')));if(!r)return;
-    const o={prazo:parseData(g(row,'end_date')),fim:parseData(g(row,'real_end_date')),etapa:str(g(row,'phase_id_status')),causa:str(g(row,'root_causes')),
+    const o={prazo:r.emissao?new Date(r.emissao.getTime()+(PZ_PRAZO[r.tipo]||90)*DIA):null,prazoQx:parseData(g(row,'end_date')),fim:parseData(g(row,'real_end_date')),etapa:str(g(row,'phase_id_status')),causa:str(g(row,'root_causes')),
       aprov:str(g(row,'approver_name')),custo:num(g(row,'total_reported_cost')),horas:num(g(row,'total_reported_time')),riscos:num(g(row,'occurrence_risks_count')),
       reinc:num(g(row,'recidivisms_count')),et:{}};
     PZ_ETAPAS.forEach(e=>{const x={ini:parseData(g(row,e.ini)),prev:parseData(g(row,e.prev)),fim:parseData(g(row,e.fim)),resp:(e.resp?str(g(row,e.resp)):'')||'(sem responsável na etapa)'};
@@ -832,9 +835,9 @@ function vPrazo(){
   const ET=PZ_ETAPAS.map(e=>{const l=L.map(r=>r.oc.et[e.k]).filter(x=>x.ini||x.prev);const fe=l.filter(x=>x.fim&&x.prev),atr=l.filter(x=>x.atr).length,dd=l.filter(x=>x.dias!=null).map(x=>x.dias),dp=l.filter(x=>x.diasPrev!=null).map(x=>x.diasPrev);
     return {e,n:l.length,atr,pAtr:l.length?atr/l.length*100:null,med:dd.length?dd.reduce((a,b)=>a+b,0)/dd.length:null,prev:dp.length?dp.reduce((a,b)=>a+b,0)/dp.length:null,agora:l.filter(x=>x.aqui).length,agoraAtr:l.filter(x=>x.aqui&&x.atr).length}});
   const pior=ET.filter(x=>x.pAtr!=null).sort((a,b)=>b.pAtr-a.pAtr)[0];
-  let h='<p class="note" style="margin:0 0 10px;color:#fff;font-size:13px">RNCs emitidas no período filtrado · prazos oficiais do Qualiex (relatório 00-0001). <b>'+nf(L.length)+'</b> RNCs com dados de prazo.</p>';
+  let h='<p class="note" style="margin:0 0 10px;color:#fff;font-size:13px">RNCs emitidas no período filtrado · prazo da RNC pela regra do PPT, contado da emissão: <b>reclamação do cliente 30 dias</b> · <b>não conformidade interna 90 dias</b>. Prazos das etapas e datas de encerramento: Qualiex (relatório 00-0001). <b>'+nf(L.length)+'</b> RNCs com dados de prazo.</p>';
   h+='<div class="grid g6">'
-    +kpi(tx==null?'':tx>=90?'k-ok':tx>=75?'k-v30':'k-venc',rgPc(tx),'Concluídas no prazo',nf(Cok)+' de '+nf(Cp.length)+' concluídas · prazo oficial do Qualiex','x')
+    +kpi(tx==null?'':tx>=90?'k-ok':tx>=75?'k-v30':'k-venc',rgPc(tx),'Concluídas no prazo',nf(Cok)+' de '+nf(Cp.length)+' concluídas · prazo do PPT (30/90 dias)','x')
     +kpi(abAtr.length?'k-venc':'k-ok',nf(abAtr.length),'Abertas com prazo vencido','de '+nf(ab.length)+' RNCs abertas','x')
     +kpi(durSL.length?'k-acc':'',med(durSL)==null?'—':nf(med(durSL))+' dias','Tempo médio de tratamento','da emissão ao encerramento · sem os encerramentos em lote','x')
     +kpi(lote.length?'k-v30':'k-ok',nf(lote.length),'Encerradas em lote','dias com '+PZ_LOTE_MIN+'+ encerramentos · com elas o tempo médio vira '+(med(dur)==null?'—':nf(med(dur))+' dias'),'x')
