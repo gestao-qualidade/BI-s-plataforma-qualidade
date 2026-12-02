@@ -453,9 +453,9 @@ const CONFIG = {
     J1:[90,75], J2:[5,15], J3:[20,45],
     O1:[100,90], O2:[85,75], O3:[100,90], O4:[80,60]
   },
-  /* Metas editáveis: planilha "Metas do SGI" (QualiexMetas.gs). Com a URL preenchida, as metas vêm de lá
-     (as de cima viram reserva). Elas são editadas pelo botão "Editar metas" do Painel da Equipe. */
-  METAS_API: {url:"", token:""},
+  /* Metas: vêm da aba "Metas" da planilha do portal (editadas no Painel da Equipe → "Editar metas").
+     Aberto pelo portal, lê sozinho; as de cima são reserva. PORTAL_API: só para abrir fora do portal (URL /exec do portal). */
+  PORTAL_API: "",
   PRAZO_RNC: {nci:90, rc:30},   /* dias para encerrar: interna 90 · reclamação 30 */
   REFRESH_MIN: 60
 };
@@ -796,7 +796,7 @@ function vGeral(){
   h+=card('Pontos de atenção','indicadores fora da tolerância e em alerta · clique para ver o painel',fora.length?'<div class="pa">'+fora.map(o=>'<button class="pa-i" data-a="bloco" data-v="'+o.b+'" style="border-left-color:'+STC[o.st].c+'"><span class="pa-b">'+esc(BLOCOS.find(b=>b.k===o.b).l)+'</span><b>'+esc(o.n)+'</b><span class="pa-v" style="color:'+STC[o.st].c+'">'+fmtV(o,o.v)+'</span><span class="mut">'+metaTxt(o)+(o.det?' · '+esc(o.det):'')+'</span></button>').join('')+'</div>':'<div class="empty">Todos os indicadores com meta estão no alvo. 🎉</div>','margin-bottom:14px');
   h+=secT('2','Os 7 painéis do BI Qualidade','indicadores do PPT com metas · passe o mouse para ver como cada um é calculado');
   h+='<div class="grid g2b">'+BLOCOS.map(b=>{const l=L.filter(o=>o.b===b.k);return l.length?blocoCard(b,l):''}).join('')+'</div>';
-  h+='<p class="note">Período: '+esc(R.P.txt)+'. Todos os indicadores seguem Ano e Mês: os de situação (documentos, treinamentos, backlog) são calculados na data do fim do período. O filtro de CD vale para RNC, Auditorias e documentos regulatórios dos galpões; nas demais fontes aparece “não se aplica”, porque elas não têm galpão. “Estimado” = calculado com o melhor dado disponível no Qualiex (veja a aba Metas e regras). As metas vêm do PPT “Mapeamento de Indicadores de B.I. para o SGI” e são editadas pelo botão “Editar metas” do Painel da Equipe (planilha “Metas do SGI”).</p>';
+  h+='<p class="note">Período: '+esc(R.P.txt)+'. Todos os indicadores seguem Ano e Mês: os de situação (documentos, treinamentos, backlog) são calculados na data do fim do período. O filtro de CD vale para RNC, Auditorias e documentos regulatórios dos galpões; nas demais fontes aparece “não se aplica”, porque elas não têm galpão. “Estimado” = calculado com o melhor dado disponível no Qualiex (veja a aba Metas e regras). As metas vêm do PPT “Mapeamento de Indicadores de B.I. para o SGI” e são editadas pelo botão “Editar metas” do Painel da Equipe (aba “Metas” da planilha do portal).</p>';
   return h;
 }
 function quebra(b){
@@ -930,9 +930,11 @@ function setData(dados){
   calc();fonte();montarFiltros();render();
 }
 function urlDe(f){return f.url+(f.url.indexOf('?')>=0?'&':'?')+'formato=json&token='+encodeURIComponent(f.token||'')+'&_='+Date.now()}
-function lerMetasRemotas(){const a=CONFIG.METAS_API||{};if(!a.url)return Promise.resolve();
-  return fetch(a.url+(a.url.indexOf('?')>=0?'&':'?')+'token='+encodeURIComponent(a.token||'')+'&_='+Date.now(),{cache:'no-store'}).then(r=>r.json())
-    .then(d=>{if(d&&d.erro)throw new Error(d.erro);Object.keys(d.metas||{}).forEach(k=>{CONFIG.METAS[k]=d.metas[k]})}).catch(e=>console.warn('Metas do SGI:',e))}
+function lerMetasRemotas(){const ok=d=>Object.keys(d.metas||{}).forEach(k=>{CONFIG.METAS[k]=d.metas[k]});
+  let bi=null;try{const p=window.parent;bi=p&&p!==window&&p.BI&&p.BI.metas?p.BI:null}catch(e){}
+  if(bi)return bi.metas().then(ok).catch(e=>console.warn('Metas do portal:',e));
+  if(!CONFIG.PORTAL_API)return Promise.resolve();
+  return fetch(CONFIG.PORTAL_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({acao:'metas'})}).then(r=>r.json()).then(d=>{if(d.ok)ok(d)}).catch(e=>console.warn('Metas do portal:',e))}
 function carregar(){
   const ks=Object.keys(CONFIG.FONTES), dados={}, comUrl=ks.filter(k=>CONFIG.FONTES[k].url);
   ks.forEach(k=>{if(!CONFIG.FONTES[k].url){S.fontes[k].st='off';S.fontes[k].msg='preencha a URL em CONFIG.FONTES.'+k}});
