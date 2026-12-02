@@ -554,8 +554,8 @@ const ataPainel = () => (eu && eu.paineis || []).find(p => p.id === ATA_ID);
 /* Painéis que aparecem no menu dentro de "Gestão do SGI" (e não em "Painéis").
    Continuam no Início, no Modo TV e no Painel de incorporação como os outros. */
 const SGI_IDS = ['indicadores-do-sgi', 'indicadores-sgi', 'painel-da-equipe'];
-/* Painéis que nunca vão para o Modo TV (informação por pessoa) */
-const FORA_TV = ['painel-da-equipe'];
+/* Painéis que nunca vão para o Modo TV (vazio = todos podem ir; o Painel da Equipe agora tem modo TV) */
+const FORA_TV = [];
 const ehSgi = p => SGI_IDS.indexOf(p.id) >= 0;
 /* A Ata roda no Google (outro site): ela mesma avisa ao portal os filtros escolhidos para a TV. */
 let ataFiltroTv = { estado: '', ativos: 0 };
