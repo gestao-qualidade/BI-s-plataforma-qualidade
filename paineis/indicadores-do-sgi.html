@@ -453,6 +453,9 @@ const CONFIG = {
     J1:[90,75], J2:[5,15], J3:[20,45],
     O1:[100,90], O2:[85,75], O3:[100,90], O4:[80,60]
   },
+  /* Metas editáveis: planilha "Metas do SGI" (QualiexMetas.gs). Com a URL preenchida, as metas vêm de lá
+     (as de cima viram reserva). Elas são editadas pelo botão "Editar metas" do Painel da Equipe. */
+  METAS_API: {url:"", token:""},
   PRAZO_RNC: {nci:90, rc:30},   /* dias para encerrar: interna 90 · reclamação 30 */
   REFRESH_MIN: 60
 };
@@ -516,9 +519,9 @@ function lerRnc(d){
   /* relatório 00-0001 (aba Ocorrências): prazo e encerramento oficiais do Qualiex */
   const to=d.ocorrencias||{}, go=leitor(to);S.ocReal=!!(to.rows&&to.rows.length);
   if(S.ocReal){const mo=new Map();to.rows.forEach(x=>mo.set(norm(go(x,'code')),{pz:pdata(go(x,'end_date')),fim:pdata(go(x,'real_end_date'))}));
-    const dia=new Map();rnc.forEach(r=>{const o=mo.get(norm(r.cod));if(!o)return;r.prazo=o.pz||null;r.encerr=!r.aberta&&norm(r.status).startsWith('conclu')?(o.fim||null):null;if(r.encerr){const k=r.encerr.getTime();dia.set(k,(dia.get(k)||0)+1)}});
+    const dia=new Map();rnc.forEach(r=>{const o=mo.get(norm(r.cod));if(!o)return;/* prazo continua a regra do PPT (emissão + 30/90 dias) */r.encerr=!r.aberta&&norm(r.status).startsWith('conclu')?(o.fim||null):null;if(r.encerr){const k=r.encerr.getTime();dia.set(k,(dia.get(k)||0)+1)}});
     rnc.forEach(r=>{r.lote=!!r.encerr&&(dia.get(r.encerr.getTime())||0)>=40});   /* dias com 40+ encerramentos = encerramento em lote */
-    ['R2','R4','R5'].forEach(id=>{const i=IND.find(x=>x.id===id);if(i){i.dado='ok';i.como=({R2:'RNCs emitidas no período: encerradas até o prazo oficial ÷ (encerradas + abertas com prazo vencido).',R4:'Média de dias entre a emissão e o encerramento das reclamações encerradas no período, sem os dias de encerramento em lote (40+ RNCs no mesmo dia).',R5:'Média de dias entre a emissão e o encerramento das RNCs internas encerradas no período, sem os dias de encerramento em lote (40+ RNCs no mesmo dia).'})[id]+' Prazo e encerramento oficiais do Qualiex (relatório 00-0001).'}});}
+    ['R2','R4','R5'].forEach(id=>{const i=IND.find(x=>x.id===id);if(i){i.dado='ok';i.como=({R2:'RNCs emitidas no período: encerradas até o prazo ÷ (encerradas + abertas com prazo vencido). Prazo pela regra do PPT, contado da emissão: reclamação do cliente 30 dias · não conformidade interna 90 dias.',R4:'Média de dias entre a emissão e o encerramento das reclamações encerradas no período, sem os dias de encerramento em lote (40+ RNCs no mesmo dia).',R5:'Média de dias entre a emissão e o encerramento das RNCs internas encerradas no período, sem os dias de encerramento em lote (40+ RNCs no mesmo dia).'})[id]+' Data de encerramento oficial do Qualiex (relatório 00-0001).'}});}
   S.rnc=rnc;return rnc.length;
 }
 function classeAud(r){const n=norm(r);if(!n)return'sr';if(/nao se aplica|nao aplic|^n\/?a$/.test(n))return'na';if(/oportunidade|melhoria/.test(n))return'om';if(/parcial/.test(n))return'par';if(/^nao\b|nao conforme|nao atende|reprov|insatisf/.test(n))return'nok';if(/conforme|^sim$|atende|aprov|satisf/.test(n))return'ok';return'sr'}
@@ -793,7 +796,7 @@ function vGeral(){
   h+=card('Pontos de atenção','indicadores fora da tolerância e em alerta · clique para ver o painel',fora.length?'<div class="pa">'+fora.map(o=>'<button class="pa-i" data-a="bloco" data-v="'+o.b+'" style="border-left-color:'+STC[o.st].c+'"><span class="pa-b">'+esc(BLOCOS.find(b=>b.k===o.b).l)+'</span><b>'+esc(o.n)+'</b><span class="pa-v" style="color:'+STC[o.st].c+'">'+fmtV(o,o.v)+'</span><span class="mut">'+metaTxt(o)+(o.det?' · '+esc(o.det):'')+'</span></button>').join('')+'</div>':'<div class="empty">Todos os indicadores com meta estão no alvo. 🎉</div>','margin-bottom:14px');
   h+=secT('2','Os 7 painéis do BI Qualidade','indicadores do PPT com metas · passe o mouse para ver como cada um é calculado');
   h+='<div class="grid g2b">'+BLOCOS.map(b=>{const l=L.filter(o=>o.b===b.k);return l.length?blocoCard(b,l):''}).join('')+'</div>';
-  h+='<p class="note">Período: '+esc(R.P.txt)+'. Todos os indicadores seguem Ano e Mês: os de situação (documentos, treinamentos, backlog) são calculados na data do fim do período. O filtro de CD vale para RNC, Auditorias e documentos regulatórios dos galpões; nas demais fontes aparece “não se aplica”, porque elas não têm galpão. “Estimado” = calculado com o melhor dado disponível no Qualiex (veja a aba Metas e regras). As metas vêm do PPT “Mapeamento de Indicadores de B.I. para o SGI” e podem ser ajustadas em CONFIG.METAS.</p>';
+  h+='<p class="note">Período: '+esc(R.P.txt)+'. Todos os indicadores seguem Ano e Mês: os de situação (documentos, treinamentos, backlog) são calculados na data do fim do período. O filtro de CD vale para RNC, Auditorias e documentos regulatórios dos galpões; nas demais fontes aparece “não se aplica”, porque elas não têm galpão. “Estimado” = calculado com o melhor dado disponível no Qualiex (veja a aba Metas e regras). As metas vêm do PPT “Mapeamento de Indicadores de B.I. para o SGI” e são editadas pelo botão “Editar metas” do Painel da Equipe (planilha “Metas do SGI”).</p>';
   return h;
 }
 function quebra(b){
@@ -927,13 +930,16 @@ function setData(dados){
   calc();fonte();montarFiltros();render();
 }
 function urlDe(f){return f.url+(f.url.indexOf('?')>=0?'&':'?')+'formato=json&token='+encodeURIComponent(f.token||'')+'&_='+Date.now()}
+function lerMetasRemotas(){const a=CONFIG.METAS_API||{};if(!a.url)return Promise.resolve();
+  return fetch(a.url+(a.url.indexOf('?')>=0?'&':'?')+'token='+encodeURIComponent(a.token||'')+'&_='+Date.now(),{cache:'no-store'}).then(r=>r.json())
+    .then(d=>{if(d&&d.erro)throw new Error(d.erro);Object.keys(d.metas||{}).forEach(k=>{CONFIG.METAS[k]=d.metas[k]})}).catch(e=>console.warn('Metas do SGI:',e))}
 function carregar(){
   const ks=Object.keys(CONFIG.FONTES), dados={}, comUrl=ks.filter(k=>CONFIG.FONTES[k].url);
   ks.forEach(k=>{if(!CONFIG.FONTES[k].url){S.fontes[k].st='off';S.fontes[k].msg='preencha a URL em CONFIG.FONTES.'+k}});
   if(!comUrl.length){S.mode='demo';ks.forEach(k=>S.fontes[k].st='demo');setData(demo());return Promise.resolve()}
   S.mode='api';fonte();
-  return Promise.all(comUrl.map(k=>fetch(urlDe(CONFIG.FONTES[k]),{cache:'no-store'}).then(r=>r.json()).then(d=>{if(d&&d.erro)throw new Error(d.erro);dados[k]=d;S.fontes[k].st='ok';S.fontes[k].msg=''})
-    .catch(e=>{S.fontes[k].st='erro';S.fontes[k].msg=e.message||String(e)})))
+  return Promise.all([lerMetasRemotas()].concat(comUrl.map(k=>fetch(urlDe(CONFIG.FONTES[k]),{cache:'no-store'}).then(r=>r.json()).then(d=>{if(d&&d.erro)throw new Error(d.erro);dados[k]=d;S.fontes[k].st='ok';S.fontes[k].msg=''})
+    .catch(e=>{S.fontes[k].st='erro';S.fontes[k].msg=e.message||String(e)}))))
   .then(()=>{
     if(!Object.keys(dados).length){S.mode='demo';S.erro='Não foi possível ler nenhuma fonte. Mostrando dados de exemplo.';ks.forEach(k=>S.fontes[k].st='demo');setData(demo());return}
     S.erro='';setData(dados);
