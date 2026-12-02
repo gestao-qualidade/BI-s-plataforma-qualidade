@@ -411,9 +411,10 @@ const CONFIG = {
     T1:[95,80], T2:[100,90], T3:[80,60],
     O1:[100,90], O2:[85,75], O3:[100,90], O4:[80,60]
   },
-  /* Metas editáveis: script "Metas do SGI" (QualiexMetas.gs). Com a URL preenchida, as metas
-     vêm de lá (as de cima viram reserva) e o botão "Editar metas" grava lá, com a senha de edição. */
-  METAS_API: {url:"", token:""},
+  /* Metas editáveis: ficam na aba "Metas" da planilha do portal (Plataforma BI · Metas.gs).
+     Aberto pelo portal, o painel lê e grava por lá com o seu login (as de cima viram reserva).
+     PORTAL_API: só para quando o painel é aberto fora do portal (link de incorporação): URL /exec do portal. */
+  PORTAL_API: "",
   PRAZO_RNC: {nci:90, rc:30},
   /* Farol de atrasados (lista de itens): verde = 0 · amarelo = até FAROL_AMARELO · vermelho = acima */
   FAROL_AMARELO: 3,
@@ -712,7 +713,7 @@ function vGeral(){
 }
 function vMetas(){
   let h=secT('2','Metas de cada um','indicadores da carteira de cada pessoa · meta, resultado do mês e os últimos 12 meses');
-  h+='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><button class="btn" data-a="edmetas">✏️ Editar metas</button><span style="font-size:12px;color:#DCE6F8">'+(METAS_ORIGEM==='planilha'?'Metas da planilha “Metas do SGI” (as mesmas do Indicadores do SGI).':METAS_ORIGEM==='arquivo'?'Metas do arquivo (CONFIG.METAS). Para editar pelo painel, ligue a planilha “Metas do SGI”.':'Não consegui ler a planilha de metas ('+esc(METAS_ORIGEM.slice(6))+'). Usando as do arquivo.')+'</span></div>';
+  h+='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px">'+(METAS_PODE||METAS_ORIGEM!=='planilha'?'<button class="btn" data-a="edmetas">✏️ Editar metas</button>':'')+'<span style="font-size:12px;color:#DCE6F8">'+(METAS_ORIGEM==='planilha'?'Metas da aba “Metas” da planilha do portal (as mesmas do Indicadores do SGI).'+(METAS_PODE?'':' Só administradores podem editar.'):METAS_ORIGEM==='arquivo'?'Metas do arquivo (abra pelo portal para usar e editar as metas da planilha).':'Não consegui ler as metas do portal ('+esc(METAS_ORIGEM.slice(6))+'). Usando as do arquivo.')+'</span></div>';
   if(S.edm)h+=editorMetas();
   h+=chipsMes();
   const eq=CONFIG.EQUIPE.filter(p=>bate(S.f.pes,p.nome));
@@ -723,18 +724,17 @@ function vMetas(){
 }
 function editorMetas(){
   const ids=[];Object.keys(AREAS).forEach(a=>AREAS[a].forEach(id=>{const i=SG&&SG.IND.find(x=>x.id===id);if(i&&i.t&&ids.indexOf(id)<0)ids.push(id)}));
-  const temApi=!!(CONFIG.METAS_API&&CONFIG.METAS_API.url);
+  const temApi=!!biPortal()&&METAS_PODE;
   let h='<div class="card" style="margin:10px 0 14px"><div class="ct"><h2>Editar metas</h2><span>verde = atingiu a meta · amarelo = entre a meta e a tolerância · vermelho = passou da tolerância</span></div>';
-  if(!temApi)h+='<div class="err" style="margin-bottom:10px">A planilha “Metas do SGI” ainda não está ligada (CONFIG.METAS_API). Dá para testar aqui, mas a mudança some ao recarregar e não vale para os outros.</div>';
+  if(!temApi)h+='<div class="err" style="margin-bottom:10px">'+(biPortal()?'Seu usuário não pode mudar metas (só administradores).':'Painel aberto fora do portal: dá para testar aqui, mas a mudança some ao recarregar. Para gravar, abra pelo portal.')+'</div>';
   h+='<div class="tw"><table><thead><tr><th>Área</th><th>Indicador</th><th>Sentido</th><th class="num">Meta</th><th class="num">Tolerância</th><th>Última alteração</th></tr></thead><tbody>'
     +ids.map(id=>{const i=SG.IND.find(x=>x.id===id),m=CONFIG.METAS[id]||['',''],inf=METAS_INFO[id]||{},a=Object.keys(AREAS).find(k=>AREAS[k].indexOf(id)>=0),u=i.u==='%'?'%':i.u==='d'?'dias':'';
       return '<tr><td>'+esc(AREAN[a])+'</td><td><b>'+esc(id+' · '+i.n)+'</b></td><td>'+(i.t==='min'?'quanto menor, melhor':'quanto maior, melhor')+'</td>'
         +'<td class="num"><input class="edm" data-id="'+id+'" data-k="0" type="number" step="0.1" value="'+esc(m[0])+'" style="width:80px;text-align:right"> '+u+'</td>'
         +'<td class="num"><input class="edm" data-id="'+id+'" data-k="1" type="number" step="0.1" value="'+esc(m[1])+'" style="width:80px;text-align:right"> '+u+'</td>'
         +'<td style="font-size:12px;color:var(--ink2)">'+(inf.em?esc(inf.em+' · '+inf.por):'—')+'</td></tr>'}).join('')+'</tbody></table></div>';
-  h+='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px">'+(temApi?'<span class="fl">Seu nome <input id="edQuem" value="'+esc(S.edQuem||'')+'" style="min-width:180px"></span><span class="fl">Senha de edição <input id="edSenha" type="password" style="min-width:140px"></span>':'')
-    +'<button class="btn" data-a="salvarmetas">Salvar metas</button><button class="btn sec" data-a="edmetas">Cancelar</button><span id="edMsg" style="font-size:12.5px"></span></div>';
-  return h+'<p class="note" style="color:var(--ink2)">Regra da cor: para “quanto maior, melhor”, verde se o resultado ≥ meta e vermelho se ficar abaixo da tolerância. Para “quanto menor, melhor”, verde se ≤ meta e vermelho se passar da tolerância. Toda mudança fica registrada na aba Histórico da planilha. As metas valem também para o Indicadores do SGI.</p></div>';
+  h+='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px">'+'<button class="btn" data-a="salvarmetas">Salvar metas</button><button class="btn sec" data-a="edmetas">Cancelar</button><span id="edMsg" style="font-size:12.5px"></span></div>';
+  return h+'<p class="note" style="color:var(--ink2)">Regra da cor: para “quanto maior, melhor”, verde se o resultado ≥ meta e vermelho se ficar abaixo da tolerância. Para “quanto menor, melhor”, verde se ≤ meta e vermelho se passar da tolerância. Toda mudança fica registrada (com seu nome do portal) na aba “Metas - histórico” da planilha do portal. As metas valem também para o Indicadores do SGI.</p></div>';
 }
 function salvarMetas(){
   const novas={},msg=$('edMsg');let ruim='';
@@ -742,15 +742,12 @@ function salvarMetas(){
   if(ruim){msg.innerHTML='<span style="color:#C0304F">Preencha meta e tolerância de '+esc(ruim)+'.</span>';return}
   const err=Object.keys(novas).find(id=>{const i=SG.IND.find(x=>x.id===id),[m,t]=novas[id];return i.t==='min'?t<m:t>m});
   if(err){msg.innerHTML='<span style="color:#C0304F">'+esc(err)+': a tolerância não pode ser melhor que a meta.</span>';return}
-  const a=CONFIG.METAS_API||{};
-  if(!a.url){Object.keys(novas).forEach(k=>CONFIG.METAS[k]=novas[k]);CACHE.clear();S.edm=false;render();toast('Metas aplicadas só nesta tela (planilha não ligada).');return}
-  const quem=$('edQuem').value.trim(),senha=$('edSenha').value;S.edQuem=quem;
-  if(!quem||!senha){msg.innerHTML='<span style="color:#C0304F">Informe seu nome e a senha de edição.</span>';return}
+  if(!temApiNow()){Object.keys(novas).forEach(k=>CONFIG.METAS[k]=novas[k]);CACHE.clear();S.edm=false;render();toast('Metas aplicadas só nesta tela (não gravadas).');return}
   msg.textContent='Salvando…';
-  fetch(a.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({senha,quem,metas:novas})}).then(r=>r.json())
-    .then(d=>{if(d.erro)throw new Error(d.erro);aplicarMetas(d);S.edm=false;render();toast(d.alteradas?d.alteradas+' meta(s) salva(s).':'Nada mudou.')})
+  biPortal().salvarMetas(novas).then(d=>{aplicarMetas(d);S.edm=false;render();toast(d.alteradas?d.alteradas+' meta(s) salva(s).':'Nada mudou.')})
     .catch(e=>{msg.innerHTML='<span style="color:#C0304F">Não salvou: '+esc(e.message||e)+'</span>'});
 }
+function temApiNow(){return !!biPortal()&&METAS_PODE}
 function toast(m){const t=$('toast');if(!t)return;t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3500)}
 function vPessoa(){
   const nomes=CONFIG.EQUIPE.map(p=>p.nome);if(!S.pes||nomes.indexOf(S.pes)<0)S.pes=(lista(S.f.pes)||[S.f.pes]).find(n=>nomes.indexOf(n)>=0)||nomes[0];
@@ -809,11 +806,14 @@ function render(){
 function fonte(){const F=Object.values(S.fontes),ok=F.filter(f=>f.st==='ok').length;
   $('src').innerHTML=S.mode==='demo'?'<span class="demo"><i class="dot"></i>Dados de exemplo</span>':'<span class="live" title="'+esc(Object.keys(S.fontes).map(k=>FON[k]+': '+({ok:'conectado',erro:'erro · '+S.fontes[k].msg,off:'sem endereço'}[S.fontes[k].st]||'…')).join('\n'))+'"><i class="dot"></i>'+ok+' de '+F.length+' sistemas conectados</span>'}
 function setData(D){HOJE=(()=>{const d=new Date();d.setHours(0,0,0,0);return d})();CACHE.clear();lerTudo(D);lerMetas(D);fonte();montarFiltros();render()}
-let METAS_INFO={},METAS_ORIGEM='arquivo';
-function lerMetasRemotas(){const a=CONFIG.METAS_API||{};if(!a.url)return Promise.resolve();
-  return fetch(a.url+(a.url.indexOf('?')>=0?'&':'?')+'token='+encodeURIComponent(a.token||'')+'&_='+Date.now(),{cache:'no-store'}).then(r=>r.json())
-    .then(d=>{if(d&&d.erro)throw new Error(d.erro);aplicarMetas(d)}).catch(e=>{METAS_ORIGEM='erro: '+(e.message||e)})}
-function aplicarMetas(d){Object.keys(d.metas||{}).forEach(k=>{CONFIG.METAS[k]=d.metas[k]});METAS_INFO=d.info||{};METAS_ORIGEM='planilha';CACHE.clear()}
+let METAS_INFO={},METAS_ORIGEM='arquivo',METAS_PODE=false;
+function biPortal(){try{const p=window.parent;return p&&p!==window&&p.BI&&p.BI.metas?p.BI:null}catch(e){return null}}
+function lerMetasRemotas(){const bi=biPortal();
+  if(bi)return bi.metas().then(aplicarMetas).catch(e=>{METAS_ORIGEM='erro: '+(e.message||e)});
+  if(!CONFIG.PORTAL_API)return Promise.resolve();
+  return fetch(CONFIG.PORTAL_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({acao:'metas'})}).then(r=>r.json())
+    .then(d=>{if(!d.ok)throw new Error(d.erro||'erro');aplicarMetas(d)}).catch(e=>{METAS_ORIGEM='erro: '+(e.message||e)})}
+function aplicarMetas(d){Object.keys(d.metas||{}).forEach(k=>{CONFIG.METAS[k]=d.metas[k]});METAS_INFO=d.info||{};METAS_PODE=!!d.podeEditar;METAS_ORIGEM='planilha';CACHE.clear()}
 function carregar(){
   const ks=Object.keys(CONFIG.FONTES),D={},com=ks.filter(k=>CONFIG.FONTES[k].url);
   ks.forEach(k=>{if(!CONFIG.FONTES[k].url)S.fontes[k].st='off'});
