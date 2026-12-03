@@ -287,6 +287,9 @@ tbody tr:hover td{background:#E8F0FF}
 .cbx-n{padding:10px;color:var(--mute);font-size:12px}
 @media (max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3,.g111{grid-template-columns:minmax(0,1fr)}}
 
+.leg-sgi{display:flex;flex-wrap:wrap;align-items:center;row-gap:6px;background:#fff;border-radius:12px;padding:10px 16px;margin:0 0 14px;font-size:12.5px;color:var(--ink2);box-shadow:0 10px 26px -20px rgba(0,8,50,.7)}
+.ind-m .lim{color:#8A97AD;font-size:11px}
+.ind-m b{color:var(--ink2)}
 /* ===== indicadores do SGI ===== */
 .g2b{grid-template-columns:repeat(2,minmax(0,1fr))}
 .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -444,14 +447,16 @@ const CONFIG = {
   /* Metas do PPT "Mapeamento de Indicadores de B.I. para o SGI".
      [meta de performance, limite de tolerância]. Entre os dois = alerta (amarelo). */
   METAS: {
+    /* só as metas que estão no PPT do diretor. Nos indicadores adicionais o PPT só dá a meta
+       (sem tolerância): a tolerância é igual à meta, ou seja, abaixo da meta já é vermelho. */
     R2:[90,75], R3:[10,20], R4:[15,30], R5:[60,90],
-    A1:[100,90], A3:[95,75], A4:[0,20], A5:[70,70],
+    A1:[100,90], A3:[95,75], A4:[0,20],
     C2:[95,85], C3:[0,10], C4:[100,95],
-    D1:[100,90], D2:[0,5], D4:[30,90], D5:[100,90],
-    G2:[100,90], G3:[10,25], G4:[2,10], G5:[100,90], G7:[90,75],
+    D1:[100,90], D2:[0,5], D4:[30,90],
+    G2:[100,90], G3:[10,25], G4:[2,10],
     T1:[95,80], T2:[100,90], T3:[80,60],
     J1:[90,75], J2:[5,15], J3:[20,45],
-    O1:[100,90], O2:[85,75], O3:[100,90], O4:[80,60]
+    O1:[100,100], O2:[85,85], O3:[100,100], O4:[80,80]
   },
   /* Metas: vêm da aba "Metas" da planilha do portal (editadas no Painel da Equipe → "Editar metas").
      Aberto pelo portal, lê sozinho; as de cima são reserva. PORTAL_API: só para abrir fora do portal (URL /exec do portal). */
@@ -708,14 +713,21 @@ const IND=[
     f:()=>{const l=S.rk.filter(r=>r.alta),t=l.filter(r=>r.trat).length,v=S.rk.filter(r=>r.an&&r.venc).length;return {v:l.length?t/l.length*100:null,det:nf(t)+' de '+nf(l.length)+' riscos altos · '+nf(v)+' análises vencidas'}}},
   {id:'O4',b:'add',n:'Eficácia das ações de melhoria',u:'%',t:'max',dado:'sem',cad:'t',como:'Melhorias implementadas com resultado comprovado (exceto inerentes). Precisa do registro de verificação de eficácia.',f:()=>({v:null})}
 ];
+/* ---- "O menos é mais": só os indicadores do PPT do diretor (Mapeamento de Indicadores de B.I. para o SGI) ---- */
+['R6','A5','D3','D5','G6','G7'].forEach(id=>{const k=IND.findIndex(x=>x.id===id);if(k>=0)IND.splice(k,1)});
+(function(){const nm={R1:'Total de RNCs abertas no período',R2:'RNCs encerradas dentro do prazo',A1:'Auditorias realizadas conforme o programa',A2:'Achados identificados',
+  A3:'Achados tratados no prazo (planos de ação)',A6:'Status das certificações',C1:'Total de documentos ativos no SGI',C2:'Documentos dentro da validade de revisão',
+  C3:'Documentos com revisão vencida',G1:'Total de mudanças registradas no período',T1:'Treinamentos realizados ÷ planejados',T3:'Eficácia dos treinamentos',J4:'Total de atividades em aberto'};
+  IND.forEach(i=>{if(nm[i.id])i.n=nm[i.id];if(i.id==='G5'){i.t='';i.como='Informativo (o PPT não define meta): '+i.como}})})();
 const METAS=CONFIG.METAS;
 function metaDe(i){return METAS[i.id]||null}
 function valTxt(o){return o.dado==='sem'?'sem dado':o.st==='nd'?'não se aplica ao filtro':fmtV(o,o.v)}
 function fmtV(i,v){if(v==null)return '—';return i.u==='%'?nf1(v)+'%':i.u==='d'?nf(Math.round(v))+' dias':i.u==='h'?nf1(v)+' h':nf(Math.round(v))}
-function metaTxt(i){const m=metaDe(i);if(!m||!i.t)return '';const u=i.u==='%'?'%':i.u==='d'?' dias':'';return i.t==='max'?'✅ ≥ '+m[0]+u+' · ⚠ < '+m[1]+u:'✅ ≤ '+m[0]+u+' · ⚠ > '+m[1]+u}
+function metaTxt(i){const m=metaDe(i);if(!m||!i.t)return '';const u=i.u==='%'?'%':i.u==='d'?' dias':'';
+  return i.t==='max'?'<b>Meta:</b> '+m[0]+u+' ou mais'+(m[1]!==m[0]?'<br><span class="lim">ruim abaixo de '+m[1]+u+'</span>':''):'<b>Meta:</b> até '+m[0]+u+(m[1]!==m[0]?'<br><span class="lim">ruim acima de '+m[1]+u+'</span>':'')}
 function status(i,v){if(v==null)return 'sem';const m=metaDe(i);if(!m||!i.t)return 'info';
   if(i.t==='max')return v>=m[0]?'verde':v<m[1]?'vermelho':'amarelo';return v<=m[0]?'verde':v>m[1]?'vermelho':'amarelo'}
-const STC={nd:{l:'Não se aplica ao filtro',c:'#C9D2E0',bg:'#F1F4F9',tx:'#6B7A93'},verde:{l:'No alvo',c:'#0E8A7D',bg:'#DDF1EE',tx:'#0A5E55'},amarelo:{l:'Em alerta',c:'#E3A008',bg:'#FDF3D9',tx:'#7A5300'},vermelho:{l:'Fora da tolerância',c:'#C0304F',bg:'#FBE9ED',tx:'#8E1B35'},info:{l:'Informativo',c:'#2F6BFF',bg:'#E3ECFF',tx:'#17409E'},sem:{l:'Sem dado',c:'#A9B4C6',bg:'#EEF1F6',tx:'#4B586F'}};
+const STC={nd:{l:'Não se aplica ao filtro',c:'#C9D2E0',bg:'#F1F4F9',tx:'#6B7A93'},verde:{l:'Na meta',c:'#0E8A7D',bg:'#DDF1EE',tx:'#0A5E55'},amarelo:{l:'Atenção (perto do limite)',c:'#E3A008',bg:'#FDF3D9',tx:'#7A5300'},vermelho:{l:'Fora da meta (passou do limite)',c:'#C0304F',bg:'#FBE9ED',tx:'#8E1B35'},info:{l:'Informativo',c:'#2F6BFF',bg:'#E3ECFF',tx:'#17409E'},sem:{l:'Sem dado',c:'#A9B4C6',bg:'#EEF1F6',tx:'#4B586F'}};
 const DADO={ok:'Calculado',est:'Estimado',sem:'Sem dado no Qualiex'};
 
 /* ============================ CÁLCULO ============================ */
@@ -757,14 +769,17 @@ function spark(o){
   const li=vs.length-1-[...vs].reverse().findIndex(v=>v!=null);
   return '<svg class="spk" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'"><path d="'+d+'" fill="none" stroke="#5B7BD6" stroke-width="1.6"/><circle cx="'+X(li)+'" cy="'+Y(vs[li])+'" r="2.6" fill="'+STC[status(o,vs[li])].c+'"><title>'+esc(o.n)+'\n'+S.R.M.map((m,i)=>lab(m.k)+': '+fmtV(o,vs[i])).join('\n')+'</title></circle></svg>';
 }
+function legendaSGI(){const it=(c,t)=>'<span style="display:inline-flex;align-items:center;gap:6px;margin-right:18px"><i style="width:11px;height:11px;border-radius:50%;background:'+c+';display:inline-block"></i>'+t+'</span>';
+  return '<div class="leg-sgi">'+'<b style="margin-right:14px">Como ler:</b>'+it(STC.verde.c,'<b>Verde</b> = bateu a meta')+it(STC.amarelo.c,'<b>Amarelo</b> = não bateu, mas está antes do limite')+it(STC.vermelho.c,'<b>Vermelho</b> = passou do limite · precisa de ação')+it('#2F6BFF','<b>Azul</b> = só acompanhamento (sem meta)')+it('#A9B4C6','<b>Cinza</b> = sem dado')
+    +'<span style="display:inline-flex;align-items:center;gap:6px"><svg width="34" height="12"><path d="M1 9 L9 5 L17 7 L25 2 L33 4" fill="none" stroke="#1747B8" stroke-width="1.6"/></svg>linha = últimos 12 meses (o ponto no fim é o período escolhido)</span></div>'}
 function linhaInd(o){
   return '<button class="ind" data-a="ind" data-v="'+o.id+'" title="'+esc(o.n+'\n'+o.como+(o.det?'\n'+o.det:''))+'"><span class="ind-n">'+dot(o.st)+'<span><b>'+esc(o.n)+'</b>'+(o.dado==='est'?'<em class="tg-est">estimado</em>':'')+'</span></span>'
     +'<span class="ind-v" style="color:'+(o.st==='info'||o.st==='sem'?'var(--ink)':STC[o.st].c)+'">'+(o.dado==='sem'?'<span class="mut">sem dado</span>':o.st==='nd'?'<span class="mut" style="font-size:12px;font-weight:600">não se aplica</span>':fmtV(o,o.v))+'</span>'
-    +'<span class="ind-m">'+(metaTxt(o)||'<span class="mut">'+(o.dado==='sem'?'meta a definir':'informativo')+'</span>')+'</span><span class="ind-s">'+spark(o)+'</span></button>';
+    +'<span class="ind-m">'+(metaTxt(o)||'<span class="mut">'+(o.dado==='sem'?'sem dado no Qualiex':'sem meta · só acompanhamento')+'</span>')+'</span><span class="ind-s">'+spark(o)+'</span></button>';
 }
 function blocoCard(b,L){
   const c={verde:0,amarelo:0,vermelho:0};L.forEach(o=>{if(c[o.st]!=null)c[o.st]++});
-  return '<div class="card blc"><div class="ct"><h2>'+b.ic+' '+esc(b.l)+'</h2><span>'+['verde','amarelo','vermelho'].map(k=>c[k]?'<span class="mini" style="color:'+STC[k].c+'">● '+c[k]+'</span>':'').join(' ')+'</span></div>'+L.map(linhaInd).join('')
+  return '<div class="card blc"><div class="ct"><h2>'+b.ic+' '+esc(b.l)+'</h2><span>'+[['vermelho','fora da meta'],['amarelo','atenção'],['verde','na meta']].map(([k,t])=>c[k]?'<span class="mini" style="color:'+STC[k].c+';font-weight:700">● '+c[k]+' '+t+'</span>':'').filter(Boolean).join(' &nbsp; ')+'</span></div>'+L.map(linhaInd).join('')
     +'<button class="lk" data-a="bloco" data-v="'+b.k+'" style="margin-top:8px">ver detalhes →</button></div>';
 }
 function grafInd(o){
@@ -784,15 +799,16 @@ function grafInd(o){
 function vGeral(){
   const R=S.R, L=visiveis(), c={verde:0,amarelo:0,vermelho:0,info:0,sem:0};R.R.forEach(o=>c[o.st]++);
   const comMeta=R.R.filter(o=>o.t&&o.dado!=='sem'&&o.v!=null), sc=comMeta.length?Math.round(comMeta.filter(o=>o.st==='verde').length/comMeta.length*100):null;
-  let h=secT('1','Saúde do SGI · '+R.P.txt,'cada indicador comparado com a meta de performance (✅) e o limite de tolerância (⚠)');
+  let h=secT('1','Saúde do SGI · '+R.P.txt,'cada indicador comparado com a meta e o limite do PPT do diretor');
   h+='<div class="grid g5">'
-    +kpi(sc==null?'':sc>=80?'k-ok':sc>=60?'k-v30':'k-venc',sc==null?'—':sc+'%','Indicadores no alvo',nf(c.verde)+' de '+nf(comMeta.length)+' com meta e dado','st','verde')
-    +kpi(c.amarelo?'k-v30':'k-ok',nf(c.amarelo),'Em alerta','entre a meta e a tolerância · monitorar','st','amarelo')
-    +kpi(c.vermelho?'k-venc':'k-ok',nf(c.vermelho),'Fora da tolerância','pedem plano de ação','st','vermelho')
-    +kpi('k-acc',nf(c.info),'Informativos','volume e acompanhamento, sem meta','st','')
+    +kpi(sc==null?'':sc>=80?'k-ok':sc>=60?'k-v30':'k-venc',sc==null?'—':sc+'%','Indicadores na meta',nf(c.verde)+' de '+nf(comMeta.length)+' que têm meta','st','verde')
+    +kpi(c.amarelo?'k-v30':'k-ok',nf(c.amarelo),'Atenção','não bateu a meta, mas ainda não passou do limite','st','amarelo')
+    +kpi(c.vermelho?'k-venc':'k-ok',nf(c.vermelho),'Fora da meta','passou do limite · precisa de plano de ação','st','vermelho')
+    +kpi('k-acc',nf(c.info),'Só acompanhamento','quantidades, sem meta no PPT','st','')
     +kpi('',nf(c.sem),'Sem dado no Qualiex','indicadores do PPT que ainda faltam','tab','metas')
     +'</div>';
   h+=secT('2','Os 7 painéis do BI Qualidade','indicadores do PPT com metas · passe o mouse para ver como cada um é calculado');
+  h+=legendaSGI();
   h+='<div class="grid g2b">'+BLOCOS.map(b=>{const l=L.filter(o=>o.b===b.k);return l.length?blocoCard(b,l):''}).join('')+'</div>';
   h+='<p class="note">Período: '+esc(R.P.txt)+'. Todos os indicadores seguem Ano e Mês: os de situação (documentos, treinamentos, backlog) são calculados na data do fim do período. O filtro de CD vale para RNC, Auditorias e documentos regulatórios dos galpões; nas demais fontes aparece “não se aplica”, porque elas não têm galpão. “Estimado” = calculado com o melhor dado disponível no Qualiex (veja a aba Metas e regras). As metas vêm do PPT “Mapeamento de Indicadores de B.I. para o SGI” e são editadas pelo botão “Editar metas” do Painel da Equipe (aba “Metas” da planilha do portal).</p>';
   return h;
@@ -882,7 +898,7 @@ function vMetas(){
   const origem=METAS_ORIGEM==='planilha'?'Metas da aba “Metas” da planilha do portal'+(METAS_PODE?'':' · só administradores podem editar'):METAS_ORIGEM==='arquivo'?'Metas do PPT gravadas no arquivo (abra pelo portal para usar as da planilha)':'Não consegui ler as metas do portal ('+METAS_ORIGEM.slice(6)+') · usando as do PPT gravadas no arquivo';
   h+='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px">'+(METAS_PODE||METAS_ORIGEM!=='planilha'?'<button class="btn" data-a="edmetas">'+(ed?'Cancelar edição':'✏️ Editar metas')+'</button>':'')+'<span style="font-size:12.5px;color:#DCE6F8">'+esc(origem)+'</span></div>';
   const inp=(o,k,v)=>'<input class="edm" data-id="'+o.id+'" data-k="'+k+'" type="number" step="0.1" value="'+esc(v)+'" style="width:76px;text-align:right">';
-  h+=card('Todos os indicadores',ed?'altere meta e tolerância e clique em Salvar':'metas e tolerâncias · toda mudança fica registrada na aba “Metas - histórico” da planilha do portal','<div class="tw"><table class="tbd"><thead><tr><th>Painel</th><th>Indicador</th><th>Meta ✅</th><th>Tolerância ⚠</th>'+(ed?'':'<th>Cadência</th><th>Dado</th>')+'<th>'+(ed?'Última alteração':'Como calculamos')+'</th></tr></thead><tbody>'
+  h+=card('Todos os indicadores',ed?'altere a meta e o limite e clique em Salvar':'metas e limites · toda mudança fica registrada na aba “Metas - histórico” da planilha do portal','<div class="tw"><table class="tbd"><thead><tr><th>Painel</th><th>Indicador</th><th>Meta</th><th>Limite (abaixo/acima dele = vermelho)</th>'+(ed?'':'<th>Cadência</th><th>Dado</th>')+'<th>'+(ed?'Última alteração':'Como calculamos')+'</th></tr></thead><tbody>'
     +R.R.map(o=>{const m=metaDe(o),u=o.u==='%'?'%':o.u==='d'?' dias':'',edita=ed&&o.t&&m,inf=METAS_INFO[o.id]||{};
       return '<tr><td class="nw">'+esc(BLOCOS.find(b=>b.k===o.b).l)+'</td><td><b>'+esc(o.n)+'</b></td>'
         +'<td class="nw">'+(edita?(o.t==='max'?'≥ ':'≤ ')+inp(o,0,m[0])+u:m&&o.t?(o.t==='max'?'≥ ':'≤ ')+m[0]+u:'—')+'</td>'
@@ -1035,13 +1051,13 @@ if(CONFIG.REFRESH_MIN>0) setInterval(()=>{if(S.mode==='api'&&!S.busy&&!document.
 
 function tvFiltros(){const f=S.f;return !!(f.mes||f.cd||f.st||String(f.ano)!==String(new Date().getFullYear()))}
 function vTV(){
-  const head=tvHead('Saúde do SGI · '+(S.R?S.R.P.txt:'')+' · metas de performance e tolerância',tvFiltros());
+  const head=tvHead('Saúde do SGI · '+(S.R?S.R.P.txt:'')+' · <span style="color:#7FE0C9">● na meta</span> · <span style="color:#FFD36B">● atenção</span> · <span style="color:#FF9DB0">● fora da meta</span> · <span style="color:#9EC1FF">● sem meta</span>',tvFiltros());
   if(!S.R) return '<div class="tvw">'+head+'<div class="tvvazio">Lendo as fontes de dados…</div></div>';
   const R=S.R, c={verde:0,amarelo:0,vermelho:0,info:0,sem:0};R.R.forEach(o=>c[o.st]++);
   const cm=R.R.filter(o=>o.t&&o.dado!=='sem'&&o.v!=null), sc=cm.length?Math.round(c.verde/cm.length*100):null;
-  const k1=kpi(sc==null?'':sc>=80?'k-ok':sc>=60?'k-v30':'k-venc',sc==null?'—':sc+'%','Indicadores no alvo',nf(c.verde)+' de '+nf(cm.length)+' com meta','st','verde')
-    +kpi(c.amarelo?'k-v30':'k-ok',nf(c.amarelo),'Em alerta','entre meta e tolerância','st','amarelo')
-    +kpi(c.vermelho?'k-venc':'k-ok',nf(c.vermelho),'Fora da tolerância','pedem plano de ação','st','vermelho')
+  const k1=kpi(sc==null?'':sc>=80?'k-ok':sc>=60?'k-v30':'k-venc',sc==null?'—':sc+'%','Indicadores na meta',nf(c.verde)+' de '+nf(cm.length)+' que têm meta','st','verde')
+    +kpi(c.amarelo?'k-v30':'k-ok',nf(c.amarelo),'Atenção','não bateu, mas antes do limite','st','amarelo')
+    +kpi(c.vermelho?'k-venc':'k-ok',nf(c.vermelho),'Fora da meta','passou do limite · precisa de ação','st','vermelho')
     +kpi('',nf(c.sem),'Sem dado no Qualiex','indicadores a criar','tab','metas');
   const V=visiveis().filter(o=>o.dado!=='sem'&&o.st!=='nd'&&o.id!=='C1'&&o.id!=='D4'), bl=k=>V.filter(o=>o.b===k).map(linhaInd).join('')||'<div class="empty">Sem indicadores.</div>', BL=k=>BLOCOS.find(b=>b.k===k);
   let h='<div class="tvw">'+head+'<div class="tvk" style="grid-template-columns:minmax(0,1fr)">'+tvGrupo('SGI',k1,4)+'</div>';
