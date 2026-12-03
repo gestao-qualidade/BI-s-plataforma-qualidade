@@ -792,8 +792,6 @@ function vGeral(){
     +kpi('k-acc',nf(c.info),'Informativos','volume e acompanhamento, sem meta','st','')
     +kpi('',nf(c.sem),'Sem dado no Qualiex','indicadores do PPT que ainda faltam','tab','metas')
     +'</div>';
-  const fora=R.R.filter(o=>o.st==='vermelho'||o.st==='amarelo').sort((a,b)=>(a.st==='vermelho'?0:1)-(b.st==='vermelho'?0:1));
-  h+=card('Pontos de atenção','indicadores fora da tolerância e em alerta · clique para ver o painel',fora.length?'<div class="pa">'+fora.map(o=>'<button class="pa-i" data-a="bloco" data-v="'+o.b+'" style="border-left-color:'+STC[o.st].c+'"><span class="pa-b">'+esc(BLOCOS.find(b=>b.k===o.b).l)+'</span><b>'+esc(o.n)+'</b><span class="pa-v" style="color:'+STC[o.st].c+'">'+fmtV(o,o.v)+'</span><span class="mut">'+metaTxt(o)+(o.det?' · '+esc(o.det):'')+'</span></button>').join('')+'</div>':'<div class="empty">Todos os indicadores com meta estão no alvo. 🎉</div>','margin-bottom:14px');
   h+=secT('2','Os 7 painéis do BI Qualidade','indicadores do PPT com metas · passe o mouse para ver como cada um é calculado');
   h+='<div class="grid g2b">'+BLOCOS.map(b=>{const l=L.filter(o=>o.b===b.k);return l.length?blocoCard(b,l):''}).join('')+'</div>';
   h+='<p class="note">Período: '+esc(R.P.txt)+'. Todos os indicadores seguem Ano e Mês: os de situação (documentos, treinamentos, backlog) são calculados na data do fim do período. O filtro de CD vale para RNC, Auditorias e documentos regulatórios dos galpões; nas demais fontes aparece “não se aplica”, porque elas não têm galpão. “Estimado” = calculado com o melhor dado disponível no Qualiex (veja a aba Metas e regras). As metas vêm do PPT “Mapeamento de Indicadores de B.I. para o SGI” e são editadas pelo botão “Editar metas” do Painel da Equipe (aba “Metas” da planilha do portal).</p>';
@@ -880,9 +878,19 @@ function vMetas(){
   let h=secT('4','Metas e regras','todos os indicadores do PPT · como calculamos · situação do dado');
   const c={ok:0,est:0,sem:0};IND.forEach(i=>c[i.dado]++);
   h+='<div class="grid g3">'+kpi('k-ok',nf(c.ok),'Calculados','com dado direto do Qualiex','x','')+kpi('k-v30',nf(c.est),'Estimados','calculados com o dado mais próximo','x','')+kpi('',nf(c.sem),'Sem dado no Qualiex','precisam de campo ou planilha nova','x','')+'</div>';
-  h+=card('Todos os indicadores','metas do PPT · edite em CONFIG.METAS no começo do arquivo','<div class="tw"><table class="tbd"><thead><tr><th>Painel</th><th>Indicador</th><th>Meta ✅</th><th>Tolerância ⚠</th><th>Cadência</th><th>Dado</th><th>Como calculamos</th></tr></thead><tbody>'
-    +R.R.map(o=>{const m=metaDe(o),u=o.u==='%'?'%':o.u==='d'?' dias':'';return '<tr><td class="nw">'+esc(BLOCOS.find(b=>b.k===o.b).l)+'</td><td><b>'+esc(o.n)+'</b></td><td class="nw">'+(m&&o.t?(o.t==='max'?'≥ ':'≤ ')+m[0]+u:'—')+'</td><td class="nw">'+(m&&o.t?(o.t==='max'?'< ':'> ')+m[1]+u:'—')+'</td><td class="nw">'+CAD[o.cad]+'</td><td class="nw"><span class="tg-'+o.dado+'">'+DADO[o.dado]+'</span></td><td style="white-space:normal;min-width:280px" class="mut">'+esc(o.como)+'</td></tr>'}).join('')
-    +'</tbody></table></div>');
+  const ed=!!S.edm,podeGravar=!!biPortal()&&METAS_PODE;
+  const origem=METAS_ORIGEM==='planilha'?'Metas da aba “Metas” da planilha do portal'+(METAS_PODE?'':' · só administradores podem editar'):METAS_ORIGEM==='arquivo'?'Metas do PPT gravadas no arquivo (abra pelo portal para usar as da planilha)':'Não consegui ler as metas do portal ('+METAS_ORIGEM.slice(6)+') · usando as do PPT gravadas no arquivo';
+  h+='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px">'+(METAS_PODE||METAS_ORIGEM!=='planilha'?'<button class="btn" data-a="edmetas">'+(ed?'Cancelar edição':'✏️ Editar metas')+'</button>':'')+'<span style="font-size:12.5px;color:#DCE6F8">'+esc(origem)+'</span></div>';
+  const inp=(o,k,v)=>'<input class="edm" data-id="'+o.id+'" data-k="'+k+'" type="number" step="0.1" value="'+esc(v)+'" style="width:76px;text-align:right">';
+  h+=card('Todos os indicadores',ed?'altere meta e tolerância e clique em Salvar':'metas e tolerâncias · toda mudança fica registrada na aba “Metas - histórico” da planilha do portal','<div class="tw"><table class="tbd"><thead><tr><th>Painel</th><th>Indicador</th><th>Meta ✅</th><th>Tolerância ⚠</th>'+(ed?'':'<th>Cadência</th><th>Dado</th>')+'<th>'+(ed?'Última alteração':'Como calculamos')+'</th></tr></thead><tbody>'
+    +R.R.map(o=>{const m=metaDe(o),u=o.u==='%'?'%':o.u==='d'?' dias':'',edita=ed&&o.t&&m,inf=METAS_INFO[o.id]||{};
+      return '<tr><td class="nw">'+esc(BLOCOS.find(b=>b.k===o.b).l)+'</td><td><b>'+esc(o.n)+'</b></td>'
+        +'<td class="nw">'+(edita?(o.t==='max'?'≥ ':'≤ ')+inp(o,0,m[0])+u:m&&o.t?(o.t==='max'?'≥ ':'≤ ')+m[0]+u:'—')+'</td>'
+        +'<td class="nw">'+(edita?(o.t==='max'?'< ':'> ')+inp(o,1,m[1])+u:m&&o.t?(o.t==='max'?'< ':'> ')+m[1]+u:'—')+'</td>'
+        +(ed?'<td class="nw mut">'+(inf.em?esc(inf.em+' · '+inf.por):'—')+'</td>':'<td class="nw">'+CAD[o.cad]+'</td><td class="nw"><span class="tg-'+o.dado+'">'+DADO[o.dado]+'</span></td><td style="white-space:normal;min-width:280px" class="mut">'+esc(o.como)+'</td>')+'</tr>'}).join('')
+    +'</tbody></table></div>'
+    +(ed?'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px"><button class="btn" data-a="salvarmetas">Salvar metas</button><button class="btn sec" data-a="edmetas">Cancelar</button><span id="edMsg" style="font-size:12.5px"></span></div>'
+      +(podeGravar?'':'<div class="err" style="margin-top:10px">'+(biPortal()?'Seu usuário não pode gravar metas (só administradores).':'Painel aberto fora do portal: a mudança vale só nesta tela e some ao recarregar. Para gravar, abra pelo portal.')+'</div>'):''));
   return h;
 }
 function render(){
@@ -930,11 +938,28 @@ function setData(dados){
   calc();fonte();montarFiltros();render();
 }
 function urlDe(f){return f.url+(f.url.indexOf('?')>=0?'&':'?')+'formato=json&token='+encodeURIComponent(f.token||'')+'&_='+Date.now()}
-function lerMetasRemotas(){const ok=d=>Object.keys(d.metas||{}).forEach(k=>{CONFIG.METAS[k]=d.metas[k]});
-  let bi=null;try{const p=window.parent;bi=p&&p!==window&&p.BI&&p.BI.metas?p.BI:null}catch(e){}
-  if(bi)return bi.metas().then(ok).catch(e=>console.warn('Metas do portal:',e));
+/* ---- Metas: ficam na aba "Metas" da planilha do portal. Editadas aqui (aba 4 · Metas e regras) ou no Painel da Equipe. ---- */
+let METAS_INFO={},METAS_ORIGEM='arquivo',METAS_PODE=false;
+function biPortal(){try{const p=window.parent;return p&&p!==window&&p.BI&&p.BI.metas?p.BI:null}catch(e){return null}}
+function aplicarMetas(d){Object.keys(d.metas||{}).forEach(k=>{CONFIG.METAS[k]=d.metas[k]});METAS_INFO=d.info||{};METAS_PODE=!!d.podeEditar;METAS_ORIGEM='planilha'}
+function lerMetasRemotas(){const bi=biPortal();
+  /* no máximo 6 s esperando as metas: se o portal não responder, segue com as do arquivo */
+  if(bi)return Promise.race([bi.metas().then(aplicarMetas),new Promise((r,x)=>setTimeout(()=>x(new Error('o portal não respondeu')),6000))]).catch(e=>{METAS_ORIGEM='erro: '+(e.message||e)});
   if(!CONFIG.PORTAL_API)return Promise.resolve();
-  return fetch(CONFIG.PORTAL_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({acao:'metas'})}).then(r=>r.json()).then(d=>{if(d.ok)ok(d)}).catch(e=>console.warn('Metas do portal:',e))}
+  return fetch(CONFIG.PORTAL_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({acao:'metas'})}).then(r=>r.json()).then(d=>{if(!d.ok)throw new Error(d.erro||'erro');aplicarMetas(d)}).catch(e=>{METAS_ORIGEM='erro: '+(e.message||e)})}
+function salvarMetas(){
+  const novas={},msg=$('edMsg');let ruim='';
+  document.querySelectorAll('input.edm').forEach(el=>{const id=el.dataset.id,k=+el.dataset.k,v=parseFloat(String(el.value).replace(',','.'));if(isNaN(v)){ruim=id;return}(novas[id]=novas[id]||[...(CONFIG.METAS[id]||[0,0])])[k]=v});
+  const nome=id=>{const i=IND.find(x=>x.id===id);return i?i.n:id};
+  if(ruim){msg.innerHTML='<span style="color:#C0304F">Preencha meta e tolerância de “'+esc(nome(ruim))+'”.</span>';return}
+  const err=Object.keys(novas).find(id=>{const i=IND.find(x=>x.id===id),[m,t]=novas[id];return i&&(i.t==='min'?t<m:t>m)});
+  if(err){msg.innerHTML='<span style="color:#C0304F">“'+esc(nome(err))+'”: a tolerância não pode ser melhor que a meta.</span>';return}
+  const bi=biPortal();
+  if(!bi||!METAS_PODE){Object.keys(novas).forEach(k=>CONFIG.METAS[k]=novas[k]);S.edm=false;calc();render();toast('Metas aplicadas só nesta tela (não gravadas).',4000);return}
+  msg.textContent='Salvando…';
+  bi.salvarMetas(novas).then(d=>{aplicarMetas(d);S.edm=false;calc();render();toast(d.alteradas?d.alteradas+' meta(s) salva(s). Já vale para o Indicadores do SGI e o Painel da Equipe.':'Nada mudou.',5000)})
+    .catch(e=>{msg.innerHTML='<span style="color:#C0304F">Não salvou: '+esc(e.message||e)+'</span>'});
+}
 function carregar(){
   const ks=Object.keys(CONFIG.FONTES), dados={}, comUrl=ks.filter(k=>CONFIG.FONTES[k].url);
   ks.forEach(k=>{if(!CONFIG.FONTES[k].url){S.fontes[k].st='off';S.fontes[k].msg='preencha a URL em CONFIG.FONTES.'+k}});
@@ -996,6 +1021,8 @@ document.addEventListener('click',e=>{
   const a=el.dataset.a, v=el.dataset.v!=null?decodeURIComponent(el.dataset.v):'';
   if(a==='refresh'){atualizar();return}
   if(a==='csv'){exportarCsv();return}
+  if(a==='edmetas'){S.edm=!S.edm;render();return}
+  if(a==='salvarmetas'){salvarMetas();return}
   if(a==='tab'){S.tab=v;render();window.scrollTo(0,0);return}
   if(a==='clear'){S.f={ano:String(HOJE.getFullYear()),mes:'',cd:'',st:''};calc();montarFiltros();render();return}
   if(a==='bloco'){S.bloco=v;S.tab='painel';render();window.scrollTo(0,0);return}
@@ -1017,16 +1044,15 @@ function vTV(){
     +kpi(c.vermelho?'k-venc':'k-ok',nf(c.vermelho),'Fora da tolerância','pedem plano de ação','st','vermelho')
     +kpi('',nf(c.sem),'Sem dado no Qualiex','indicadores a criar','tab','metas');
   const V=visiveis().filter(o=>o.dado!=='sem'&&o.st!=='nd'&&o.id!=='C1'&&o.id!=='D4'), bl=k=>V.filter(o=>o.b===k).map(linhaInd).join('')||'<div class="empty">Sem indicadores.</div>', BL=k=>BLOCOS.find(b=>b.k===k);
-  const fora=R.R.filter(o=>o.st==='vermelho'||o.st==='amarelo').sort((a,b)=>(a.st==='vermelho'?0:1)-(b.st==='vermelho'?0:1)).slice(0,6);
   let h='<div class="tvw">'+head+'<div class="tvk" style="grid-template-columns:minmax(0,1fr)">'+tvGrupo('SGI',k1,4)+'</div>';
   h+=tvRow('minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)',[
-    tvCard('Pontos de atenção','fora da tolerância e em alerta',fora.length?'<div class="pa" style="grid-template-columns:1fr;gap:6px">'+fora.map(o=>'<div class="pa-i" style="border-left-color:'+STC[o.st].c+';padding:6px 10px"><b style="font-size:13px">'+esc(o.n)+'</b><span class="pa-v" style="grid-row:1/3;font-size:17px;color:'+STC[o.st].c+'">'+fmtV(o,o.v)+'</span><span class="mut" style="font-size:11px">'+esc(BL(o.b).l.replace(/^\d+\. /,''))+' · '+metaTxt(o)+'</span></div>').join('')+'</div>':'<div class="empty">Tudo no alvo. 🎉</div>'),
     tvCard(BL('rnc').ic+' '+BL('rnc').l,'',bl('rnc')),
-    tvCard(BL('aud').ic+' '+BL('aud').l,'',bl('aud'))]);
+    tvCard(BL('aud').ic+' '+BL('aud').l,'',bl('aud')),
+    tvCard(BL('trein').ic+' '+BL('trein').l,'',bl('trein'))]);
   h+=tvRow('minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)',[
     tvCard('📄 Documentação · ⚖️ Regulatórios','',bl('ci')+bl('docs')),
-    tvCard(BL('trein').ic+' '+BL('trein').l,'',bl('trein')),
-    tvCard('✅ Atividades · 🔁 GMUD','',bl('jira')+bl('gmud'))]);
+    tvCard('✅ Atividades · ➕ Indicadores adicionais','',bl('jira')+bl('add')),
+    tvCard(BL('gmud').ic+' '+BL('gmud').l,'',bl('gmud'))]);
   return h+'</div>';
 }
 
