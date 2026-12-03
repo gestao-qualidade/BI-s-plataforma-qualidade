@@ -488,13 +488,15 @@ const CONFIG = {
      [meta, tolerância]: verde = atingiu a meta · amarelo = entre a meta e a tolerância · vermelho = passou da tolerância.
      Se mudar aqui, mude também no Indicadores do SGI para os dois baterem. */
   METAS: {
+    /* só as metas que estão no PPT do diretor. Nos indicadores adicionais o PPT só dá a meta
+       (sem tolerância): a tolerância é igual à meta, ou seja, abaixo da meta já é vermelho. */
     R2:[90,75], R3:[10,20], R4:[15,30], R5:[60,90],
-    A1:[100,90], A3:[95,75], A4:[0,20], A5:[70,70],
+    A1:[100,90], A3:[95,75], A4:[0,20],
     C2:[95,85], C3:[0,10], C4:[100,95],
-    D1:[100,90], D2:[0,5], D4:[30,90], D5:[100,90],
-    G2:[100,90], G3:[10,25], G4:[2,10], G5:[100,90], G7:[90,75],
+    D1:[100,90], D2:[0,5], D4:[30,90],
+    G2:[100,90], G3:[10,25], G4:[2,10],
     T1:[95,80], T2:[100,90], T3:[80,60],
-    O1:[100,90], O2:[85,75], O3:[100,90], O4:[80,60]
+    O1:[100,100], O2:[85,85], O3:[100,100], O4:[80,80]
   },
   /* Metas editáveis: ficam na aba "Metas" da planilha do portal (Plataforma BI · Metas.gs).
      Aberto pelo portal, o painel lê e grava por lá com o seu login (as de cima viram reserva).
@@ -674,7 +676,8 @@ function lerTudo(D){
 /* Os indicadores são os do PPT do diretor, com a MESMA conta do painel Indicadores do SGI
    (o motor do SGI está embutido no fim deste arquivo, em MOTOR_SGI). Aqui ele só é aplicado
    à carteira de cada pessoa: RNC pelo cliente, auditorias e documentos dos galpões pelo galpão. */
-const AREAS={rnc:['R2','R3','R4','R5','R1','R6'],riscos:['O3'],aud:['A1','A3','A4','A5','A2','A6','A7'],docs:['D1','D2','D5','D4','D3'],trein:['T1','T2','T3','T4','T5'],gmud:['G7','G5','G2','G3','G4','G1','G6']};
+/* só os indicadores do PPT do diretor */
+const AREAS={rnc:['R2','R3','R4','R5','R1'],riscos:['O3'],aud:['A1','A3','A4','A2','A6','A7'],docs:['D1','D2','D4'],trein:['T1','T2','T3','T4','T5'],gmud:['G2','G3','G4','G5','G1']};
 const AREAN={rnc:'RNC',riscos:'Riscos',aud:'Auditorias',docs:'Documentos Regulatórios',trein:'Treinamentos',gmud:'GMUD'};
 let SG=null,RNC_TODAS=[];
 function lerMetas(D){SG=MOTOR_SGI(CONFIG);SG.hoje(HOJE);
@@ -685,8 +688,8 @@ function perMes(m){const [a,b]=m.split('-').map(Number);return {ini:new Date(a,b
 function indsDe(p){if(!SG)return [];const o=[];Object.keys(AREAS).forEach(a=>{if(!temCart(p,a)||!SG.ok[a==='docs'?'docs':a])return;AREAS[a].forEach(id=>{const i=SG.IND.find(x=>x.id===id);if(i)o.push(Object.assign({a},i))})});return o}
 /* nomes curtos e claros (sem sigla) */
 const NOME={R1:'RNCs abertas no mês',R2:'RNCs encerradas no prazo',R3:'RNCs que voltaram (reincidência)',R4:'Tempo para tratar reclamação',R5:'Tempo para tratar NC interna',R6:'RNCs abertas fora do prazo',
-  O3:'Riscos altos com tratamento',
-  A1:'Auditorias realizadas',A2:'Achados (não conformidades)',A3:'Planos de ação em dia',A4:'Achados que se repetiram',A5:'Aderência nas auditorias',A6:'Status das certificações',A7:'Causas raízes por auditoria',
+  O3:'Riscos críticos com tratamento',
+  A1:'Auditorias realizadas (programa)',A2:'Achados (não conformidades)',A3:'Achados tratados no prazo',A4:'Achados que se repetiram',A5:'Aderência nas auditorias',A6:'Status das certificações',A7:'Causas raízes por auditoria',
   D1:'Docs de fornecedores vigentes',D2:'Docs vencidos ou pendentes',D3:'Fornecedores com pendência',D4:'Dias sem atualizar os documentos',D5:'Docs dos galpões em dia',
   T1:'Matriz de treinamentos realizada',T2:'Pessoas com a matriz completa',T3:'Avaliações de eficácia em dia',T4:'Treinamentos em atraso',T5:'Horas de treinamento',
   G1:'GMUDs abertas no mês',G2:'Mudanças com avaliação de impacto',G3:'Mudanças emergenciais',G4:'Mudanças revertidas',G5:'GMUDs aprovadas formalmente',G6:'Planos de ação da GMUD em dia',G7:'GMUDs concluídas no prazo'};
@@ -716,10 +719,10 @@ function corMeta2(i,v){const st=SG.status(i,v);return STM[st]||'sem'}
 function cartao(p,tv){const L=itens({semPes:true}).filter(i=>i.pes===p.nome),r=resumo(L),pl=placar(p),c=farolMeta(pl),ini=curto(p.nome).split(' ').map(x=>x[0]).join(''),PA=placarAreas(p),m=tv?mesTV():mesRef();
   let h='<'+(tv?'div':'button data-a="pes" data-v="'+encodeURIComponent(p.nome)+'"')+' class="pc'+(tv?' pc-tv'+(PA.length>1?' pc-larga':''):'')+'" style="--c:'+c+'">'
     +'<div class="pc-h"><span class="pc-av">'+esc(ini)+'</span><div class="pc-n"><b>'+esc(curto(p.nome))+'</b><small>'+esc(p.papel||'')+'</small></div>'
-    +'<div class="pc-s"><b>'+(pl.n?pl.ok+'/'+pl.n:'—')+'</b><small>metas no alvo</small></div></div><div class="pc-as">';
+    +'<div class="pc-s"><b>'+(pl.n?pl.ok+'/'+pl.n:'—')+'</b><small>metas atingidas</small></div></div><div class="pc-as">';
   PA.forEach(x=>{const ca=farolMeta(x.pl),inf=indsDe(p).filter(i=>i.a===x.a&&!i.t&&i.dado!=='sem').map(i=>({i,r:valor(i,p.nome,m)})).filter(o=>o.r.v!=null);
     h+='<div class="pc-a"><div class="pc-at"><span><i style="background:'+ca+'"></i>'+esc(areaTxt(p,x.a))+'</span><em style="color:'+ca+'">'+(x.pl.n?x.pl.ok+' de '+x.pl.n+' no alvo':'sem resultado no mês')+'</em></div><div class="pc-rs">'
-      +x.l.filter(o=>o.i.dado!=='sem').map(o=>'<div class="pc-r" title="'+esc(nomeInd(o.i)+'\nResultado: '+fmtV(o.i,o.r.v)+'\nMeta: '+metaTxt(o.i)+(o.r.det?'\n'+o.r.det:''))+'"><i style="background:'+CORM[o.r.c]+'"></i><div class="pc-rn"><span>'+esc(nomeInd(o.i))+'</span>'+(tv?'<small>'+esc(o.r.v==null?'sem resultado no mês · '+(o.r.det||''):(o.r.det||''))+'</small>':'')+'</div><b style="color:'+CORM[o.r.c]+'">'+(o.r.v==null?'—':fmtV(o.i,o.r.v))+'</b><small>'+esc(metaTxt(o.i))+'</small>'+(tv?barra(o.i,o.r.v):'')+'</div>').join('')+'</div>'
+      +x.l.map(o=>'<div class="pc-r" title="'+esc(nomeInd(o.i)+'\nResultado: '+fmtV(o.i,o.r.v)+'\nMeta: '+metaTxt(o.i)+(o.r.det?'\n'+o.r.det:''))+'"><i style="background:'+CORM[o.r.c]+'"></i><div class="pc-rn"><span>'+esc(nomeInd(o.i))+'</span>'+(tv?'<small>'+esc(o.i.dado==='sem'?'sem dado no Qualiex · precisa de campo novo':o.r.v==null?'sem resultado no mês · '+(o.r.det||''):(o.r.det||''))+'</small>':'')+'</div><b style="color:'+CORM[o.r.c]+'">'+(o.r.v==null?'—':fmtV(o.i,o.r.v))+'</b><small>'+esc(metaTxt(o.i))+'</small>'+(tv?barra(o.i,o.r.v):'')+'</div>').join('')+'</div>'
       +(inf.length?'<div class="pc-inf">'+inf.map(o=>'<span>'+esc(nomeInd(o.i))+': <b>'+fmtV(o.i,o.r.v)+'</b></span>').join('')+'</div>':'')+'</div>'});
   h+='</div><div class="pc-f"><span><b>'+nf(r.ab)+'</b> itens em aberto</span><span class="'+(r.atr?'red':'')+'"><b>'+nf(r.atr)+'</b> atrasados</span><span><b>'+nf(r.v7)+'</b> vencem em 7 dias</span></div>';
   return h+'</'+(tv?'div':'button')+'>'}
@@ -806,6 +809,8 @@ function vGeral(){
   h+='<div class="grid g5">'+kpi('k-acc',nf(R.ab),'Itens em aberto','na equipe toda','x')+kpi(R.atr?'k-venc':'k-ok',nf(R.atr),'Atrasados','passaram do prazo','sit','atr')
     +kpi(R.v7?'k-v30':'k-ok',nf(R.v7),'Vencem em 7 dias','prioridade da semana','sit','v7')+kpi('',nf(R.v30),'Vencem em 30 dias','próximas semanas','sit','v30')
     +kpi(R.ent?(pct(R.ok,R.ent)>=CONFIG.META_NO_PRAZO?'k-ok':pct(R.ok,R.ent)>=75?'k-v30':'k-venc'):'',R.ent?pct(R.ok,R.ent)+'%':'—','Entregas no prazo','últimos 30 dias · '+nf(R.ok)+' de '+nf(R.ent),'x')+'</div>';
+  {const it=(c,t)=>'<span style="display:inline-flex;align-items:center;gap:6px;margin-right:16px"><i style="width:11px;height:11px;border-radius:50%;background:'+c+';display:inline-block"></i>'+t+'</span>';
+   h+='<div style="display:flex;flex-wrap:wrap;row-gap:6px;background:#fff;border-radius:12px;padding:10px 16px;margin-top:14px;font-size:12.5px;color:var(--ink2)"><b style="margin-right:14px">Como ler:</b>'+it('#0E8A7D','<b>Verde</b> = bateu a meta')+it('#E3A008','<b>Amarelo</b> = não bateu, mas está antes do limite')+it('#C0304F','<b>Vermelho</b> = passou do limite · precisa de ação')+it('#A9B4C6','<b>Cinza</b> = sem resultado no mês')+'<span>“1/3 metas no alvo” = metas atingidas ÷ metas da pessoa no mês</span></div>'}
   h+='<div class="pcg">'+CONFIG.EQUIPE.filter(p=>bate(S.f.pes,p.nome)).map(p=>cartao(p)).join('')+'</div>';
   const atr=L.filter(i=>i.aberto&&(i.sit==='atr'||i.sit==='v7')).sort(ordAb);
   h+=card('Atrasados e vencendo nesta semana','toda a equipe · mais antigos primeiro',tabItens(atr,true,'Nada atrasado nem vencendo nesta semana. 🎉',40),'margin-top:14px');
@@ -907,7 +912,7 @@ function render(){
 function mesTV(){const ms=mesesMeta(),m=mesRef();return m===ms[ms.length-1]?ms[ms.length-2]:m}
 function vTV(){
   const eq=CONFIG.EQUIPE,R=resumo(itens({semPes:true})),tot=eq.map(placar).reduce((a,x)=>({ok:a.ok+x.ok,n:a.n+x.n}),{ok:0,n:0});
-  const head=tvHead('Metas de '+rgLab(mesTV())+' (último mês fechado) · equipe: <b style="color:#fff">'+tot.ok+' de '+tot.n+' metas no alvo</b> · '+nf(R.ab)+' itens em aberto · <b style="color:#FF9DB0">'+nf(R.atr)+' atrasados</b>',false);
+  const head=tvHead('Metas de '+rgLab(mesTV())+' (último mês fechado) · equipe: <b style="color:#fff">'+tot.ok+' de '+tot.n+' metas atingidas</b> · <span style="color:#7FE0C9">● na meta</span> · <span style="color:#FFD36B">● atenção</span> · <span style="color:#FF9DB0">● fora da meta</span> · <span style="color:#C9D2E0">● sem resultado</span>',false);
   if(!SG)return '<div class="tvw">'+head+'<div class="tvvazio">Lendo os sistemas…</div></div>';
   return '<div class="tvw" style="grid-template-rows:76px minmax(0,1fr)">'+head+'<div class="pcg pcg-tv">'+eq.map(p=>cartao(p,true)).join('')+'</div></div>';
 }
@@ -919,7 +924,7 @@ function setData(D){HOJE=(()=>{const d=new Date();d.setHours(0,0,0,0);return d})
 let METAS_INFO={},METAS_ORIGEM='arquivo',METAS_PODE=false;
 function biPortal(){try{const p=window.parent;return p&&p!==window&&p.BI&&p.BI.metas?p.BI:null}catch(e){return null}}
 function lerMetasRemotas(){const bi=biPortal();
-  if(bi)return bi.metas().then(aplicarMetas).catch(e=>{METAS_ORIGEM='erro: '+(e.message||e)});
+  if(bi)return Promise.race([bi.metas().then(aplicarMetas),new Promise((r,x)=>setTimeout(()=>x(new Error('o portal não respondeu')),6000))]).catch(e=>{METAS_ORIGEM='erro: '+(e.message||e)});
   if(!CONFIG.PORTAL_API)return Promise.resolve();
   return fetch(CONFIG.PORTAL_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({acao:'metas'})}).then(r=>r.json())
     .then(d=>{if(!d.ok)throw new Error(d.erro||'erro');aplicarMetas(d)}).catch(e=>{METAS_ORIGEM='erro: '+(e.message||e)})}
@@ -1212,11 +1217,18 @@ const IND=[
     f:()=>{const l=S.rk.filter(r=>r.alta),t=l.filter(r=>r.trat).length,v=S.rk.filter(r=>r.an&&r.venc).length;return {v:l.length?t/l.length*100:null,det:nf(t)+' de '+nf(l.length)+' riscos altos · '+nf(v)+' análises vencidas'}}},
   {id:'O4',b:'add',n:'Eficácia das ações de melhoria',u:'%',t:'max',dado:'sem',cad:'t',como:'Melhorias implementadas com resultado comprovado (exceto inerentes). Precisa do registro de verificação de eficácia.',f:()=>({v:null})}
 ];
+/* ---- "O menos é mais": só os indicadores do PPT do diretor (Mapeamento de Indicadores de B.I. para o SGI) ---- */
+['R6','A5','D3','D5','G6','G7'].forEach(id=>{const k=IND.findIndex(x=>x.id===id);if(k>=0)IND.splice(k,1)});
+(function(){const nm={R1:'Total de RNCs abertas no período',R2:'RNCs encerradas dentro do prazo',A1:'Auditorias realizadas conforme o programa',A2:'Achados identificados',
+  A3:'Achados tratados no prazo (planos de ação)',A6:'Status das certificações',C1:'Total de documentos ativos no SGI',C2:'Documentos dentro da validade de revisão',
+  C3:'Documentos com revisão vencida',G1:'Total de mudanças registradas no período',T1:'Treinamentos realizados ÷ planejados',T3:'Eficácia dos treinamentos',J4:'Total de atividades em aberto'};
+  IND.forEach(i=>{if(nm[i.id])i.n=nm[i.id];if(i.id==='G5'){i.t='';i.como='Informativo (o PPT não define meta): '+i.como}})})();
 const METAS=CONFIG.METAS;
 function metaDe(i){return METAS[i.id]||null}
 function valTxt(o){return o.dado==='sem'?'sem dado':o.st==='nd'?'não se aplica ao filtro':fmtV(o,o.v)}
 function fmtV(i,v){if(v==null)return '—';return i.u==='%'?nf1(v)+'%':i.u==='d'?nf(Math.round(v))+' dias':i.u==='h'?nf1(v)+' h':nf(Math.round(v))}
-function metaTxt(i){const m=metaDe(i);if(!m||!i.t)return '';const u=i.u==='%'?'%':i.u==='d'?' dias':'';return i.t==='max'?'✅ ≥ '+m[0]+u+' · ⚠ < '+m[1]+u:'✅ ≤ '+m[0]+u+' · ⚠ > '+m[1]+u}
+function metaTxt(i){const m=metaDe(i);if(!m||!i.t)return '';const u=i.u==='%'?'%':i.u==='d'?' dias':'';
+  return i.t==='max'?'<b>Meta:</b> '+m[0]+u+' ou mais'+(m[1]!==m[0]?'<br><span class="lim">ruim abaixo de '+m[1]+u+'</span>':''):'<b>Meta:</b> até '+m[0]+u+(m[1]!==m[0]?'<br><span class="lim">ruim acima de '+m[1]+u+'</span>':'')}
 function status(i,v){if(v==null)return 'sem';const m=metaDe(i);if(!m||!i.t)return 'info';
   if(i.t==='max')return v>=m[0]?'verde':v<m[1]?'vermelho':'amarelo';return v<=m[0]?'verde':v>m[1]?'vermelho':'amarelo'}
 
