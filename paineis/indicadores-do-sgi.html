@@ -462,6 +462,13 @@ const CONFIG = {
      Aberto pelo portal, lê sozinho; as de cima são reserva. PORTAL_API: só para abrir fora do portal (URL /exec do portal). */
   PORTAL_API: "",
   PRAZO_RNC: {nci:90, rc:30},   /* dias para encerrar: interna 90 · reclamação 30 */
+  /* Ocorrências INERENTES ao negócio (ficam fora da Taxa de reincidência, como pede o PPT).
+     Regra definida: tudo que envolve transportadora é inerente. Escreva igual ao campo "Ocorrência" do Qualiex. */
+  OCORR_INERENTES: [
+    "Extravio De Material - Total", "Extravio De Material - Parcial", "Atraso Na Entrega", "Sinistro",
+    "Entrega Indevida", "Falha De Rastreabilidade - Transporte", "Falha Planejamento Transp",
+    "Processo inerente ao negocio"
+  ],
   REFRESH_MIN: 60
 };
 
@@ -628,8 +635,8 @@ const IND=[
     f:P=>{const l=S.rnc.filter(r=>cdOk(r.cd)&&noPer(r.emissao,P));return {v:l.length,det:nf(l.filter(r=>r.tipo==='nci').length)+' internas · '+nf(l.filter(r=>r.tipo==='rc').length)+' reclamações'}}},
   {id:'R2',b:'rnc',cd:true,n:'Encerramento no prazo',u:'%',t:'max',dado:'est',cad:'m',como:'RNCs emitidas no período: encerradas dentro do prazo (interna 90 dias · reclamação 30 dias) ÷ (encerradas + abertas já fora do prazo). Data de encerramento estimada pela conclusão do último plano de ação.',
     f:P=>{let ok=0,tot=0;S.rnc.forEach(r=>{if(!cdOk(r.cd)||!noPer(r.emissao,P))return;if(!r.prazo)return;if(!r.aberta&&r.encerr){tot++;if(r.encerr<=r.prazo)ok++}else if(r.aberta&&HOJE>r.prazo)tot++});return {v:tot?ok/tot*100:null,det:nf(ok)+' de '+nf(tot)+' no prazo'}}},
-  {id:'R3',b:'rnc',cd:true,n:'Taxa de reincidência',u:'%',t:'min',dado:'ok',cad:'m',como:'RNCs com todos os planos concluídos no período em que a mesma Ocorrência voltou em até 60 dias ÷ RNCs com planos concluídos no período (mesma regra da aba Reincidência).',
-    f:P=>{const g=new Map();S.rnc.forEach(r=>{if(!cdOk(r.cd))return;const k=norm(r.ocorr);if(!k||k.indexOf('nao informado')>=0)return;if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
+  {id:'R3',b:'rnc',cd:true,n:'Taxa de reincidência',u:'%',t:'min',dado:'ok',cad:'m',como:'Só ocorrências NÃO inerentes ao negócio (as que envolvem transportadora ficam fora · lista em CONFIG.OCORR_INERENTES). RNCs com todos os planos concluídos no período em que a mesma Ocorrência voltou em até 60 dias ÷ RNCs com planos concluídos no período.',
+    f:P=>{const g=new Map();S.rnc.forEach(r=>{if(!cdOk(r.cd))return;const k=norm(r.ocorr);if(!k||k.indexOf('nao informado')>=0||INERENTES.has(k))return;if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
       let f=0,a=0;g.forEach(l=>{l.sort((x,y)=>x.emissao-y.emissao);l.forEach(q=>{if(!q.fimPl||!noPer(q.fimPl,P))return;f++;const t=q.fimPl.getTime();if(l.some(z=>z!==q&&z.emissao.getTime()>t&&z.emissao.getTime()<=t+60*DIA))a++})});
       return {v:f?a/f*100:null,det:nf(a)+' de '+nf(f)+' RNCs tratadas voltaram'}}},
   {id:'R4',b:'rnc',cd:true,n:'Tempo médio de tratamento · reclamação',u:'d',t:'min',dado:'est',cad:'m',como:'Média de dias entre a emissão e o encerramento das reclamações encerradas no período (encerramento estimado pelo último plano concluído).',
@@ -720,6 +727,7 @@ const IND=[
   C3:'Documentos com revisão vencida',G1:'Total de mudanças registradas no período',T1:'Treinamentos realizados ÷ planejados',T3:'Eficácia dos treinamentos',J4:'Total de atividades em aberto'};
   IND.forEach(i=>{if(nm[i.id])i.n=nm[i.id];if(i.id==='G5'){i.t='';i.como='Informativo (o PPT não define meta): '+i.como}})})();
 const METAS=CONFIG.METAS;
+const INERENTES=new Set((CONFIG.OCORR_INERENTES||[]).map(x=>norm(x)));
 function metaDe(i){return METAS[i.id]||null}
 function valTxt(o){return o.dado==='sem'?'sem dado':o.st==='nd'?'não se aplica ao filtro':fmtV(o,o.v)}
 function fmtV(i,v){if(v==null)return '—';return i.u==='%'?nf1(v)+'%':i.u==='d'?nf(Math.round(v))+' dias':i.u==='h'?nf1(v)+' h':nf(Math.round(v))}
@@ -819,7 +827,7 @@ function quebra(b){
   if(b==='rnc'){
     const grp=k=>{const m=new Map();S.rnc.forEach(r=>{if(!cdOk(r.cd))return;const g=r[k];if(!m.has(g))m.set(g,[]);m.get(g).push(r)});return [...m.entries()].map(([n,l])=>{
       const per=l.filter(r=>noPer(r.emissao,P));let ok=0,tot=0;per.forEach(r=>{if(!r.aberta&&r.encerr){tot++;if(r.encerr<=r.prazo)ok++}else if(r.aberta&&HOJE>r.prazo)tot++});
-      const tm=t=>media(l.filter(r=>r.tipo===t&&r.encerr&&noPer(r.encerr,P)).map(r=>(r.encerr-r.emissao)/DIA));
+      const tm=t=>media(l.filter(r=>r.tipo===t&&r.encerr&&!r.lote&&noPer(r.encerr,P)).map(r=>(r.encerr-r.emissao)/DIA));   /* mesma regra dos indicadores: sem encerramento em lote */
       return {n,ab:per.length,pr:tot?ok/tot*100:null,rc:tm('rc'),nci:tm('nci'),fora:l.filter(r=>r.aberta&&HOJE>r.prazo).length}}).filter(o=>o.ab||o.fora).sort((a,b)=>b.ab-a.ab)};
     const row=o=>'<tr><td><b>'+esc(o.n)+'</b></td><td class="num">'+nf(o.ab)+'</td><td class="num" '+cor('R2',o.pr)+'>'+(o.pr==null?'—':nf1(o.pr)+'%')+'</td><td class="num" '+cor('R4',o.rc)+'>'+(o.rc==null?'—':nf(Math.round(o.rc))+' d')+'</td><td class="num" '+cor('R5',o.nci)+'>'+(o.nci==null?'—':nf(Math.round(o.nci))+' d')+'</td><td class="num">'+nf(o.fora)+'</td></tr>';
     const cols=['','RNCs no período','No prazo','Tempo · reclamação','Tempo · interna','Abertas fora do prazo'];
@@ -830,8 +838,8 @@ function quebra(b){
   }
   if(b==='aud'){
     const gs=[...new Set(S.aud.map(a=>a.gp))].filter(cdOk);
-    return card('Por galpão','auditorias do período',tb(['Galpão','Auditorias','Achados','Aderência','Planos atrasados'],gs.map(g=>{const l=S.aud.filter(a=>a.gp===g&&noPer(a.dt,P)),av=l.filter(a=>a.c==='ok'||a.c==='par'||a.c==='nok'),ad=av.length?av.reduce((s,a)=>s+(a.c==='ok'?1:a.c==='par'?.5:0),0)/av.length*100:null;
-      return '<tr><td><b>'+esc(g)+'</b></td><td class="num">'+nf(new Set(l.map(a=>a.cod)).size)+'</td><td class="num">'+nf(l.filter(a=>a.c==='nok').length)+'</td><td class="num" '+cor('A5',ad)+'>'+(ad==null?'—':nf1(ad)+'%')+'</td><td class="num">'+nf(S.apl.filter(p=>p.gp===g&&p.atr).length)+'</td></tr>'})));
+    return card('Por galpão','auditorias do período',tb(['Galpão','Auditorias','Achados','Planos atrasados'],gs.map(g=>{const l=S.aud.filter(a=>a.gp===g&&noPer(a.dt,P)),av=l.filter(a=>a.c==='ok'||a.c==='par'||a.c==='nok'),ad=av.length?av.reduce((s,a)=>s+(a.c==='ok'?1:a.c==='par'?.5:0),0)/av.length*100:null;
+      return '<tr><td><b>'+esc(g)+'</b></td><td class="num">'+nf(new Set(l.map(a=>a.cod)).size)+'</td><td class="num">'+nf(l.filter(a=>a.c==='nok').length)+'</td><td class="num">'+nf(S.apl.filter(p=>p.gp===g&&p.atr).length)+'</td></tr>'})));
   }
   if(b==='trein'){
     const m=new Map();S.tr.forEach(t=>{if(!t.ativo||t.ant)return;const o=m.get(t.setor)||{n:0,ok:0,v:0,h:0,p:new Map()};o.n++;if(t.trein)o.ok++;if(t.sit==='venc')o.v++;if(t.conc&&noPer(t.conc,P))o.h+=t.ch||0;const q=o.p.get(t.col)||[0,0];q[0]++;if(t.trein)q[1]++;o.p.set(t.col,q);m.set(t.setor,o)});
