@@ -969,7 +969,11 @@ if(CONFIG.REFRESH_MIN>0)setInterval(()=>{if(S.mode==='api'&&!S.busy&&!document.h
 
 /* ============================ MOTOR DO SGI (mesma conta do painel Indicadores do SGI) ============================ */
 function MOTOR_SGI(CFG){
-const CONFIG={FONTES:{rnc:{},aud:{},pop:{},docs:{},gmud:{},trein:{},jira:{},riscos:{}},JIRA_PROJETO:"",METAS:CFG.METAS,PRAZO_RNC:CFG.PRAZO_RNC};
+const CONFIG={FONTES:{rnc:{},aud:{},pop:{},docs:{},gmud:{},trein:{},jira:{},riscos:{}},JIRA_PROJETO:"",METAS:CFG.METAS,PRAZO_RNC:CFG.PRAZO_RNC,OCORR_INERENTES:[
+    "Extravio De Material - Total", "Extravio De Material - Parcial", "Atraso Na Entrega", "Sinistro",
+    "Entrega Indevida", "Falha De Rastreabilidade - Transporte", "Falha Planejamento Transp",
+    "Processo inerente ao negocio"
+  ]};
 const DIA=864e5;
 const hoje0=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 let HOJE=hoje0();
@@ -1132,8 +1136,8 @@ const IND=[
     f:P=>{const l=S.rnc.filter(r=>cdOk(r.cd)&&noPer(r.emissao,P));return {v:l.length,det:nf(l.filter(r=>r.tipo==='nci').length)+' internas · '+nf(l.filter(r=>r.tipo==='rc').length)+' reclamações'}}},
   {id:'R2',b:'rnc',cd:true,n:'Encerramento no prazo',u:'%',t:'max',dado:'est',cad:'m',como:'RNCs emitidas no período: encerradas dentro do prazo (interna 90 dias · reclamação 30 dias) ÷ (encerradas + abertas já fora do prazo). Data de encerramento estimada pela conclusão do último plano de ação.',
     f:P=>{let ok=0,tot=0;S.rnc.forEach(r=>{if(!cdOk(r.cd)||!noPer(r.emissao,P))return;if(!r.prazo)return;if(!r.aberta&&r.encerr){tot++;if(r.encerr<=r.prazo)ok++}else if(r.aberta&&HOJE>r.prazo)tot++});return {v:tot?ok/tot*100:null,det:nf(ok)+' de '+nf(tot)+' no prazo'}}},
-  {id:'R3',b:'rnc',cd:true,n:'Taxa de reincidência',u:'%',t:'min',dado:'ok',cad:'m',como:'RNCs com todos os planos concluídos no período em que a mesma Ocorrência voltou em até 60 dias ÷ RNCs com planos concluídos no período (mesma regra da aba Reincidência).',
-    f:P=>{const g=new Map();S.rnc.forEach(r=>{if(!cdOk(r.cd))return;const k=norm(r.ocorr);if(!k||k.indexOf('nao informado')>=0)return;if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
+  {id:'R3',b:'rnc',cd:true,n:'Taxa de reincidência',u:'%',t:'min',dado:'ok',cad:'m',como:'Só ocorrências NÃO inerentes ao negócio (as que envolvem transportadora ficam fora · lista em CONFIG.OCORR_INERENTES). RNCs com todos os planos concluídos no período em que a mesma Ocorrência voltou em até 60 dias ÷ RNCs com planos concluídos no período.',
+    f:P=>{const g=new Map();S.rnc.forEach(r=>{if(!cdOk(r.cd))return;const k=norm(r.ocorr);if(!k||k.indexOf('nao informado')>=0||INERENTES.has(k))return;if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
       let f=0,a=0;g.forEach(l=>{l.sort((x,y)=>x.emissao-y.emissao);l.forEach(q=>{if(!q.fimPl||!noPer(q.fimPl,P))return;f++;const t=q.fimPl.getTime();if(l.some(z=>z!==q&&z.emissao.getTime()>t&&z.emissao.getTime()<=t+60*DIA))a++})});
       return {v:f?a/f*100:null,det:nf(a)+' de '+nf(f)+' RNCs tratadas voltaram'}}},
   {id:'R4',b:'rnc',cd:true,n:'Tempo médio de tratamento · reclamação',u:'d',t:'min',dado:'est',cad:'m',como:'Média de dias entre a emissão e o encerramento das reclamações encerradas no período (encerramento estimado pelo último plano concluído).',
@@ -1224,6 +1228,7 @@ const IND=[
   C3:'Documentos com revisão vencida',G1:'Total de mudanças registradas no período',T1:'Treinamentos realizados ÷ planejados',T3:'Eficácia dos treinamentos',J4:'Total de atividades em aberto'};
   IND.forEach(i=>{if(nm[i.id])i.n=nm[i.id];if(i.id==='G5'){i.t='';i.como='Informativo (o PPT não define meta): '+i.como}})})();
 const METAS=CONFIG.METAS;
+const INERENTES=new Set((CONFIG.OCORR_INERENTES||[]).map(x=>norm(x)));
 function metaDe(i){return METAS[i.id]||null}
 function valTxt(o){return o.dado==='sem'?'sem dado':o.st==='nd'?'não se aplica ao filtro':fmtV(o,o.v)}
 function fmtV(i,v){if(v==null)return '—';return i.u==='%'?nf1(v)+'%':i.u==='d'?nf(Math.round(v))+' dias':i.u==='h'?nf1(v)+' h':nf(Math.round(v))}
