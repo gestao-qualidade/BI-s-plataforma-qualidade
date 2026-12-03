@@ -623,7 +623,7 @@ window.BI = {
 };
 
 let homeCardsSignature = null;
-const DASHBOARD_REFRESH_MS = 10 * 60 * 1000;
+const DASHBOARD_REFRESH_MS = 60 * 60 * 1000;   /* recarrega os painéis a cada 60 minutos (igual ao REFRESH_MIN dos painéis) */
 let dashboardRefreshTimer = null;
 
 /* Endereço do painel com o modo de exibição: 'normal' (painel completo) ou 'tv' (tela única 1920×1080). */
@@ -1060,7 +1060,7 @@ function iniciarApresentacaoTv() {
 
 /* Os painéis são carregados UMA vez e ficam na memória; a rotação só alterna qual aparece.
    Em segundo plano, cada painel é recarregado a cada TV_ATUALIZA_MIN minutos (0 = nunca). */
-const TV_ATUALIZA_MIN = 10;
+const TV_ATUALIZA_MIN = 60;
 let tvAtualizaTimer = null;
 
 function tvCriaFrame(p) {
