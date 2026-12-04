@@ -316,6 +316,18 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
 .tvclk small{display:block;font-size:13px;font-weight:500;color:#C3D3F7;font-family:'IBM Plex Sans',sans-serif}
 .tvinfo{font-size:12px;color:#C9D7F5;max-width:260px;text-align:right}
 .tvk{display:grid;grid-template-columns:1fr 1fr;gap:14px;min-height:0}
+.tvmqg{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr 1fr;gap:8px;height:100%;min-height:0}
+.tvmqg .ax{text-align:center;font-size:12px;font-weight:700;color:#4B586F;text-transform:uppercase;letter-spacing:.04em}
+.tvmq{border-radius:10px;padding:8px 10px 6px;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.tvmq-h{display:flex;justify-content:space-between;align-items:flex-start;gap:6px;margin-bottom:4px}
+.tvmq-h b{display:block;font-size:15px;line-height:1.1}.tvmq-h span{font-size:11px;opacity:.8}
+.tvmq-h em{font-style:normal;font-weight:700;font-size:26px;line-height:1;font-family:'IBM Plex Sans Condensed',Arial}
+.tvmq ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.tvmq li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px;align-items:center;background:#fff;border-radius:6px;padding:3px 6px;font-size:11.5px;color:#1B2440}
+.tvmq li .k{font-weight:700;color:#1F4FD8}.tvmq li .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tvmq li .p{color:#4B586F}.tvmq li .d{font-weight:600;white-space:nowrap}
+.tvmq .mais{font-size:11px;opacity:.75;margin-top:3px}
+.tvmq-s{font-size:11.5px;color:#4B586F;margin-top:6px}
 .tvk.um{grid-template-columns:1fr}
 .tvg{display:grid;grid-template-columns:34px 1fr;gap:8px;min-height:0;height:100%;grid-template-rows:minmax(0,1fr)}
 .tvl{writing-mode:vertical-rl;transform:rotate(180deg);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:12px;letter-spacing:.8px;text-transform:uppercase;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);border-radius:12px;white-space:nowrap;overflow:hidden}
@@ -910,12 +922,23 @@ function vTV(){
   ]);
   const ab=rows.filter(r=>r.aberta);
   const pes=agrupar(ab,'resp').sort((a,b)=>b.c.atrasada-a.c.atrasada||b.n-a.n), pro=agrupar(ab,'status').sort((a,b)=>b.c.atrasada-a.c.atrasada||b.n-a.n);
-  h+=tvRow('minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr)',[
+  h+=tvRow('minmax(0,.85fr) minmax(0,1.45fr) minmax(0,1.1fr)',[
     tvCard('Abertas por responsável','8 primeiros · ordenado por atrasos',barras(pes,'resp',8,ABERTAS)+leg(ABERTAS)),
-    tvCard('Abertas por status','status do Jira · ordenado por atrasos',barras(pro,'status',8,ABERTAS)+leg(ABERTAS)),
+    tvCard('Matriz de prioridades','importante × urgente · campo Matriz de Prioridade do Jira'+((n=>n?' · '+n+' sem classificação':'')(ab.filter(r=>!(r.quad>=1&&r.quad<=4)).length)),tvMatriz(ab)),
     tvCard('Atividades mais atrasadas','8 com maior atraso',tabAtrasadas(rows,8,false))
   ]);
   return h+'</div>';
+}
+/* matriz de prioridades em formato compacto para a TV */
+function tvMatriz(ab){
+  const q={1:[],2:[],3:[],4:[],5:[]};ab.forEach(r=>(q[r.quad]||q[5]).push(r));
+  const ord=l=>l.slice().sort((a,b)=>(a.dias==null?1e9:a.dias)-(b.dias==null?1e9:b.dias));
+  const nm=t=>String(t||'—').split(' ')[0];
+  const box=k=>{const d=QD[k],l=ord(q[k]);return '<div class="tvmq" style="background:'+d.bg+';color:'+d.tx+';box-shadow:inset 0 5px 0 '+d.ac+'">'
+    +'<div class="tvmq-h"><div><b>'+esc(d.a)+'</b><span>'+esc(d.t)+'</span></div><em style="color:'+d.ac+'">'+nf(l.length)+'</em></div>'
+    +(l.length?'<ul>'+l.slice(0,3).map(r=>'<li><span class="k">'+esc(r.key)+'</span><span class="t">'+esc(r.res)+'</span><span class="p">'+esc(nm(r.resp))+'</span><span class="d" style="color:'+(r.dias!=null&&r.dias<0?'#C0304F':'#4B586F')+'">'+(r.dias==null?'sem data':r.dias<0?Math.abs(r.dias)+'d atraso':r.dias+'d')+'</span></li>').join('')+'</ul>'+(l.length>3?'<div class="mais">+'+(l.length-3)+' atividades</div>':''):'<div class="mais">Nenhuma atividade</div>')+'</div>'};
+  return '<div class="tvmqg"><div class="ax">Urgente</div><div class="ax">Não urgente</div>'+box(1)+box(2)+box(3)+box(4)+'</div>'
+    ;
 }
 
 /* ============================ MODO TV 1920×1080 ============================ */
