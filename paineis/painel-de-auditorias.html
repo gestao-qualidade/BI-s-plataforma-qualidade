@@ -333,6 +333,12 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
 .rgh{font-size:12.5px}.rgh th{white-space:nowrap}.rgh tbody th{text-align:left;max-width:190px;overflow:hidden;text-overflow:ellipsis;font-weight:600;background:transparent;position:static}
 .rgh td{text-align:center;min-width:46px;border-left:2px solid #fff}
 @media (max-width:1100px){.rg3{grid-template-columns:minmax(0,1fr)}}
+
+/* páginas das tabelas */
+.rg-pg{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:8px 2px 0;font-size:12.5px;color:var(--mute)}
+.rg-pg button{width:32px;height:28px;border-radius:8px;border:1px solid #CFD8EA;background:#fff;color:#1F4FD8;font-size:18px;line-height:1;cursor:pointer;font-weight:700}
+.rg-pg button:hover:not(:disabled){background:#EEF4FF}.rg-pg button:disabled{opacity:.35;cursor:default}
+tr[hidden]{display:none}
 /* pizzas · auditorias */
 .pzg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .pz{border:1px solid #E3EAF7;border-radius:12px;padding:10px 12px;background:#FBFCFF}
@@ -576,7 +582,17 @@ function rgHeat(linhas,meses,val,tip){
   return '<div class="tw"><table class="rgh"><thead><tr><th></th>'+meses.map(m=>'<th>'+rgLab(m)+'</th>').join('')+'</tr></thead><tbody>'
     +linhas.map(l=>'<tr><th title="'+esc(l.l)+'">'+esc(l.l)+'</th>'+meses.map(m=>{const v=val(l,m),a=v?Math.min(1,.2+.8*v/mx):0;return '<td title="'+esc(tip(l,m,v))+'" style="'+(v?'background:rgba(192,48,79,'+a.toFixed(2)+');color:'+(a>.55?'#fff':'#5B1426')+';font-weight:600':'color:#B9C3D3')+'">'+(v||'·')+'</td>'}).join('')+'</tr>').join('')+'</tbody></table></div>';
 }
-const rgTb=(cols,rows,vazio,n)=>rows.length?'<div class="tw"><table><thead><tr>'+cols.map(c=>'<th'+(c[1]?' class="num"':'')+'>'+c[0]+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(0,n||20).join('')+'</tbody></table></div>'+(rows.length>(n||20)?'<p class="note" style="color:var(--mute);margin:6px 2px 0">mostrando '+(n||20)+' de '+nf(rows.length)+'</p>':''):'<div class="empty">'+vazio+'</div>';
+/* tabela com páginas: setas ‹ › trocam a página sem recarregar o painel */
+let RG_ID=0;
+const rgTb=(cols,rows,vazio,n)=>{if(!rows.length)return '<div class="empty">'+vazio+'</div>';n=n||20;const pags=Math.ceil(rows.length/n),id='rgt'+(++RG_ID);
+  const body=rows.map((r,i)=>r.replace(/^\s*<tr/,'<tr data-pg="'+Math.floor(i/n)+'"'+(i>=n?' hidden':''))).join('');
+  return '<div class="tw" id="'+id+'"><table><thead><tr>'+cols.map(c=>'<th'+(c[1]?' class="num"':'')+'>'+c[0]+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'
+    +(pags>1?'<div class="rg-pg" data-t="'+id+'" data-p="0" data-n="'+pags+'" data-q="'+n+'" data-tot="'+rows.length+'"><button type="button" data-d="-1" aria-label="Página anterior" disabled>‹</button><span>1–'+n+' de '+nf(rows.length)+' · página 1 de '+pags+'</span><button type="button" data-d="1" aria-label="Próxima página">›</button></div>':'')};
+if(!window.__rgPg){window.__rgPg=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.rg-pg button');if(!b)return;e.preventDefault();e.stopPropagation();
+  const w=b.parentNode,n=+w.dataset.n,q=+w.dataset.q,tot=+w.dataset.tot,p=Math.max(0,Math.min(n-1,+w.dataset.p+(+b.dataset.d)));w.dataset.p=p;
+  const t=document.getElementById(w.dataset.t);if(t)t.querySelectorAll('tbody tr[data-pg]').forEach(tr=>{tr.hidden=+tr.dataset.pg!==p});
+  w.querySelector('span').textContent=(p*q+1)+'–'+Math.min(tot,(p+1)*q)+' de '+tot.toLocaleString('pt-BR')+' · página '+(p+1)+' de '+n;
+  const bs=w.querySelectorAll('button');bs[0].disabled=p===0;bs[1].disabled=p===n-1;if(t)t.scrollTop=0},true)}
 const rgPc=v=>v==null?'—':(Math.round(v*10)/10).toLocaleString('pt-BR')+'%';
 /* ===================== REINCIDÊNCIA (AUDITORIA) ===================== */
 const REI_PL_DIAS=120;
@@ -635,7 +651,9 @@ function lkA(o){return o.link?'<a href="'+esc(o.link)+'" target="_blank" rel="no
 function vReiA(){
   const R=reiAud(), seg=R.rep.filter(o=>o.seg>=2), tx=R.ncs.length?R.ncRe.length/R.ncs.length*100:null;
   R.rep.forEach(o=>{o.pl=reiPlanos(o);o.plAb=o.pl.filter(p=>!p.done&&!/cancel/i.test(p.st||''))});
-  const semPl=R.rep.filter(o=>!o.pl.length&&!o.plAud.length), plRep=[];R.rep.forEach(o=>o.pl.forEach(p=>plRep.push({p,o})));
+  const semPl=R.rep.filter(o=>!o.pl.length&&!o.plAud.length), plRep=[];{const M=new Map();R.rep.forEach(o=>o.pl.forEach(p=>{let x=M.get(p.cod);if(!x){x={p,its:[],gp:o.gp};M.set(p.cod,x);plRep.push(x)}if(x.its.indexOf(o.tit)<0)x.its.push(o.tit)}));}
+  const audInfo=new Map();S.rows.forEach(r=>{if(!audInfo.has(r.cod))audInfo.set(r.cod,r)});
+  plRep.forEach(x=>{const a=audInfo.get(x.p.aud);x.dt=a?a.dt:null;x.noPer=!!(a&&reiPerA(a.dt)&&(!S.f.aud||mv(S.f.aud,a.cod)))});
   const keyR=new Set(R.rep.map(o=>norm(o.tit)+'|'+norm(o.local)+'|'+o.gp));
   const rowsR=R.base.filter(r=>keyR.has(norm(r.tit)+'|'+norm(r.local)+'|'+r.gp)), av=rowsR.filter(r=>r.c==='ok'||r.c==='par'||r.c==='nok');
   const adR=av.length?av.reduce((s,r)=>s+(r.c==='ok'?1:r.c==='par'?.5:0),0)/av.length*100:null;
@@ -679,11 +697,11 @@ function vReiA(){
     +card('Planos que não resolveram, por responsável','10 maiores',rgBarras([...respM.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([l,n])=>({l,v:n,cor:'#7A5AF8'})),nf,'Todos os planos concluídos resolveram. 🎉'))+'</div>';
   /* tabelas */
   h+=card('Lista: itens reprovados mais de uma vez','reprovados em auditorias seguidas primeiro · clique na auditoria ou no plano para abrir no Qualiex',rgTb([['Item auditado'],['Local'],['Galpão'],['Peso',1],['Vezes reprovado',1],['Seguidas',1],['Últimas auditorias'],['Plano de ação']],
-    R.rep.map(o=>'<tr><td><div class="trunc" style="max-width:280px" title="'+esc(o.tit)+'"><b>'+esc(o.tit)+'</b></div></td><td><div class="trunc" style="max-width:140px">'+esc(o.local)+'</div></td><td class="nw">'+esc(o.gp)+'</td><td class="num">'+nf(o.w)+'</td><td class="num" style="color:var(--venc);font-weight:700">'+o.auds.length+'</td><td class="num" style="'+(o.seg>=2?'color:var(--venc);font-weight:700':'')+'">'+o.seg+'</td><td style="white-space:normal">'+o.auds.slice(-3).map(a=>lkA(a)+' <span style="color:var(--mute)">'+fmtData(a.dt)+'</span>').join(' · ')+'</td><td style="white-space:normal;min-width:170px">'+(o.pl.length?o.pl.slice(0,3).map(reiPlChip).join('')+(o.pl.length>3?'<span style="color:var(--mute);font-size:11.5px">+'+(o.pl.length-3)+'</span>':''):o.plAud.length?'<span class="rei-pl" style="background:#EEF2F8;color:#4B586F;border:1px solid #D5DBE6" title="'+esc('Planos abertos nas auditorias em que o item reprovou:\n'+o.plAud.slice(0,12).map(p=>p.cod+' · '+(p.nome||'')+' · '+reiPlSt(p).l).join('\n'))+'">'+o.plAud.length+' plano(s) na auditoria</span>':'<span class="rei-pl" style="background:#C0304F1F;color:#C0304F;border:1px solid #C0304F55;font-weight:700">Sem plano</span>')+'</td></tr>'),'Nenhum item reprovado em mais de uma auditoria. 🎉',25),' style="margin-bottom:14px"');
+    R.rep.map(o=>'<tr><td><div class="trunc" style="max-width:280px" title="'+esc(o.tit)+'"><b>'+esc(o.tit)+'</b></div></td><td><div class="trunc" style="max-width:140px">'+esc(o.local)+'</div></td><td class="nw">'+esc(o.gp)+'</td><td class="num">'+nf(o.w)+'</td><td class="num" style="color:var(--venc);font-weight:700">'+o.auds.length+'</td><td class="num" style="'+(o.seg>=2?'color:var(--venc);font-weight:700':'')+'">'+o.seg+'</td><td style="white-space:normal">'+o.auds.slice(-3).map(a=>lkA(a)+' <span style="color:var(--mute)">'+fmtData(a.dt)+'</span>').join(' · ')+'</td><td style="white-space:normal;min-width:170px">'+(o.pl.length?o.pl.slice(0,3).map(reiPlChip).join('')+(o.pl.length>3?'<span style="color:var(--mute);font-size:11.5px">+'+(o.pl.length-3)+'</span>':''):o.plAud.length?'<span class="rei-pl" style="background:#EEF2F8;color:#4B586F;border:1px solid #D5DBE6" title="'+esc('Planos abertos nas auditorias em que o item reprovou:\n'+o.plAud.slice(0,12).map(p=>p.cod+' · '+(p.nome||'')+' · '+reiPlSt(p).l).join('\n'))+'">'+o.plAud.length+' plano(s) na auditoria</span>':'<span class="rei-pl" style="background:#C0304F1F;color:#C0304F;border:1px solid #C0304F55;font-weight:700">Sem plano</span>')+'</td></tr>'),'Nenhum item reprovado em mais de uma auditoria. 🎉',10),' style="margin-bottom:14px"');
   /* planos de ação dos itens repetidos */
   const stC=new Map();plRep.forEach(x=>{const s=reiPlSt(x.p);const o=stC.get(s.l)||{l:s.l,v:0,cor:s.cor};o.v++;stC.set(s.l,o)});
-  h+='<div class="grid g21">'+card('Planos de ação dos itens repetidos','planos do Qualiex ligados aos itens reprovados mais de uma vez · atrasados primeiro',rgTb([['Plano'],['Item'],['Galpão'],['Responsável'],['Status'],['Prazo']],
-      plRep.sort((a,b)=>(b.p.atr-a.p.atr)||((a.p.fim||0)-(b.p.fim||0))).map(x=>'<tr><td class="nw">'+(x.p.link?'<a href="'+esc(x.p.link)+'" target="_blank" rel="noopener">'+esc(x.p.cod)+'</a>':esc(x.p.cod))+'</td><td><div class="trunc" style="max-width:260px" title="'+esc(x.o.tit)+'">'+esc(x.o.tit)+'</div></td><td class="nw">'+esc(x.o.gp)+'</td><td><div class="trunc" style="max-width:170px">'+esc(x.p.resp||'—')+'</div></td><td class="nw">'+(s=>'<span class="rei-pl" style="background:'+s.cor+'1F;color:'+s.cor+';border:1px solid '+s.cor+'55">'+esc(s.l)+'</span>')(reiPlSt(x.p))+'</td><td class="nw">'+fmtData(x.p.fim)+'</td></tr>'),'Nenhum plano de ação ligado aos itens repetidos.',15))
+  h+='<div class="grid g21">'+card('Planos de ação dos itens repetidos',(R.per?'planos abertos nas auditorias do período primeiro · depois os anteriores':'auditoria mais recente primeiro')+' · um plano por linha',rgTb([['Plano'],['Auditoria'],['Itens repetidos que ele trata'],['Galpão'],['Responsável'],['Status'],['Prazo']],
+      plRep.sort((a,b)=>(R.per?(b.noPer-a.noPer):0)||((b.dt||0)-(a.dt||0))||(b.p.atr-a.p.atr)||((a.p.fim||0)-(b.p.fim||0))).map(x=>'<tr'+(R.per&&x.noPer?' style="background:#EEF4FF"':'')+'><td class="nw">'+(x.p.link?'<a href="'+esc(x.p.link)+'" target="_blank" rel="noopener">'+esc(x.p.cod)+'</a>':esc(x.p.cod))+'<div style="font-size:11px;color:var(--mute);max-width:200px;white-space:normal" title="'+esc(x.p.nome||'')+'">'+esc((x.p.nome||'').slice(0,60))+'</div></td><td class="nw">'+esc(x.p.aud||'—')+(x.dt?' <span style="color:var(--mute)">'+fmtData(x.dt)+'</span>':'')+'</td><td style="white-space:normal;min-width:180px">'+x.its.map(esc).join('<br>')+'</td><td class="nw">'+esc(x.gp)+'</td><td><div class="trunc" style="max-width:160px">'+esc(x.p.resp||'—')+'</div></td><td class="nw">'+(s=>'<span class="rei-pl" style="background:'+s.cor+'1F;color:'+s.cor+';border:1px solid '+s.cor+'55">'+esc(s.l)+'</span>')(reiPlSt(x.p))+'</td><td class="nw">'+fmtData(x.p.fim)+'</td></tr>'),'Nenhum plano de ação ligado aos itens repetidos.',10))
     +card('Situação dos planos','planos dos itens repetidos',rgBarras([...stC.values()].sort((a,b)=>b.v-a.v),nf,'Sem planos.')+'<p class="note" style="color:var(--mute);margin:8px 2px 0">'+nf(semPl.length)+' de '+nf(R.rep.length)+' itens repetidos estão <b>sem plano de ação</b>.</p>')+'</div>';
   h+='<div class="grid g11">'
     +card('Lista: planos que não resolveram','plano concluído e o mesmo item reprovou de novo em até '+REI_PL_DIAS+' dias',rgTb([['Plano'],['Responsável'],['Item'],['Concluído'],['Reprovou de novo'],['Dias',1]],
