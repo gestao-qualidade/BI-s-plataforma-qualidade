@@ -291,11 +291,11 @@ tbody tr:hover td{background:#E8F0FF}
 .mq-ay{display:flex;align-items:center;justify-content:center}.mq-ay span{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:800;font-size:16px;letter-spacing:1px;color:#fff;white-space:nowrap}
 .mq{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;border-radius:16px;padding:16px 18px;min-height:290px;cursor:pointer;box-shadow:0 14px 34px -18px rgba(2,10,50,.75);border:3px solid transparent;transition:transform .12s}
 .mq:hover{transform:translateY(-2px)}.mq[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.35),0 14px 34px -18px rgba(2,10,50,.75)}
-.mq-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.mq-h b{display:block;font-size:17px;letter-spacing:.3px}.mq-h em{display:block;font-style:italic;font-size:14px;opacity:.9;margin-top:2px}
+.mq-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.mq-h b{display:block;font-size:17px;letter-spacing:.3px}.mq-h em{display:block;font-style:italic;font-size:14px;opacity:.85;margin-top:2px}
 .mq-n{font-family:var(--num,inherit);font-size:44px;font-weight:800;line-height:1}
 .mq ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
-.mq li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;background:rgba(255,255,255,.88);color:#1B2433;border-radius:9px;padding:6px 9px;font-size:12.5px}
-.mq li a,.mq li b{color:#1747B8}.mq-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mq-p{font-size:11.5px;color:#4B586F;white-space:nowrap}
+.mq li{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,150px) auto;gap:8px;align-items:center;background:#fff;color:#1B2433;border-radius:9px;padding:6px 9px;font-size:12.5px}
+.mq li a,.mq li b{color:#1747B8}.mq-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mq-p{font-size:11.5px;color:#4B586F;white-space:nowrap}.mq-r{font-size:11.5px;color:#4B586F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:1px solid #E2E6EE;padding-left:8px}
 .mq-mais{font-size:12.5px;font-weight:700;opacity:.9}.mq-vazio{font-size:13px;opacity:.85;margin-top:auto;margin-bottom:auto}
 @media (max-width:900px){.mqw{grid-template-columns:30px 1fr}.mq-ax{display:none}}
 
@@ -729,23 +729,24 @@ function valSort(r,k){
   return norm(r[k]);
 }
 /* ============================ MATRIZ DE PRIORIDADES (Eisenhower) ============================ */
-const QD={1:{t:'Importante e urgente',a:'Faça na hora!',bg:'#B5E21E',tx:'#1B2A06'},2:{t:'Importante, mas não urgente',a:'Programe-se',bg:'#F7822B',tx:'#2E1400'},
-  3:{t:'Urgente, mas não importante',a:'Delegue',bg:'#9DD8EA',tx:'#0C2C38'},4:{t:'Não urgente e não importante',a:'Faça no tempo livre ou elimine',bg:'#E3170A',tx:'#FFFFFF'}};
+/* cores suaves: fundo claro + faixa de destaque (ac) no topo */
+const QD={1:{t:'Importante e urgente',a:'Faça na hora!',bg:'#EEF5DC',ac:'#8DB321',tx:'#3B5200'},2:{t:'Importante, mas não urgente',a:'Programe-se',bg:'#FBEDE1',ac:'#E8904A',tx:'#7A3A06'},
+  3:{t:'Urgente, mas não importante',a:'Delegue',bg:'#E6F2F6',ac:'#5FAECB',tx:'#134B60'},4:{t:'Não urgente e não importante',a:'Faça no tempo livre ou elimine',bg:'#F8E4E2',ac:'#D0594E',tx:'#7A1A12'}};
 function vMatriz(){
   const rows=filtrar(S.rows,{semSit:true}).filter(r=>r.aberta), q={1:[],2:[],3:[],4:[],5:[]};
   rows.forEach(r=>q[r.quad]&&q[r.quad].push(r));
   Object.values(q).forEach(l=>l.sort((a,b)=>(a.dias==null?1e9:a.dias)-(b.dias==null?1e9:b.dias)||a.po-b.po));
   const sel=S.quad||1, semCls=q[5], alerta=rows.filter(r=>r.alertaUrg);
   let h=secT('2','Matriz de prioridades','atividades abertas pelo campo Matriz de Prioridade do Jira · clique num quadrante para ver a lista');
-  const item=r=>'<li><span class="mq-k">'+lkKey(r)+'</span><span class="mq-t" title="'+esc(r.res)+'">'+esc(r.res)+'</span><span class="mq-p">'+(r.dias==null?'sem data':r.dias<0?Math.abs(r.dias)+' d atrasada':r.dias===0?'vence hoje':'vence em '+r.dias+' d')+'</span></li>';
-  const quad=n=>{const d=QD[n],l=q[n];return '<button class="mq" data-a="quad" data-v="'+n+'" aria-pressed="'+(sel===n)+'" style="background:'+d.bg+';color:'+d.tx+'">'
-    +'<div class="mq-h"><div><b>'+d.t.toUpperCase()+'</b><em>'+d.a+'</em></div><span class="mq-n">'+nf(l.length)+'</span></div>'
+  const item=r=>'<li><span class="mq-k">'+lkKey(r)+'</span><span class="mq-t" title="'+esc(r.res)+'">'+esc(r.res)+'</span><span class="mq-r" title="'+esc(r.resp)+'">'+esc(r.resp)+'</span><span class="mq-p">'+(r.dias==null?'sem data':r.dias<0?Math.abs(r.dias)+' d atrasada':r.dias===0?'vence hoje':'vence em '+r.dias+' d')+'</span></li>';
+  const quad=n=>{const d=QD[n],l=q[n];return '<button class="mq" data-a="quad" data-v="'+n+'" aria-pressed="'+(sel===n)+'" style="background:'+d.bg+';color:'+d.tx+';box-shadow:inset 0 6px 0 '+d.ac+',0 14px 34px -18px rgba(2,10,50,.6)">'
+    +'<div class="mq-h"><div><b>'+d.t.toUpperCase()+'</b><em>'+d.a+'</em></div><span class="mq-n" style="color:'+d.ac+'">'+nf(l.length)+'</span></div>'
     +(l.length?'<ul>'+l.slice(0,5).map(item).join('')+'</ul>'+(l.length>5?'<div class="mq-mais">+ '+nf(l.length-5)+' atividades · clique para ver todas</div>':''):'<div class="mq-vazio">Nenhuma atividade aqui.</div>')+'</button>'};
   h+='<div class="mqw"><div></div><div class="mq-ax">URGENTE</div><div class="mq-ax">NÃO URGENTE</div>'
     +'<div class="mq-ay"><span>IMPORTANTE</span></div>'+quad(1)+quad(2)
     +'<div class="mq-ay"><span>NÃO IMPORTANTE</span></div>'+quad(3)+quad(4)+'</div>';
   const L=q[sel],d=QD[sel];
-  h+='<div class="card" style="margin-top:16px"><div class="ct"><h2><i class="sw" style="background:'+d.bg+';width:14px;height:14px;border-radius:4px;display:inline-block;margin-right:8px;vertical-align:-2px"></i>'+d.t+' · '+d.a+'</h2><span>'+nf(L.length)+' atividades abertas</span></div>'
+  h+='<div class="card" style="margin-top:16px"><div class="ct"><h2><i class="sw" style="background:'+d.ac+';width:14px;height:14px;border-radius:4px;display:inline-block;margin-right:8px;vertical-align:-2px"></i>'+d.t+' · '+d.a+'</h2><span>'+nf(L.length)+' atividades abertas</span></div>'
     +(L.length?'<div class="tw"><table><thead><tr><th>Chave</th><th>Atividade</th><th>Responsável</th><th>Status</th><th>Data limite</th><th class="num">Prazo</th></tr></thead><tbody>'
       +L.map(r=>'<tr><td class="nw">'+lkKey(r)+'</td><td><div class="trunc" title="'+esc(r.res)+'">'+esc(r.res)+'</div></td><td><div class="trunc" style="max-width:180px">'+esc(r.resp)+'</div></td><td class="nw">'+esc(r.status)+'</td><td class="nw">'+fmtD(r.lim)+'</td><td class="num nw" style="color:'+(r.dias!=null&&r.dias<0?'#C0304F':'inherit')+'">'+(r.dias==null?'—':r.dias<0?Math.abs(r.dias)+' d atrasada':r.dias+' d')+'</td></tr>').join('')+'</tbody></table></div>'
       :'<div class="empty">Nenhuma atividade neste quadrante.</div>')+'</div>';
@@ -755,7 +756,7 @@ function vMatriz(){
   if(alerta.length) h+='<div class="card" style="margin-top:16px"><div class="ct"><h2>Marcadas como não urgentes, mas com prazo perto</h2><span>'+nf(alerta.length)+' atividades atrasadas ou que vencem em até '+CONFIG.URGENTE_DIAS+' dias · vale revisar a classificação</span></div>'+tab(alerta.slice().sort((a,b)=>a.dias-b.dias))+'</div>';
   const pes=[...new Set(rows.map(r=>r.resp))].map(p=>{const l=rows.filter(r=>r.resp===p);return {p,n:l.length,c:[1,2,3,4,5].map(k=>l.filter(r=>r.quad===k).length)}}).sort((a,b)=>b.c[0]-a.c[0]||b.n-a.n);
   h+='<div class="card" style="margin-top:16px"><div class="ct"><h2>Matriz por responsável</h2><span>atividades abertas de cada pessoa em cada quadrante</span></div><div class="tw"><table><thead><tr><th>Responsável</th>'
-    +[1,2,3,4].map(k=>'<th class="num"><i class="sw" style="background:'+QD[k].bg+';width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:5px"></i>'+QD[k].a.replace(' ou elimine','/elimine')+'</th>').join('')+'<th class="num">Sem classificação</th><th class="num">Total</th></tr></thead><tbody>'
+    +[1,2,3,4].map(k=>'<th class="num"><i class="sw" style="background:'+QD[k].ac+';width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:5px"></i>'+QD[k].a.replace(' ou elimine','/elimine')+'</th>').join('')+'<th class="num">Sem classificação</th><th class="num">Total</th></tr></thead><tbody>'
     +pes.map(o=>'<tr><td><b>'+esc(o.p)+'</b></td>'+o.c.map((v,k)=>'<td class="num" style="'+(v&&k===0?'font-weight:700;color:#4B6B00':'')+'">'+(v?nf(v):'—')+'</td>').join('')+'<td class="num"><b>'+nf(o.n)+'</b></td></tr>').join('')+'</tbody></table></div></div>';
   h+='<p class="note"><b>Como a matriz é montada:</b> cada atividade aberta entra no quadrante escolhido no campo <b>Matriz de Prioridade</b> do Jira. '
     +(semCls.length?'<b>'+nf(semCls.length)+' atividade(s) abertas estão com o campo vazio</b> e aparecem em "Sem classificação". ':'')
