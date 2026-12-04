@@ -286,6 +286,18 @@ tbody tr:hover td{background:#E8F0FF}
 .cbx-i.sel{font-weight:600;color:var(--royal)}
 .cbx-n{padding:10px;color:var(--mute);font-size:12px}
 @media (max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3,.g111{grid-template-columns:minmax(0,1fr)}}
+.mqw{display:grid;grid-template-columns:44px 1fr 1fr;grid-template-rows:auto 1fr 1fr;gap:10px}
+.mq-ax{text-align:center;font-weight:800;font-size:16px;letter-spacing:1px;color:#fff;padding:2px 0}
+.mq-ay{display:flex;align-items:center;justify-content:center}.mq-ay span{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:800;font-size:16px;letter-spacing:1px;color:#fff;white-space:nowrap}
+.mq{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;border-radius:16px;padding:16px 18px;min-height:290px;cursor:pointer;box-shadow:0 14px 34px -18px rgba(2,10,50,.75);border:3px solid transparent;transition:transform .12s}
+.mq:hover{transform:translateY(-2px)}.mq[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.35),0 14px 34px -18px rgba(2,10,50,.75)}
+.mq-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.mq-h b{display:block;font-size:17px;letter-spacing:.3px}.mq-h em{display:block;font-style:italic;font-size:14px;opacity:.9;margin-top:2px}
+.mq-n{font-family:var(--num,inherit);font-size:44px;font-weight:800;line-height:1}
+.mq ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.mq li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;background:rgba(255,255,255,.88);color:#1B2433;border-radius:9px;padding:6px 9px;font-size:12.5px}
+.mq li a,.mq li b{color:#1747B8}.mq-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mq-p{font-size:11.5px;color:#4B586F;white-space:nowrap}
+.mq-mais{font-size:12.5px;font-weight:700;opacity:.9}.mq-vazio{font-size:13px;opacity:.85;margin-top:auto;margin-bottom:auto}
+@media (max-width:900px){.mqw{grid-template-columns:30px 1fr}.mq-ax{display:none}}
 
 /* ===== MODO TV 1920×1080 ===== */
 #tv{display:none}
@@ -374,9 +386,10 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
   </div>
   <nav role="tablist" aria-label="Seções">
     <button role="tab" data-a="tab" data-v="geral" aria-selected="true">1 · Visão geral</button>
-    <button role="tab" data-a="tab" data-v="equipe" aria-selected="false">2 · Equipe</button>
-    <button role="tab" data-a="tab" data-v="projetos" aria-selected="false">3 · Status e tipos</button>
-    <button role="tab" data-a="tab" data-v="detalhe" aria-selected="false">4 · Detalhamento</button>
+    <button role="tab" data-a="tab" data-v="matriz" aria-selected="false">2 · Matriz de prioridades</button>
+    <button role="tab" data-a="tab" data-v="equipe" aria-selected="false">3 · Equipe</button>
+    <button role="tab" data-a="tab" data-v="projetos" aria-selected="false">4 · Status e tipos</button>
+    <button role="tab" data-a="tab" data-v="detalhe" aria-selected="false">5 · Detalhamento</button>
   </nav>
   <div class="farol" id="farol" aria-hidden="true"></div>
 </header>
@@ -408,6 +421,9 @@ const CONFIG = {
   JIRA_URL: "https://qualidadepierserv.atlassian.net",
   PROJETO: "Gestão de Atividades da Qualidade",   // o painel mostra só este projeto do Jira (vazio = todos)
   REFRESH_MIN: 60,                               // recarrega os dados a cada X minutos (0 = desliga)
+  /* Matriz de prioridades (pedido do diretor): IMPORTANTE = Prioridade do Jira Mais alta ou Alta ·
+     URGENTE = atrasada ou vence em até URGENTE_DIAS dias (pela Data limite). Vale para as atividades abertas. */
+  URGENTE_DIAS: 7,
   PARADA_DIAS: 15                                // "sem movimentação" a partir de X dias sem atualização
 };
 
@@ -477,7 +493,7 @@ function normJira(t){
     o.parada=o.aberta&&o.atual!=null&&(HOJE-meia(o.atual))/DIA>=CONFIG.PARADA_DIAS;
     o.idade=o.criado!=null?Math.round((HOJE-meia(o.criado))/DIA):null;
     o.ciclo=(o.fase==='done'&&o.criado&&o.resolv)?Math.max(0,(o.resolv-o.criado)/DIA):null;
-    o.po=prioOrd(o.prio); o.epico=o.pai||'Sem épico';
+    o.po=prioOrd(o.prio); o.imp=o.po<=1; o.urg=o.aberta&&o.dias!=null&&o.dias<=CONFIG.URGENTE_DIAS; o.quad=o.aberta?(o.imp?(o.urg?1:2):(o.urg?3:4)):0; o.epico=o.pai||'Sem épico';
     o.busca=norm([o.key,o.res,o.resp,o.proj,o.status,o.tipo,o.relator,o.pai,o.rot].join(' '));
     return o;
   }).filter(o=>o.key||o.res);
@@ -702,6 +718,35 @@ function valSort(r,k){
   if(k==='key'){const m=String(r.key).match(/^(.*?)-(\d+)$/);return m?norm(m[1])+String(+m[2]).padStart(8,'0'):norm(r.key)}
   return norm(r[k]);
 }
+/* ============================ MATRIZ DE PRIORIDADES (Eisenhower) ============================ */
+const QD={1:{t:'Importante e urgente',a:'Faça na hora!',bg:'#B5E21E',tx:'#1B2A06'},2:{t:'Importante, mas não urgente',a:'Programe-se',bg:'#F7822B',tx:'#2E1400'},
+  3:{t:'Urgente, mas não importante',a:'Delegue',bg:'#9DD8EA',tx:'#0C2C38'},4:{t:'Não urgente e não importante',a:'Faça no tempo livre ou elimine',bg:'#E3170A',tx:'#FFFFFF'}};
+function vMatriz(){
+  const rows=filtrar(S.rows,{semSit:true}).filter(r=>r.aberta), q={1:[],2:[],3:[],4:[]};
+  rows.forEach(r=>q[r.quad]&&q[r.quad].push(r));
+  Object.values(q).forEach(l=>l.sort((a,b)=>(a.dias==null?1e9:a.dias)-(b.dias==null?1e9:b.dias)||a.po-b.po));
+  const sel=S.quad||1, semPrio=rows.filter(r=>r.po>=5).length;
+  let h=secT('2','Matriz de prioridades','atividades abertas classificadas por importância (prioridade do Jira) e urgência (data limite) · clique num quadrante para ver a lista');
+  const item=r=>'<li><span class="mq-k">'+lkKey(r)+'</span><span class="mq-t" title="'+esc(r.res)+'">'+esc(r.res)+'</span><span class="mq-p">'+(r.dias==null?'sem data':r.dias<0?Math.abs(r.dias)+' d atrasada':r.dias===0?'vence hoje':'vence em '+r.dias+' d')+'</span></li>';
+  const quad=n=>{const d=QD[n],l=q[n];return '<button class="mq" data-a="quad" data-v="'+n+'" aria-pressed="'+(sel===n)+'" style="background:'+d.bg+';color:'+d.tx+'">'
+    +'<div class="mq-h"><div><b>'+d.t.toUpperCase()+'</b><em>'+d.a+'</em></div><span class="mq-n">'+nf(l.length)+'</span></div>'
+    +(l.length?'<ul>'+l.slice(0,5).map(item).join('')+'</ul>'+(l.length>5?'<div class="mq-mais">+ '+nf(l.length-5)+' atividades · clique para ver todas</div>':''):'<div class="mq-vazio">Nenhuma atividade aqui.</div>')+'</button>'};
+  h+='<div class="mqw"><div></div><div class="mq-ax">URGENTE</div><div class="mq-ax">NÃO URGENTE</div>'
+    +'<div class="mq-ay"><span>IMPORTANTE</span></div>'+quad(1)+quad(2)
+    +'<div class="mq-ay"><span>NÃO IMPORTANTE</span></div>'+quad(3)+quad(4)+'</div>';
+  const L=q[sel],d=QD[sel];
+  h+='<div class="card" style="margin-top:16px"><div class="ct"><h2><i class="sw" style="background:'+d.bg+';width:14px;height:14px;border-radius:4px;display:inline-block;margin-right:8px;vertical-align:-2px"></i>'+d.t+' · '+d.a+'</h2><span>'+nf(L.length)+' atividades abertas</span></div>'
+    +(L.length?'<div class="tw"><table><thead><tr><th>Chave</th><th>Atividade</th><th>Responsável</th><th>Prioridade</th><th>Status</th><th>Data limite</th><th class="num">Prazo</th></tr></thead><tbody>'
+      +L.map(r=>'<tr><td class="nw">'+lkKey(r)+'</td><td><div class="trunc" title="'+esc(r.res)+'">'+esc(r.res)+'</div></td><td><div class="trunc" style="max-width:180px">'+esc(r.resp)+'</div></td><td class="nw">'+esc(r.prio)+'</td><td class="nw">'+esc(r.status)+'</td><td class="nw">'+fmtD(r.lim)+'</td><td class="num nw" style="color:'+(r.dias!=null&&r.dias<0?'#C0304F':'inherit')+'">'+(r.dias==null?'—':r.dias<0?Math.abs(r.dias)+' d atrasada':r.dias+' d')+'</td></tr>').join('')+'</tbody></table></div>'
+      :'<div class="empty">Nenhuma atividade neste quadrante.</div>')+'</div>';
+  const pes=[...new Set(rows.map(r=>r.resp))].map(p=>{const l=rows.filter(r=>r.resp===p);return {p,n:l.length,c:[1,2,3,4].map(k=>l.filter(r=>r.quad===k).length)}}).sort((a,b)=>b.c[0]-a.c[0]||b.n-a.n);
+  h+='<div class="card" style="margin-top:16px"><div class="ct"><h2>Matriz por responsável</h2><span>atividades abertas de cada pessoa em cada quadrante</span></div><div class="tw"><table><thead><tr><th>Responsável</th>'
+    +[1,2,3,4].map(k=>'<th class="num"><i class="sw" style="background:'+QD[k].bg+';width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:5px"></i>'+QD[k].a.replace(' ou elimine','/elimine')+'</th>').join('')+'<th class="num">Total</th></tr></thead><tbody>'
+    +pes.map(o=>'<tr><td><b>'+esc(o.p)+'</b></td>'+o.c.map((v,k)=>'<td class="num" style="'+(v&&k===0?'font-weight:700;color:#4B6B00':'')+'">'+(v?nf(v):'—')+'</td>').join('')+'<td class="num"><b>'+nf(o.n)+'</b></td></tr>').join('')+'</tbody></table></div></div>';
+  h+='<p class="note"><b>Como a matriz é montada:</b> <b>Importante</b> = prioridade do Jira <b>Mais alta</b> ou <b>Alta</b>; Média, Baixa e Mais baixa = não importante. <b>Urgente</b> = atividade atrasada ou que vence em até '+CONFIG.URGENTE_DIAS+' dias (pela data limite); sem data limite = não urgente. '
+    +(semPrio?'<b>'+nf(semPrio)+' atividade(s) abertas estão sem prioridade</b> e entram como não importantes. ':'')+'Para uma atividade mudar de quadrante, basta ajustar a <b>Prioridade</b> ou a <b>Data limite</b> no Jira.</p>';
+  return h;
+}
 function vDetalhe(){
   const base=filtrar(S.rows,{semSit:true}), c=contar(base), f=S.f;
   let rows=filtrar(S.rows);
@@ -730,7 +775,7 @@ function render(){
     if(S.todos.length){const ps=[...new Set(S.todos.map(r=>r.proj))].sort();
       $('main').innerHTML=h+'<div class="err"><b>Nenhuma atividade do projeto “'+esc(CONFIG.PROJETO)+'”.</b> Projetos que vieram do Jira: '+ps.map(esc).join(', ')+'. Ajuste CONFIG.PROJETO no HTML com o nome exato.</div>';return}
     $('main').innerHTML=h+(S.erro?'':'<div class="empty">Nenhuma atividade na aba Jira. Clique em “Atualizar”.</div>');return}
-  h+= S.tab==='equipe'? vEquipe() : S.tab==='projetos'? vProjetos() : S.tab==='detalhe'? vDetalhe() : vGeral();
+  h+= S.tab==='matriz'? vMatriz() : S.tab==='equipe'? vEquipe() : S.tab==='projetos'? vProjetos() : S.tab==='detalhe'? vDetalhe() : vGeral();
   $('main').innerHTML=h;
 }
 
@@ -800,6 +845,7 @@ document.addEventListener('click',e=>{
   if(a==='refresh'){atualizar();return}
   if(a==='csv'){exportarCsv();return}
   if(a==='tab'){S.tab=v;S.page=0;render();window.scrollTo(0,0);return}
+  if(a==='quad'){S.quad=+v;render();return}
   if(a==='clear'){Object.assign(f,{ano:'',mes:'',base:'criado',resp:'',status:'',prio:'',tipo:'',q:'',fase:'',parada:false,pai:''});f.sit=new Set();S.page=0;montarFiltros();render();return}
   if(a==='base'){f.base=v;S.page=0;montarFiltros();render();return}
   if(a==='sit'){f.sit=new Set([v]);irDetalhe();return}
