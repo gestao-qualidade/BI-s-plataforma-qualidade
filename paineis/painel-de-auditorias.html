@@ -460,7 +460,7 @@ function aderenciaAntiga(l){let a=0,b=0;l.forEach(r=>{if(r.c==='ok'||r.c==='par'
 const aval=l=>l.filter(r=>r.c==='ok'||r.c==='par'||r.c==='nok');
 function filtrar(rows,o){o=o||{};const f=S.f,q=norm(f.q);return rows.filter(r=>{
  if((f.ano||(!o.semMes&&f.mes))){if(!r.dt)return false;if(f.ano&&!mv(f.ano,r.dt.getFullYear()))return false;if(!o.semMes&&f.mes&&!mv(f.mes,r.dt.getMonth()+1))return false}
- if(f.gp&&!mv(f.gp,r.gp))return false;if(f.res&&!mv(f.res,r.c))return false;if(f.cat&&!mv(f.cat,r.cat))return false;if(f.st&&!mv(f.st,r.st))return false;if(f.aud&&!mv(f.aud,r.cod))return false;if(f.local&&!mv(f.local,r.local))return false;if(f.item&&!mv(f.item,r.tit))return false;if(!o.semDoc){const x=S.fp,nm=norm(x.num);if(x.doc&&!(cbxLista(x.doc)||[x.doc]).some(k=>r.cd[k]&&r.cd[k].size))return false;if(x.num&&!numOk(r.cd,x.num,x.doc?(cbxLista(x.doc)||[x.doc]):DOCS.map(d=>d[0])))return false}if(f.lider&&!mv(f.lider,r.lider))return false;
+ if(!f.st&&!o.comCanc&&/cancel/i.test(r.st||''))return false;if(f.gp&&!mv(f.gp,r.gp))return false;if(f.res&&!mv(f.res,r.c))return false;if(f.cat&&!mv(f.cat,r.cat))return false;if(f.st&&!mv(f.st,r.st))return false;if(f.aud&&!mv(f.aud,r.cod))return false;if(f.local&&!mv(f.local,r.local))return false;if(f.item&&!mv(f.item,r.tit))return false;if(!o.semDoc){const x=S.fp,nm=norm(x.num);if(x.doc&&!(cbxLista(x.doc)||[x.doc]).some(k=>r.cd[k]&&r.cd[k].size))return false;if(x.num&&!numOk(r.cd,x.num,x.doc?(cbxLista(x.doc)||[x.doc]):DOCS.map(d=>d[0])))return false}if(f.lider&&!mv(f.lider,r.lider))return false;
  if(f.dim&&r[f.dim.k]!==f.dim.v)return false;if(q&&norm([r.cod,r.nome,r.local,r.tit,r.obs].join(' ')).indexOf(q)<0)return false;return true})}
 function montarFiltros(){const fill=(id,arr,cur)=>{const el=document.getElementById(id);el.innerHTML=el.options[0].outerHTML+arr.map(v=>'<option value="'+esc(v[0])+'">'+esc(v[1])+'</option>').join('');el.value=cur||''};
  const uq=k=>[...new Set(S.rows.map(r=>r[k]))].filter(Boolean).sort((a,b)=>a.localeCompare(b,'pt-BR')).map(v=>[v,v]);
@@ -730,7 +730,8 @@ function pizzasAud(gps){
   if(S.f.gp){const g2=gps.filter(g=>mv(S.f.gp,g.k));if(g2.length)gps=g2}
   const base=filtrar(S.rows);
   const res=gps.map(g=>{const l=base.filter(r=>r.gp===g.k);return pizza(g.l,'',CL.map(c=>({l:c.l,n:l.filter(r=>r.c===c.k).length,cor:c.cor})),'itens')}).join('');
-  const st=gps.map(g=>{const m=new Map();base.filter(r=>r.gp===g.k).forEach(r=>{if(!m.has(r.cod))m.set(r.cod,r.st||'(sem status)')});
+  const baseC=filtrar(S.rows,{comCanc:true});
+  const st=gps.map(g=>{const m=new Map();baseC.filter(r=>r.gp===g.k).forEach(r=>{if(!m.has(r.cod))m.set(r.cod,r.st||'(sem status)')});
     const v=[...m.values()],ks=AU_ST.map(x=>x.k),extra=[...new Set(v.filter(s=>ks.indexOf(s)<0))];
     return pizza(g.l,'',AU_ST.map(x=>({l:x.k,n:v.filter(s=>s===x.k).length,cor:x.cor})).concat(extra.map(s=>({l:s,n:v.filter(x=>x===s).length,cor:'#6B7A93'}))),'auditorias')}).join('');
   return '<div class="grid g11">'+card('Resultado dos itens','resposta de cada item auditado · por galpão','<div class="pzg">'+res+'</div>')
