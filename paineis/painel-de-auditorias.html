@@ -334,13 +334,13 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
 .rgh td{text-align:center;min-width:46px;border-left:2px solid #fff}
 @media (max-width:1100px){.rg3{grid-template-columns:minmax(0,1fr)}}
 /* pizzas · auditorias */
-.pzg{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.pzg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .pz{border:1px solid #E3EAF7;border-radius:12px;padding:10px 12px;background:#FBFCFF}
 .pz-t{font-weight:700;color:#0A1F6B;margin-bottom:4px}.pz-t span{font-weight:400;color:var(--mute);font-size:12px}
-.pz-c{display:flex;align-items:center;gap:10px}.pz-c svg{flex:none}
-.pz-l{display:flex;flex-direction:column;gap:3px;font-size:12px;min-width:0;flex:1}
-.pz-l div{display:grid;grid-template-columns:10px minmax(0,1fr) auto 34px;gap:6px;align-items:center}
-.pz-l i{width:10px;height:10px;border-radius:3px}.pz-l span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink2)}
+.pz-c{display:flex;flex-direction:column;align-items:center;gap:8px}.pz-c svg{flex:none}
+.pz-l{display:flex;flex-direction:column;gap:3px;font-size:12.5px;width:100%}
+.pz-l div{display:grid;grid-template-columns:10px minmax(0,1fr) auto 38px;gap:6px;align-items:center}
+.pz-l i{width:10px;height:10px;border-radius:3px}.pz-l span{color:var(--ink2);line-height:1.2}
 .pz-l b{font-family:'IBM Plex Sans Condensed',Arial}.pz-l em{font-style:normal;color:var(--mute);text-align:right}
 .pz-v{color:var(--mute);display:block!important}
 .rei-pl{display:inline-block;margin:1px 4px 1px 0;padding:1px 7px;border-radius:99px;font-size:11.5px;white-space:nowrap}
@@ -509,7 +509,7 @@ function vGeral(gps,heine){if(S.f.gp){const g2=gps.filter(g=>mv(S.f.gp,g.k));if(
  if(gps.length===1)k+=kpi('k-v30',nf(par),'Conformidade parcial','itens com resposta parcial','x');
  const ab=(key,lab)=>{const a=abaixo(base,gps,key);return kpi('k-v30',a.map(x=>x.n).join(' × '),lab+' abaixo da meta',gps.map((g,i)=>g.l+': '+a[i].n+' de '+a[i].t).join(' · '),'x')};
  k+='</div><div class="grid g6">'+kpi('k-ok',nf(base.filter(r=>r.forte).length),'Pontos fortes','itens marcados como ponto forte','x')+kpi('k-venc',nf(base.filter(r=>r.fraco).length),'Pontos fracos','itens marcados como ponto fraco','x')+kpi('k-v30',nf(nokL.filter(r=>r.w>=4).length),'NC de peso alto','não conformes com peso 4 ou 5','x')+ab('local','Locais')+ab('tit','Itens')+ab('cod','Auditorias');
- let h='<div class="grid g6">'+k+'</div>';
+ let h='<div class="grid g6">'+k+'</div>'+pizzasAud(heine?HK:GP.concat(HK));
  const meses=[...new Set(semMes.map(r=>mesKey(r.dt)).filter(Boolean))].sort().slice(-24);
  const gauge=st.map(x=>'<div style="margin:2px 0 4px"><div style="display:flex;justify-content:space-between;font-weight:600"><span><i class="sw" style="background:'+x.g.cor+'"></i> '+x.g.l+'</span><span style="font-family:IBM Plex Sans Condensed,Arial;font-size:22px;color:'+(x.ad==null?'var(--mute)':x.ad>=META?'var(--ok)':'var(--venc)')+'">'+fp(x.ad)+'</span></div><div class="gz"><i style="width:'+(x.ad||0)+'%;background:'+gr(x.g.cor)+'"></i><b style="left:'+META+'%"></b><em style="left:'+META+'%">meta '+META+'%</em></div></div>').join('');
  const stk=st.map(x=>{const t=x.l.length,d=CL.filter(c=>c.k!=='par'||base.some(r=>r.c==='par')).map(c=>({c,n:x.l.filter(r=>r.c===c.k).length}));return'<div style="margin:10px 0 16px"><div style="font-weight:600;margin-bottom:6px"><i class="sw" style="background:'+x.g.cor+'"></i> '+x.g.l+' <span style="color:var(--mute);font-weight:400">· '+nf(t)+' itens</span></div><div class="stk">'+d.map(o=>o.n?'<i style="width:'+o.n/t*100+'%;background:'+gv(o.c.cor)+'" title="'+o.c.l+': '+nf(o.n)+' ('+fp(o.n/t*100)+')"></i>':'').join('')+'</div><div class="leg" style="margin-top:6px">'+d.map(o=>'<span><i style="background:'+o.c.cor+'"></i>'+o.c.l+': <b>'+nf(o.n)+'</b> ('+Math.round(t?o.n/t*100:0)+'%)</span>').join('')+'</div></div>'}).join('');
@@ -521,7 +521,7 @@ function vGeral(gps,heine){if(S.f.gp){const g2=gps.filter(g=>mv(S.f.gp,g.k));if(
   +'<div class="grid g11">'+card('Não conformidades por local','10 locais com mais ocorrências',contagem(nokL,gps,r=>r.local))+card('Não conformidades por peso do item','peso 5 ou mais agrupado',contagem(nokL,gps,r=>'Peso '+(r.w>=5?'5+':Math.round(r.w)),{asc:1,lim:6}))+'</div>'
   +'<div class="grid g11">'+card('Pontos fortes × pontos fracos','itens marcados na auditoria',rowsGp(ff,gps))+card('Aderência por auditoria','12 mais recentes · clique para filtrar',porAud(base,gps))+'</div>'
   +(heine?docsHK(semDoc):'')
-  +pizzasAud(heine?HK:GP.concat(HK))
+  
   +'<p class="note">Aderência de cada auditoria = a mesma do Qualiex (“Aderência à norma”, relatório de resumo)'+(S.met==='peso'?'':' · no modo “por pergunta” o painel recalcula com cada pergunta valendo 1')+'. Mês e galpão = média das auditorias. Por local e por item o painel calcula com a regra de cada norma no Qualiex; resposta parcial vale 50% e itens sem resposta ficam fora. '+(heine?'':'Galpão Heineken fica em aba própria.')+'</p>'+regrasNota(gps);
  return h}
 const COLS=[['gp','Galpão'],['cod','Auditoria'],['dt','Data'],['local','Local'],['tit','Item auditado'],['resp','Resposta'],['w','Peso'],['obs','Observação']];
@@ -710,7 +710,7 @@ function auSoLideresProg(){
 
 /* ---------- gráfico de pizza (rosca) ---------- */
 function pizza(titulo,sub,fatias,un){
-  const t=fatias.reduce((s,f)=>s+f.n,0),R=62,r=40,C=80;
+  const t=fatias.reduce((s,f)=>s+f.n,0),R=64,r=44,C=80;
   let svg='';
   if(!t) svg='<circle cx="'+C+'" cy="'+C+'" r="'+R+'" fill="#EEF2F8"/><circle cx="'+C+'" cy="'+C+'" r="'+r+'" fill="#fff"/>';
   else{let a=-Math.PI/2;const vis=fatias.filter(f=>f.n);
@@ -722,19 +722,19 @@ function pizza(titulo,sub,fatias,un){
       a+=ang});
     svg+='<circle cx="'+C+'" cy="'+C+'" r="'+(r-1)+'" fill="#fff"/>'}
   svg+='<text x="'+C+'" y="'+(C-2)+'" text-anchor="middle" font-size="22" font-weight="700" fill="#0A1F6B" font-family="IBM Plex Sans Condensed,Arial">'+nf(t)+'</text><text x="'+C+'" y="'+(C+16)+'" text-anchor="middle" font-size="11" fill="#6B7A93">'+un+'</text>';
-  return '<div class="pz"><div class="pz-t">'+titulo+(sub?' <span>'+sub+'</span>':'')+'</div><div class="pz-c"><svg viewBox="0 0 160 160" width="150" height="150" role="img" aria-label="'+esc(titulo)+'">'+svg+'</svg><div class="pz-l">'
+  return '<div class="pz"><div class="pz-t">'+titulo+(sub?' <span>'+sub+'</span>':'')+'</div><div class="pz-c"><svg viewBox="0 0 160 160" width="132" height="132" role="img" aria-label="'+esc(titulo)+'">'+svg+'</svg><div class="pz-l">'
     +fatias.filter(f=>f.n).map(f=>'<div><i style="background:'+f.cor+'"></i><span>'+f.l+'</span><b>'+nf(f.n)+'</b><em>'+Math.round(f.n/t*100)+'%</em></div>').join('')+(t?'':'<div class="pz-v">Sem dados com os filtros atuais.</div>')+'</div></div></div>';
 }
 const AU_ST=[{k:'Concluída',cor:'#0E8A7D'},{k:'Em execução',cor:'#1F4FD8'},{k:'Planejando',cor:'#E3A008'},{k:'Cancelada',cor:'#A9B4C6'}];
 function pizzasAud(gps){
   if(S.f.gp){const g2=gps.filter(g=>mv(S.f.gp,g.k));if(g2.length)gps=g2}
   const base=filtrar(S.rows);
-  const res=gps.map(g=>{const l=base.filter(r=>r.gp===g.k);return pizza(g.l,'',CL.map(c=>({l:c.l,n:l.filter(r=>r.c===c.k).length,cor:c.cor})),'itens')}).join('');
+  const res=gps.map(g=>{const l=base.filter(r=>r.gp===g.k);return pizza(g.l,'',CL.filter(c=>c.k!=='sr'&&(c.k!=='par'||l.some(r=>r.c==='par'))).map(c=>({l:c.l,n:l.filter(r=>r.c===c.k).length,cor:c.cor})),'itens')}).join('');
   const baseC=filtrar(S.rows,{comCanc:true});
   const st=gps.map(g=>{const m=new Map();baseC.filter(r=>r.gp===g.k).forEach(r=>{if(!m.has(r.cod))m.set(r.cod,r.st||'(sem status)')});
     const v=[...m.values()],ks=AU_ST.map(x=>x.k),extra=[...new Set(v.filter(s=>ks.indexOf(s)<0))];
     return pizza(g.l,'',AU_ST.map(x=>({l:x.k,n:v.filter(s=>s===x.k).length,cor:x.cor})).concat(extra.map(s=>({l:s,n:v.filter(x=>x===s).length,cor:'#6B7A93'}))),'auditorias')}).join('');
-  return '<div class="grid g11">'+card('Resultado dos itens','resposta de cada item auditado · por galpão','<div class="pzg">'+res+'</div>')
+  return '<div class="grid g11" style="margin:14px 0">'+card('Resultado dos itens','resposta de cada item auditado · sem os itens em branco · por galpão','<div class="pzg">'+res+'</div>')
     +card('Status das auditorias','quantidade de auditorias em cada status · por galpão','<div class="pzg">'+st+'</div>')+'</div>';
 }
 
