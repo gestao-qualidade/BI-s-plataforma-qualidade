@@ -64,6 +64,7 @@ main{max-width:98%;margin:0 auto;padding:18px 28px 40px}
 .ct span{font-size:12px;color:var(--mute)}
 .grid{display:grid;gap:14px;margin-bottom:14px}
 .g6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.g5{grid-template-columns:repeat(5,minmax(0,1fr))}
 .g21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
 .g11{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 
@@ -177,8 +178,8 @@ tbody tr:hover td{background:#F1F6FF}
 a{color:var(--royal)}
 @media (max-width:640px){.logo{height:64px}.tt{padding-left:14px}h1{font-size:19px}}
 
-@media (max-width:1100px){.g6{grid-template-columns:repeat(3,minmax(0,1fr))}.g21,.g11{grid-template-columns:minmax(0,1fr)}.band{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:640px){.g6{grid-template-columns:repeat(2,minmax(0,1fr))}.hd,.fbi,main,nav{padding-left:14px;padding-right:14px}}
+@media (max-width:1100px){.g5,.g6{grid-template-columns:repeat(3,minmax(0,1fr))}.g21,.g11{grid-template-columns:minmax(0,1fr)}.band{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.g5,.g6{grid-template-columns:repeat(2,minmax(0,1fr))}.hd,.fbi,main,nav{padding-left:14px;padding-right:14px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
 /* ===== polimento visual v2 ===== */
@@ -369,7 +370,6 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
   </div>
   <nav role="tablist" aria-label="Seções">
     <button role="tab" data-a="tab" data-v="geral" aria-selected="true">Visão geral</button>
-    <button role="tab" data-a="tab" data-v="custos" aria-selected="false">Custos da não conformidade</button>
     <button role="tab" data-a="tab" data-v="planos" aria-selected="false">Planos de ação</button>
     <button role="tab" data-a="tab" data-v="prazo" aria-selected="false">Prazos e etapas</button>
     <button role="tab" data-a="tab" data-v="rei" aria-selected="false">Reincidência</button>
@@ -416,18 +416,12 @@ const TIPOS=[
   {k:'nci',l:'Não conformidade interna',cor:'#2F6BFF'},
   {k:'rc', l:'Reclamação do cliente',   cor:'#F08A24'}
 ];
-const COMP=[
-  {k:'rnc',  l:'Custo informado na RNC',            cor:'#0A1F6B'},
-  {k:'plano',l:'Custo reportado nos planos de ação',cor:'#2F6BFF'},
-  {k:'extr', l:'Valor do extravio/NF',              cor:'#F08A24'},
-  {k:'frete',l:'Valor do frete',                    cor:'#0E8A7D'}
-];
 const DIMS=[['ocorr','Ocorrência'],['categoria','Categoria'],['cliente','Cliente'],['local','Local'],['transp','Transportadora'],['resp','Responsável'],['dir','Direcionada para'],['fornecedor','Fornecedor']];
 const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const S={
   hoje:null, mode:'', info:'', tab:'geral', rnc:[], planos:[], fora:0, demo:false, erro:'',
   f:{ano:'',mesNum:'',tipo:'',cliente:'',cat:'',ocorr:new Set(),plano:new Set(),respPl:new Set(),status:'',q:'',dim:null},
-  base:'emissao', comp:{rnc:true,plano:true,extr:false,frete:false},
+  base:'emissao', 
   par:{dim:'ocorr',met:'qtd'}, sort:{k:'dt',dir:-1}, page:0
 };
 S.hoje=inicioDia(new Date());
@@ -598,8 +592,9 @@ function gerarDemo(){
 
 /* ============================ FILTROS ============================ */
 const dt=r=>(S.base==='ocorrencia'&&r.dataOc)?r.dataOc:(r.emissao||r.dataOc);
-function custo(r){return (S.comp.rnc?r.custoRnc:0)+(S.comp.plano?r.custoPlanos:0)+(S.comp.extr?r.extr:0)+(S.comp.frete?r.frete:0)}
-function custoComp(r,k){return k==='rnc'?r.custoRnc:k==='plano'?r.custoPlanos:k==='extr'?r.extr:r.frete}
+function progTxt(v){const t=String(v==null?'':v).trim();if(t==='')return '—';const n=parseFloat(t.replace('%','').replace(',','.'));if(isNaN(n))return esc(t);return Math.round(t.indexOf('%')>=0||n>1?n:n*100)+'%'}
+function periodoTxt(rows){let a=null,b=null;rows.forEach(r=>{const d=dt(r);if(d){if(!a||d<a)a=d;if(!b||d>b)b=d}});return a?fmtData(a)+' a '+fmtData(b):'—'}
+function tiposTxt(){const f=S.f;if(!f.tipo)return 'interna + reclamação do cliente';const l=cbxLista(f.tipo)||[f.tipo];return 'somente '+l.map(k=>tipoInfo(k).l.toLowerCase()).join(' + ')}
 function filtrar(rows,o){
   o=o||{}; const f=S.f,q=norm(f.q);
   return rows.filter(r=>{
@@ -883,7 +878,7 @@ function render(){
   if(!S.rnc.length){
     el.innerHTML=h+'<div class="card empty">Nenhuma RNC com Tipo “Não conformidade interna” ou “Reclamação do cliente” foi encontrada na aba RNC'+(S.fora?' ('+nf(S.fora)+' RNCs de outros tipos foram ignoradas)':'')+'. Rode a importação e confira o nome do tipo no Qualiex.</div>';return;
   }
-  h+=S.tab==='geral'?vGeral():S.tab==='custos'?vCustos():S.tab==='planos'?vPlanos():S.tab==='rei'?vRei():S.tab==='prazo'?vPrazo():vDetalhe();
+  h+=S.tab==='geral'?vGeral():S.tab==='planos'?vPlanos():S.tab==='rei'?vRei():S.tab==='prazo'?vPrazo():vDetalhe();
   el.innerHTML=h;
 }
 function farol(){
@@ -893,7 +888,6 @@ function farol(){
 function kpi(cls,v,l,s,act,val){return '<button class="kpi '+cls+'" data-a="'+act+'"'+(val!=null?' data-v="'+val+'"':'')+'><div class="kv">'+v+'</div><div class="kl">'+l+'</div><div class="ks">'+s+'</div></button>'}
 function card(t,sub,body,extra){return '<div class="card"'+(extra||'')+'><div class="ct"><h2>'+t+'</h2><span>'+(sub||'')+'</span></div>'+body+'</div>'}
 function legTipos(){return '<div class="leg">'+TIPOS.map(t=>'<span><i style="background:'+t.cor+'"></i>'+t.l+'</span>').join('')+'</div>'}
-function legComp(){return '<div class="leg">'+COMP.filter(c=>S.comp[c.k]).map(c=>'<span><i style="background:'+c.cor+'"></i>'+c.l+'</span>').join('')+'</div>'}
 function notaFora(){return S.fora?'<p class="note">Escopo: apenas RNCs com Tipo “Não conformidade interna” ou “Reclamação do cliente”. '+nf(S.fora)+' RNCs de outros tipos foram desconsideradas.</p>':''}
 
 /* ---------- gráficos genéricos ---------- */
@@ -943,16 +937,16 @@ function topN(list,n,series){
 }
 function donut(rows){
   const tot=rows.length,R=54,C=2*Math.PI*R; let off=0;
-  const segs=TIPOS.map(t=>({t,n:rows.filter(r=>r.tipo===t.k).length,c:rows.filter(r=>r.tipo===t.k).reduce((a,r)=>a+custo(r),0)}));
+  const segs=TIPOS.map(t=>({t,n:rows.filter(r=>r.tipo===t.k).length}));
   let s='<div class="dn"><svg viewBox="0 0 140 140" width="170" height="170" role="img"><circle cx="70" cy="70" r="'+R+'" fill="none" stroke="#EEF1F6" stroke-width="20"/>';
   segs.forEach(g=>{const l=tot?g.n/tot*C:0;s+='<circle data-a="tipo" data-v="'+g.t.k+'" cx="70" cy="70" r="'+R+'" fill="none" stroke="'+g.t.cor+'" stroke-width="20" stroke-dasharray="'+l+' '+(C-l)+'" stroke-dashoffset="'+(-off)+'" transform="rotate(-90 70 70)" style="cursor:pointer"><title>'+g.t.l+': '+g.n+'</title></circle>';off+=l});
   s+='<text x="70" y="68" text-anchor="middle" font-size="26" font-weight="700" font-family="IBM Plex Sans Condensed,Arial" fill="#0A1F6B">'+nf(tot)+'</text><text x="70" y="86" text-anchor="middle" font-size="11" fill="#6B7A93">RNCs</text></svg><div class="dl">';
-  segs.forEach(g=>{s+='<button class="sr" data-a="tipo" data-v="'+g.t.k+'" aria-pressed="'+(S.f.tipo===g.t.k)+'"><i class="sw" style="background:'+g.t.cor+'"></i><span>'+g.t.l+'</span><span><b>'+nf(g.n)+'</b><span class="pc">'+pct(g.n,tot)+'%</span></span><span class="mb"><i style="width:'+pct(g.n,tot)+'%;background:'+g.t.cor+'"></i></span><span class="ks2">Custo: '+brlc(g.c)+'</span></button>'});
+  segs.forEach(g=>{s+='<button class="sr" data-a="tipo" data-v="'+g.t.k+'" aria-pressed="'+(S.f.tipo===g.t.k)+'"><i class="sw" style="background:'+g.t.cor+'"></i><span>'+g.t.l+'</span><span><b>'+nf(g.n)+'</b><span class="pc">'+pct(g.n,tot)+'%</span></span><span class="mb"><i style="width:'+pct(g.n,tot)+'%;background:'+g.t.cor+'"></i></span></button>'});
   return s+'</div></div>';
 }
 function pareto(rows){
-  const dim=S.par.dim,met=S.par.met;
-  const val=r=>met==='qtd'?1:custo(r);
+  const dim=S.par.dim,met='qtd';
+  const val=r=>1;
   const m=new Map(); rows.forEach(r=>{const k=r[dim];m.set(k,(m.get(k)||0)+val(r))});
   let l=[...m.entries()].map(([k,v])=>({k,v})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
   const total=l.reduce((a,x)=>a+x.v,0);
@@ -979,9 +973,9 @@ function pareto(rows){
   return {svg:s+'</svg>',n80:k80>=0?k80+1:items.length,total,itens:l.length,top:l[0]};
 }
 function cardPareto(rows){
-  const p=pareto(rows); const met=S.par.met;
+  const p=pareto(rows); const met='qtd';
   const ctrl='<span class="pc2"><select id="parDim" aria-label="Dimensão do Pareto">'+DIMS.map(d=>'<option value="'+d[0]+'"'+(S.par.dim===d[0]?' selected':'')+'>'+d[1]+'</option>').join('')+'</select>'
-    +'<span class="seg" style="margin:0"><button data-a="parmet" data-v="qtd" aria-pressed="'+(met==='qtd')+'">Quantidade</button><button data-a="parmet" data-v="custo" aria-pressed="'+(met==='custo')+'">Custo</button></span></span>';
+    +'</span>';
   if(typeof p==='string') return card('Pareto das não conformidades',ctrl,p);
   const dn=DIMS.find(d=>d[0]===S.par.dim)[1].toLowerCase();
   const txt='<p class="ks3"><b>'+p.n80+' de '+p.itens+'</b> '+dn+(p.itens>1?'s':'')+' concentram 80% do '+(met==='qtd'?'volume de RNCs':'custo')+'. Maior ofensor: <b>'+esc(p.top.k)+'</b> ('+Math.round(p.top.v/p.total*100)+'%).</p>';
@@ -991,17 +985,18 @@ function cardPareto(rows){
 /* ---------- visão geral ---------- */
 function vGeral(){
   const rows=filtrar(S.rnc), base=filtrar(S.rnc,{semMes:true});
-  const nci=rows.filter(r=>r.tipo==='nci').length, rc=rows.length-nci, ct=rows.reduce((a,r)=>a+custo(r),0);
+  const nci=rows.filter(r=>r.tipo==='nci').length, rc=rows.length-nci, semPl=rows.filter(r=>!r.nPl).length;
   const abertas=rows.filter(r=>norm(r.status)==='aberta').length;
   const plsL=rows.flatMap(r=>r.planos.filter(planoOk)), pls=plsL.length, atr=plsL.filter(p=>p.atrasado).length;
   let h='<div class="grid g6">'
-    +kpi('k-acc',nf(rows.length),'RNCs no escopo','interna + reclamação do cliente','x')
+    +kpi('k-acc',nf(rows.length),'RNCs no escopo',tiposTxt(),'x')
     +kpi('',nf(nci),'Não conformidade interna',pct(nci,rows.length)+'% do total','tipo','nci')
     +kpi('k-v30',nf(rc),'Reclamação do cliente',pct(rc,rows.length)+'% do total','tipo','rc')
-    +kpi('k-venc',brlc(ct),'Custo da não conformidade','média '+brl(rows.length?ct/rows.length:0)+' por RNC','tab','custos')
+    +kpi('',nf(semPl),'RNCs sem plano de ação',pct(semPl,rows.length)+'% do total','tab','planos')
     +kpi('',nf(abertas),'RNCs abertas',pct(abertas,rows.length)+'% do total','x')
     +kpi('k-venc',nf(atr),'Planos de ação atrasados','de '+nf(pls)+' planos vinculados','tab','planos')
-    +'</div>';
+    +'</div>'
+    +'<p class="note" style="margin:-4px 0 14px"><b>Escopo desta tela:</b> '+tiposTxt()+' · período '+periodoTxt(rows)+' (pela data de '+(S.base==='ocorrencia'?'ocorrência':'emissão')+') · '+nf(rows.length)+' de '+nf(S.rnc.length)+' RNCs do escopo do painel'+(tvFiltros()?' · há filtros ativos (veja as etiquetas acima)':' · sem filtros')+'</p>';
   const meses=mesesDe(base);
   h+='<div class="grid g21">'
     +card('RNCs mês a mês','Clique em um mês para filtrar o painel',colunas(meses,TIPOS,(m,t)=>base.filter(r=>mesKey(dt(r))===m&&r.tipo===t.k).length,nf)+legTipos())
@@ -1014,71 +1009,18 @@ function vGeral(){
   return h;
 }
 
-/* ---------- custos ---------- */
-function vCustos(){
-  const rows=filtrar(S.rnc), base=filtrar(S.rnc,{semMes:true}), sel=COMP.filter(c=>S.comp[c.k]);
-  const ct=rows.reduce((a,r)=>a+custo(r),0), comCusto=rows.filter(r=>custo(r)>0).length;
-  const maior=rows.slice().sort((a,b)=>custo(b)-custo(a))[0];
-  const cNci=rows.filter(r=>r.tipo==='nci').reduce((a,r)=>a+custo(r),0), cRc=ct-cNci;
-  let h=card('Composição do custo considerada','Escolha o que entra no “custo gasto com não conformidade”',
-    '<div class="comp">'+COMP.map(c=>'<button data-a="comp" data-v="'+c.k+'" aria-pressed="'+S.comp[c.k]+'"><i class="sw" style="background:'+c.cor+'"></i>'+c.l+' <b>'+brlc(rows.reduce((a,r)=>a+custoComp(r,c.k),0))+'</b></button>').join('')+'</div>',' style="margin-bottom:14px"');
-  h+='<div class="grid g6">'
-    +kpi('k-venc',brlc(ct),'Custo total',nf(rows.length)+' RNCs no escopo','x')
-    +kpi('',brl(rows.length?ct/rows.length:0),'Custo médio por RNC','considerando todas as RNCs','x')
-    +kpi('k-v30',brl(comCusto?ct/comCusto:0),'Custo médio por RNC com custo',nf(comCusto)+' RNCs ('+pct(comCusto,rows.length)+'%)','x')
-    +kpi('',brlc(cNci),'Não conformidade interna',pct(cNci,ct)+'% do custo','tipo','nci')
-    +kpi('k-v30',brlc(cRc),'Reclamação do cliente',pct(cRc,ct)+'% do custo','tipo','rc')
-    +kpi('k-venc',maior?brlc(custo(maior)):'—','Maior custo em uma RNC',maior?esc(maior.cod)+' · '+esc(maior.cliente):'','x')
-    +'</div>';
-  if(!sel.length) return h+card('Custos','','<div class="empty">Selecione ao menos um componente de custo acima.</div>');
-  const meses=mesesDe(base);
-  h+='<div class="grid g21">'
-    +card('Custo mês a mês','por componente · clique em um mês para filtrar',colunas(meses,sel,(m,c)=>base.filter(r=>mesKey(dt(r))===m).reduce((a,r)=>a+custoComp(r,c.k),0),brlc)+legComp())
-    +card('Custo por tipo de ocorrência','',barrasStack(TIPOS.map(t=>{const rr=rows.filter(r=>r.tipo===t.k),v={};sel.forEach(c=>v[c.k]=rr.reduce((a,r)=>a+custoComp(r,c.k),0));return {k:t.k,name:t.l,vals:v,total:Object.values(v).reduce((a,b)=>a+b,0)}}),sel,brlc,'tipo')+legComp())+'</div>';
-  const cli=topN(agrupar(rows,'cliente',sel,(r,c)=>custoComp(r,c.k)),12,sel);
-  const top=rows.slice().sort((a,b)=>custo(b)-custo(a)).slice(0,10).filter(r=>custo(r)>0);
-  h+='<div class="grid g11">'
-    +card('Custo por cliente','12 maiores · clique para filtrar',barrasStack(cli,sel,brlc,'cliente')+legComp())
-    +card('RNCs mais caras','10 maiores',top.length?'<div class="tw"><table class="tbd" style="min-width:0"><thead><tr><th>RNC</th><th>Cliente</th><th>Tipo</th><th class="num">Custo</th></tr></thead><tbody>'
-      +top.map(r=>'<tr><td class="nw">'+(r.link?'<a href="'+esc(r.link)+'" target="_blank" rel="noopener">'+esc(r.cod)+'</a>':esc(r.cod))+'</td><td><div class="trunc" title="'+esc(r.cliente)+'">'+esc(r.cliente)+'</div></td><td><span class="pill p-'+r.tipo+'">'+(r.tipo==='nci'?'Interna':'Cliente')+'</span></td><td class="num nw"><b>'+brl(custo(r))+'</b></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Nenhuma RNC com custo no escopo.</div>')+'</div>';
-  const oc=topN(agrupar(rows,'ocorr',sel,(r,c)=>custoComp(r,c.k)),12,sel), ca=topN(agrupar(rows,'categoria',sel,(r,c)=>custoComp(r,c.k)),12,sel);
-  h+='<div class="grid g11">'
-    +card('Custo por ocorrência','12 maiores · clique para filtrar',barrasStack(oc,sel,brlc,'ocorr')+legComp())
-    +card('Custo por categoria','12 maiores · clique para filtrar',barrasStack(ca,sel,brlc,'cat')+legComp())+'</div>';
-  const detAll=rows.filter(r=>custo(r)>0).sort((a,b)=>custo(b)-custo(a)), PPc=50, pgs=Math.max(1,Math.ceil(detAll.length/PPc));
-  if(S.page>=pgs)S.page=pgs-1; if(S.page<0)S.page=0;
-  const detSl=detAll.slice(S.page*PPc,S.page*PPc+PPc);
-  const somaC=(k)=>detAll.reduce((a,r)=>a+(k==='tot'?custo(r):custoComp(r,k)),0);
-  h+=card('Detalhamento do custo por RNC','do maior para o menor · '+nf(detAll.length)+' RNCs com custo',
-    detAll.length
-    ? '<div class="tw"><table style="min-width:900px"><thead><tr><th class="num">#</th><th>RNC</th><th>Cliente</th><th>Tipo</th><th>Ocorrência</th>'
-      +sel.map(c=>'<th class="num">'+esc(c.l)+'</th>').join('')+'<th class="num">Custo total</th></tr></thead><tbody>'
-      +detSl.map((r,i)=>'<tr><td class="num nw" style="color:var(--mute)">'+(S.page*PPc+i+1)+'</td><td class="nw">'+(r.link?'<a href="'+esc(r.link)+'" target="_blank" rel="noopener">'+esc(r.cod)+'</a>':esc(r.cod))+'</td>'
-        +'<td><div class="trunc" title="'+esc(r.cliente)+'">'+esc(r.cliente)+'</div></td><td><span class="pill p-'+r.tipo+'">'+(r.tipo==='nci'?'Interna':'Cliente')+'</span></td>'
-        +'<td><div class="trunc" title="'+esc(r.ocorr)+'">'+esc(r.ocorr)+'</div></td>'
-        +sel.map(c=>'<td class="num nw">'+(custoComp(r,c.k)?brl(custoComp(r,c.k)):'<span style="color:var(--mute)">—</span>')+'</td>').join('')
-        +'<td class="num nw"><b>'+brl(custo(r))+'</b></td></tr>').join('')
-      +'</tbody><tfoot><tr><td></td><td colspan="4" style="font-weight:600;padding-top:10px">Total ('+nf(detAll.length)+' RNCs)</td>'
-      +sel.map(c=>'<td class="num nw" style="font-weight:600;padding-top:10px">'+brl(somaC(c.k))+'</td>').join('')
-      +'<td class="num nw" style="font-weight:700;padding-top:10px">'+brl(somaC('tot'))+'</td></tr></tfoot></table></div>'
-      +'<div class="pg"><span>'+nf(S.page*PPc+1)+'–'+nf(Math.min(detAll.length,S.page*PPc+PPc))+' de '+nf(detAll.length)+'</span><button data-a="pg" data-v="-1" '+(S.page===0?'disabled':'')+'>Anterior</button><button data-a="pg" data-v="1" '+(S.page>=pgs-1?'disabled':'')+'>Próxima</button></div>'
-    : '<div class="empty">Nenhuma RNC com custo no escopo.</div>');
-  h+='<p class="note">O custo total soma os componentes marcados acima. “Custo reportado nos planos” vem dos planos de ação ligados à RNC pelo código da ocorrência. Se o custo informado na RNC já incluir o valor do extravio ou do frete, desmarque o componente repetido para não contar duas vezes.</p>';
-  return h+notaFora();
-}
 
 /* ---------- planos de ação ---------- */
 function vPlanos(){
   const rows=filtrar(S.rnc), pls=rows.flatMap(r=>r.planos.filter(planoOk));
   const feitos=pls.filter(p=>p.done).length, atr=pls.filter(p=>p.atrasado), semPl=rows.filter(r=>!r.nPl).length;
-  const andam=pls.filter(p=>!p.done&&!p.inativo).length, custoRep=pls.reduce((a,p)=>a+p.custoRep,0);
-  let h='<div class="grid g6">'
+  const andam=pls.filter(p=>!p.done&&!p.inativo).length;
+  let h='<div class="grid g5">'
     +kpi('k-acc',nf(pls.length),'Planos de ação vinculados','a '+nf(rows.length-semPl)+' RNCs','x')
     +kpi('k-ok',nf(feitos),'Concluídos',pct(feitos,pls.length)+'% dos planos','x')
     +kpi('k-v30',nf(andam),'Em andamento','sem os suspensos e cancelados','x')
     +kpi('k-venc',nf(atr.length),'Atrasados',pct(atr.length,andam)+'% dos em andamento','x')
-    +kpi('',nf(semPl),'RNCs sem plano de ação',pct(semPl,rows.length)+'% das RNCs','x')
-    +kpi('',brlc(custoRep),'Custo reportado nos planos','somente planos das RNCs do escopo','x')+'</div>';
+    +kpi('',nf(semPl),'RNCs sem plano de ação',pct(semPl,rows.length)+'% das RNCs','x')+'</div>';
   const SC=[{k:'done',l:'Concluído',cor:'#0E8A7D'},{k:'and',l:'Em andamento',cor:'#2F6BFF'},{k:'atr',l:'Atrasado',cor:'#C0304F'},{k:'ina',l:'Suspenso/Cancelado',cor:'#A9B4C6'}];
   const est=p=>p.done?'done':p.inativo?'ina':p.atrasado?'atr':'and';
   const porTipo=agrupar(pls,'tipoPlano',SC,(p,s)=>est(p)===s.k?1:0);
@@ -1088,15 +1030,15 @@ function vPlanos(){
     +card('Planos atrasados por responsável','10 maiores',barrasStack(resp,[SC[2]],nf,'x'))+'</div>';
   const lista=atr.slice().sort((a,b)=>b.diasAtraso-a.diasAtraso).slice(0,30);
   h+=card('Planos de ação atrasados','30 mais antigos · cruzados com a RNC de origem',lista.length?'<div class="tw"><table class="tbd" style="min-width:1100px"><colgroup><col style="width:8%"><col style="width:22%"><col style="width:15%"><col style="width:13%"><col style="width:9%"><col style="width:9%"><col style="width:13%"><col style="width:11%"></colgroup><thead><tr><th>RNC</th><th>Plano de ação</th><th>Cliente</th><th>Responsável</th><th>Término</th><th class="num">Atraso</th><th>Status</th><th>Progresso</th></tr></thead><tbody>'
-    +lista.map(p=>'<tr><td class="nw">'+(p.rnc&&p.rnc.link?'<a href="'+esc(p.rnc.link)+'" target="_blank" rel="noopener">'+esc(p.occ)+'</a>':esc(p.occ))+'</td><td><div class="trunc" title="'+esc(p.nome)+'">'+esc(p.nome)+'</div></td><td><div class="trunc">'+esc(p.rnc?p.rnc.cliente:'')+'</div></td><td><div class="trunc">'+esc(p.resp)+'</div></td><td class="nw">'+fmtData(p.fim)+'</td><td class="num nw" style="color:var(--venc);font-weight:600">'+nf(p.diasAtraso)+' dias</td><td>'+esc(p.status)+'</td><td>'+esc(p.prog)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Nenhum plano de ação atrasado no escopo.</div>');
+    +lista.map(p=>'<tr><td class="nw">'+(p.rnc&&p.rnc.link?'<a href="'+esc(p.rnc.link)+'" target="_blank" rel="noopener">'+esc(p.occ)+'</a>':esc(p.occ))+'</td><td><div class="trunc" title="'+esc(p.nome)+'">'+esc(p.nome)+'</div></td><td><div class="trunc">'+esc(p.rnc?p.rnc.cliente:'')+'</div></td><td><div class="trunc">'+esc(p.resp)+'</div></td><td class="nw">'+fmtData(p.fim)+'</td><td class="num nw" style="color:var(--venc);font-weight:600">'+nf(p.diasAtraso)+' dias</td><td>'+esc(p.status)+'</td><td>'+progTxt(p.prog)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Nenhum plano de ação atrasado no escopo.</div>');
   return h+notaFora();
 }
 
 /* ---------- detalhamento ---------- */
-const COLS=[['cod','Código RNC'],['nome','Nome da RNC'],['plcod','Código do plano de ação'],['dt','Data'],['tipo','Tipo'],['cliente','Cliente'],['ocorr','Ocorrência'],['categoria','Categoria'],['status','Status'],['resp','Responsável'],['custo','Custo'],['pl','Planos']];
+const COLS=[['cod','Código RNC'],['nome','Nome da RNC'],['plcod','Código do plano de ação'],['dt','Data'],['tipo','Tipo'],['cliente','Cliente'],['ocorr','Ocorrência'],['categoria','Categoria'],['status','Status'],['resp','Responsável'],['pl','Planos']];
 function valSort(r,k){
   if(k==='dt'){const d=dt(r);return d?d.getTime():0}
-  if(k==='custo')return custo(r); if(k==='pl')return r.nPlAtr*1000+r.nPl;
+  if(k==='pl')return r.nPlAtr*1000+r.nPl;
   if(k==='plcod')return norm(r.planos.map(p=>p.cod).join(' '));
   return norm(r[k]);
 }
@@ -1104,22 +1046,22 @@ function vDetalhe(){
   let rows=filtrar(S.rnc); const k=S.sort.k,d=S.sort.dir;
   rows=rows.map(r=>[valSort(r,k),r]).sort((a,b)=>(a[0]<b[0]?-1:a[0]>b[0]?1:0)*d).map(x=>x[1]);
   const PP=100,pages=Math.max(1,Math.ceil(rows.length/PP)); if(S.page>=pages)S.page=pages-1;
-  const sl=rows.slice(S.page*PP,S.page*PP+PP), ct=rows.reduce((a,r)=>a+custo(r),0);
-  let h='<div class="card"><div class="sc"><span class="ks3" style="margin:0"><b>'+nf(rows.length)+'</b> RNCs · custo total <b>'+brl(ct)+'</b></span><button class="btn sec" data-a="csv" style="margin-left:auto;border-radius:99px">Exportar CSV ('+nf(rows.length)+')</button></div>';
+  const sl=rows.slice(S.page*PP,S.page*PP+PP);
+  let h='<div class="card"><div class="sc"><span class="ks3" style="margin:0"><b>'+nf(rows.length)+'</b> RNCs</span><button class="btn sec" data-a="csv" style="margin-left:auto;border-radius:99px">Exportar CSV ('+nf(rows.length)+')</button></div>';
   if(!rows.length) return h+'<div class="empty">Nenhuma RNC com os filtros atuais.</div></div>';
-  h+='<div class="tw"><table class="tbd" style="min-width:1900px"><colgroup><col style="width:6%"><col style="width:17%"><col style="width:10%"><col style="width:6%"><col style="width:5%"><col style="width:9%"><col style="width:10%"><col style="width:8%"><col style="width:7%"><col style="width:8%"><col style="width:6%"><col style="width:8%"></colgroup><thead><tr>'
-    +COLS.map(c=>'<th'+(c[0]==='custo'?' class="num"':'')+'><button data-a="sort" data-v="'+c[0]+'">'+c[1]+(S.sort.k===c[0]?(S.sort.dir>0?' ▲':' ▼'):'')+'</button></th>').join('')+'</tr></thead><tbody>'
+  h+='<div class="tw"><table class="tbd" style="min-width:1750px"><colgroup><col style="width:6%"><col style="width:23%"><col style="width:10%"><col style="width:6%"><col style="width:5%"><col style="width:9%"><col style="width:10%"><col style="width:8%"><col style="width:7%"><col style="width:8%"><col style="width:8%"></colgroup><thead><tr>'
+    +COLS.map(c=>'<th><button data-a="sort" data-v="'+c[0]+'">'+c[1]+(S.sort.k===c[0]?(S.sort.dir>0?' ▲':' ▼'):'')+'</button></th>').join('')+'</tr></thead><tbody>'
     +sl.map(r=>{const sc=norm(r.status);const cls=sc==='aberta'?'aberta':sc==='concluida'?'concluida':sc==='cancelada'?'cancelada':'reprovada';
       return '<tr><td class="nw">'+(r.link?'<a href="'+esc(r.link)+'" target="_blank" rel="noopener">'+esc(r.cod)+'</a>':esc(r.cod))+'</td><td><div class="trunc" title="'+esc(r.nome)+'">'+(r.nome?esc(r.nome):'<span style="color:var(--mute)">—</span>')+'</div></td><td>'+(r.planos.length?r.planos.map(p=>'<span class="nw">'+esc(p.cod)+'</span>').join(', '):'<span style="color:var(--mute)">—</span>')+'</td><td class="nw">'+fmtData(dt(r))+'</td><td><span class="pill p-'+r.tipo+'">'+(r.tipo==='nci'?'Interna':'Cliente')+'</span></td>'
       +'<td><div class="trunc" title="'+esc(r.cliente)+'">'+esc(r.cliente)+'</div></td><td><div class="trunc" title="'+esc(r.ocorr)+'">'+esc(r.ocorr)+'</div></td><td><div class="trunc" title="'+esc(r.categoria)+'">'+esc(r.categoria)+'</div></td><td><span class="pill p-'+cls+'">'+esc(r.status||'—')+'</span></td>'
-      +'<td><div class="trunc" title="'+esc(r.resp)+'">'+esc(r.resp)+'</div></td><td class="num nw">'+(custo(r)?brl(custo(r)):'—')+'</td><td class="nw">'+(r.nPl?r.nPl+' · '+(r.nPlAtr?'<b style="color:var(--venc)">'+r.nPlAtr+' atras.</b>':'em dia'):'<span style="color:var(--mute)">sem plano</span>')+'</td></tr>'}).join('')
+      +'<td><div class="trunc" title="'+esc(r.resp)+'">'+esc(r.resp)+'</div></td><td class="nw">'+(r.nPl?r.nPl+' · '+(r.nPlAtr?'<b style="color:var(--venc)">'+r.nPlAtr+' atras.</b>':'em dia'):'<span style="color:var(--mute)">sem plano</span>')+'</td></tr>'}).join('')
     +'</tbody></table></div><div class="pg"><span>'+nf(S.page*PP+1)+'–'+nf(Math.min(rows.length,S.page*PP+PP))+' de '+nf(rows.length)+'</span><button data-a="pg" data-v="-1" '+(S.page===0?'disabled':'')+'>Anterior</button><button data-a="pg" data-v="1" '+(S.page>=pages-1?'disabled':'')+'>Próxima</button></div></div>';
   return h+notaFora();
 }
 function exportarCsv(){
   const rows=filtrar(S.rnc),q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-  const head=['Código','Nome da RNC','Códigos dos planos de ação','Data','Tipo','Cliente','Ocorrência','Categoria','Status','Responsável','Local','Custo RNC','Custo planos','Extravio/NF','Frete','Custo considerado','Planos','Planos atrasados','Link'];
-  const out=[head.map(q).join(';')].concat(rows.map(r=>[r.cod,r.nome,r.planos.map(p=>p.cod).join(' | '),fmtData(dt(r)),tipoInfo(r.tipo).l,r.cliente,r.ocorr,r.categoria,r.status,r.resp,r.local,r.custoRnc,r.custoPlanos,r.extr,r.frete,custo(r),r.nPl,r.nPlAtr,r.link].map(q).join(';')));
+  const head=['Código','Nome da RNC','Códigos dos planos de ação','Data','Tipo','Cliente','Ocorrência','Categoria','Status','Responsável','Local','Planos','Planos atrasados','Link'];
+  const out=[head.map(q).join(';')].concat(rows.map(r=>[r.cod,r.nome,r.planos.map(p=>p.cod).join(' | '),fmtData(dt(r)),tipoInfo(r.tipo).l,r.cliente,r.ocorr,r.categoria,r.status,r.resp,r.local,r.nPl,r.nPlAtr,r.link].map(q).join(';')));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+out.join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download='rnc_'+S.hoje.toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();
 }
@@ -1141,10 +1083,9 @@ document.addEventListener('click',e=>{
   else if(a==='cliente'){f.cliente=f.cliente===v?'':v;document.getElementById('fCliente').value=f.cliente;S.page=0;render()}
   else if(a==='dim'&&S.par.dim==='ocorr'){f.ocorr=(f.ocorr.size===1&&f.ocorr.has(v))?new Set():new Set([v]);syncMulti();S.page=0;render()}
   else if(a==='dim'){f.dim=(f.dim&&f.dim.k===S.par.dim&&f.dim.v===v)?null:{k:S.par.dim,v};S.page=0;render()}
-  else if(a==='parmet'){S.par.met=v;render()}
-  else if(a==='comp'){S.comp[v]=!S.comp[v];render()}
+  
   else if(a==='rm'){f.dim=null;S.page=0;render()}
-  else if(a==='sort'){S.sort=S.sort.k===v?{k:v,dir:-S.sort.dir}:{k:v,dir:v==='dt'||v==='custo'||v==='pl'?-1:1};render()}
+  else if(a==='sort'){S.sort=S.sort.k===v?{k:v,dir:-S.sort.dir}:{k:v,dir:v==='dt'||v==='pl'?-1:1};render()}
   else if(a==='pg'){S.page+=+v;render();window.scrollTo(0,0)}
   else if(a==='csv')exportarCsv();
 });
@@ -1172,31 +1113,28 @@ function vTV(){
   const head=tvHead('Não conformidade interna e reclamação do cliente',tvFiltros());
   if(!S.rnc.length) return '<div class="tvw">'+head+'<div class="tvvazio">Nenhuma RNC para exibir.</div></div>';
   const rows=filtrar(S.rnc), base=filtrar(S.rnc,{semMes:true});
-  const nci=rows.filter(r=>r.tipo==='nci').length, rc=rows.length-nci, ct=rows.reduce((a,r)=>a+custo(r),0);
-  const abertas=rows.filter(r=>norm(r.status)==='aberta').length, comCusto=rows.filter(r=>custo(r)>0).length;
+  const nci=rows.filter(r=>r.tipo==='nci').length, rc=rows.length-nci;
+  const abertas=rows.filter(r=>norm(r.status)==='aberta').length;
   const pls=rows.flatMap(r=>r.planos.filter(planoOk)), atr=pls.filter(p=>p.atrasado), feitos=pls.filter(p=>p.done).length;
-  const andam=pls.filter(p=>!p.done&&!p.inativo).length, semPl=rows.filter(r=>!r.nPl).length, custoRep=pls.reduce((a,p)=>a+p.custoRep,0);
-  const k1=kpi('k-acc',nf(rows.length),'RNCs no escopo','interna + reclamação do cliente','x')
+  const andam=pls.filter(p=>!p.done&&!p.inativo).length, semPl=rows.filter(r=>!r.nPl).length;
+  const k1=kpi('k-acc',nf(rows.length),'RNCs no escopo',tiposTxt(),'x')
     +kpi('',nf(nci),'Interna',pct(nci,rows.length)+'% do total','tipo','nci')
     +kpi('k-v30',nf(rc),'Reclamação do cliente',pct(rc,rows.length)+'% do total','tipo','rc')
-    +kpi('',nf(abertas),'RNCs abertas',pct(abertas,rows.length)+'% do total','x')
-    +kpi('k-venc',brlc(ct),'Custo da NC','média '+brl(rows.length?ct/rows.length:0)+' por RNC','tab','custos')
-    +kpi('k-v30',brl(comCusto?ct/comCusto:0),'Custo médio por RNC',nf(comCusto)+' RNCs com custo','tab','custos');
+    +kpi('',nf(abertas),'RNCs abertas',pct(abertas,rows.length)+'% do total','x');
   const k2=kpi('k-acc',nf(pls.length),'Planos vinculados','a '+nf(rows.length-semPl)+' RNCs','tab','planos')
     +kpi('k-ok',nf(feitos),'Concluídos',pct(feitos,pls.length)+'% dos planos','tab','planos')
     +kpi('k-v30',nf(andam),'Em andamento','sem suspensos e cancelados','tab','planos')
     +kpi('k-venc',nf(atr.length),'Atrasados',pct(atr.length,andam)+'% dos em andamento','tab','planos')
-    +kpi('',nf(semPl),'RNCs sem plano',pct(semPl,rows.length)+'% das RNCs','tab','planos')
-    +kpi('',brlc(custoRep),'Custo nos planos','custo reportado','tab','planos');
-  let h='<div class="tvw">'+head+'<div class="tvk">'+tvGrupo('RNCs',k1,6)+tvGrupo('Planos',k2,6)+'</div>';
+    +kpi('',nf(semPl),'RNCs sem plano',pct(semPl,rows.length)+'% das RNCs','tab','planos');
+  let h='<div class="tvw">'+head+'<div class="tvk">'+tvGrupo('RNCs',k1,4)+tvGrupo('Planos',k2,5)+'</div>';
   const meses=mesesDe(base,12);
   const pr=pareto(S.par.dim==='ocorr'?filtrar(S.rnc,{semOcorr:true}):rows);
   const dn=DIMS.find(d=>d[0]===S.par.dim)[1].toLowerCase();
   const parBody=typeof pr==='string'? pr : '<p class="ks3"><b>'+pr.n80+' de '+pr.itens+'</b> '+dn+(pr.itens>1?'s':'')+' concentram 80%. Maior ofensor: <b>'+esc(pr.top.k)+'</b> ('+Math.round(pr.top.v/pr.total*100)+'%).</p>'+pr.svg;
   h+=tvRow('minmax(0,1.45fr) minmax(0,.8fr) minmax(0,1.45fr)',[
     tvCard('RNCs mês a mês','últimos 12 meses',colunas(meses,TIPOS,(m,t)=>base.filter(r=>mesKey(dt(r))===m&&r.tipo===t.k).length,nf)+legTipos()),
-    tvCard('Por tipo de ocorrência','quantidade e custo',donut(rows)),
-    tvCard('Pareto das não conformidades','por '+dn+' · '+(S.par.met==='qtd'?'quantidade':'custo'),parBody)
+    tvCard('Por tipo de ocorrência','quantidade por tipo',donut(rows)),
+    tvCard('Pareto das não conformidades','por '+dn+' · '+'quantidade',parBody)
   ]);
   const cli=topN(agrupar(rows,'cliente',TIPOS,(r,t)=>r.tipo===t.k?1:0),8,TIPOS);
   const SCa=[{k:'atr',l:'Atrasado',cor:'#C0304F'}];
@@ -1271,7 +1209,7 @@ if(!(CONFIG.API_URL&&CONFIG.REFRESH_MIN>0)) setInterval(()=>{if(S.modo==='tv'&&!
 })();
 
 /* ============ FILTROS DEFINIDOS NO PORTAL (apresentação na TV) ============ */
-const BIF_CHAVES=['f','base','comp','par'];
+const BIF_CHAVES=['f','base','par'];
 function bifSer(){const o={};BIF_CHAVES.forEach(k=>o[k]=S[k]);return JSON.stringify(o,(k,v)=>v instanceof Set?{$set:[...v]}:v)}
 function bifDes(t){return JSON.parse(t,(k,v)=>v&&typeof v==='object'&&Array.isArray(v.$set)?new Set(v.$set):v)}
 const BIF_PADRAO=bifSer();
