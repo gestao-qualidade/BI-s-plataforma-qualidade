@@ -165,6 +165,7 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
 <script>
 /* ===== CONFIGURAÇÃO ===== */
 const CONFIG={
+  EX_COLABORADORES:[], /* nomes (como no Qualiex) de quem saiu da empresa; planos abertos deles aparecem com o selo "Redirecionar". Ex.: ['SERGIO LUIZ DA SILVA'] */
   TIPOS_OCORRENCIA:['gmud','oportunidade de melhoria'], /* considera SOMENTE o campo "Tipo da ocorrência": GMUD e Oportunidade de Melhoria */
   API_URL:"https://script.google.com/macros/s/AKfycbwhzxHe0KUllkw0suKMql9mBWA-cyDW9OcSJpJ_Ui8TmvS1MJQtnJsXtTVjzG5wMX3C/exec",API_TOKEN:"" /* só se hospedar fora do Apps Script; dentro dele, deixe vazio */
 };
@@ -188,11 +189,21 @@ function sit(r){const s=norm(r.st);if(s.startsWith('cancel'))return'canc';if(s.s
  if(s.startsWith('conclu'))return(r.real&&r.fim&&r.real>r.fim)?'concatr':'conc';
  if(r.fim==null)return'noprazo';const d=Math.round((r.fim-HOJE)/DIA);return d<0?'atrasado':d<=7?'v7':'noprazo'}
 function P(o){const r={cod:o.code||'',nome:o.name||'',pai:o.parent_name||'',resp:o.task_responsible_name||'—',ver:o.checker_name||'',local:o.place_name||o.place_of_occurrence||'—',olocal:o.place_of_occurrence||o.place_name||'',tipo:o.type_id||'—',ini:pd(o.start_date),fim:pd(o.end_date),real:pd(o.real_end_date),
- prog:Math.min(100,parseFloat(String(o.percent_progress).replace(',','.'))||0),est:nm(o.estimated_cost),rep:nm(o.total_reported_cost),st:ST1[o.id_status]||o.id_status||'',ocod:o.occurrence_code||'',otit:o.occurrence_title||'',ost:ST2[o.occurrence_id_status]||o.occurrence_id_status||'',
+ prog:Math.min(100,(parseFloat(String(o.percent_progress).replace(',','.'))||0)*PESC),progRaw:o.percent_progress,est:nm(o.estimated_cost),rep:nm(o.total_reported_cost),st:ST1[o.id_status]||o.id_status||'',ocod:o.occurrence_code||'',otit:o.occurrence_title||'',ost:ST2[o.occurrence_id_status]||o.occurrence_id_status||'',
  link:o.occurrence_link||'',otipo:o.type_name_of_occurrence||'—',cat:o.category_name||'—',desc:o.description||'',just:o.justification||'',rdesc:o.last_report_progress_description||'',rdata:pd(o.last_report_progress_date),oresp:o.occurrence_responsible_name||'—'};
- r.s=sit(r);r.dias=r.fim==null?null:Math.round((r.fim-HOJE)/DIA);r.g=CONFIG.TIPOS_OCORRENCIA.indexOf(norm(r.otipo).trim())>=0;
+ r.s=sit(r);if(r.s==='conc'||r.s==='concatr')r.prog=100;r.ex=(r.s==='atrasado'||r.s==='v7'||r.s==='noprazo')&&CONFIG.EX_COLABORADORES.some(n=>norm(n)===norm(r.resp));r.dias=r.fim==null?null:Math.round((r.fim-HOJE)/DIA);r.g=CONFIG.TIPOS_OCORRENCIA.indexOf(norm(r.otipo).trim())>=0;
  r.busca=norm([r.cod,r.nome,r.resp,r.local,r.ocod,r.otit,r.oresp,r.pai].join(' '));return r}
-function setData(d){S.all=(d.rows||[]).map(P);gzLer(d);S.gmN=S.all.filter(r=>r.g).length;S.info=d.atualizadoEm||'';S.erro='';fonte();montarFiltros();render()}
+/* Auditoria rápida: no console (F12) digite auditoriaProgresso() */
+window.auditoriaProgresso=function(){const A=base(),conc=A.filter(r=>r.s==='conc'||r.s==='concatr'),dist={};
+ conc.forEach(r=>{const k=String(r.progRaw);dist[k]=(dist[k]||0)+1});
+ console.log('Planos concluídos:',conc.length,'| valor bruto de percent_progress no Qualiex (valor: qtde):');console.table(dist);
+ const a100=A.filter(r=>r.progRaw!=null&&parseFloat(String(r.progRaw).replace(',','.'))>=100&&!(r.s==='conc'||r.s==='concatr'));
+ console.log('Planos com 100% no Qualiex mas ainda abertos no painel:',a100.length);console.table(a100.map(r=>({plano:r.cod,ocorrencia:r.ocod,status:r.st,situacao:r.s,resp:r.resp})));
+ const gm=ocorrencias(A).filter(o=>o.pl.length&&o.pl.every(r=>r.s==='conc'||r.s==='concatr'||r.s==='susp'||r.s==='canc')&&o.pm<100);
+ console.log('GMUDs com todos os planos encerrados e progresso < 100%:',gm.length);
+ const rs=[...new Set(A.filter(r=>r.s==='atrasado'||r.s==='v7'||r.s==='noprazo').map(r=>r.resp))].sort();
+ console.log('Responsáveis com plano em aberto (confira se há ex-colaboradores):');console.table(rs)};
+let PESC=1;function setData(d){const rw=d.rows||[];PESC=Math.max(0,...rw.map(o=>parseFloat(String(o.percent_progress).replace(',','.'))||0))<=1?100:1;S.all=rw.map(P);gzLer(d);S.gmN=S.all.filter(r=>r.g).length;S.info=d.atualizadoEm||'';S.erro='';fonte();montarFiltros();render()}
 const base=()=>S.all.filter(r=>r.g);
 function filtrar(rows,o){o=o||{};const f=S.f,q=norm(f.q),de=pd(f.de),ate=pd(f.ate);return rows.filter(r=>{
  for(const [k] of FS)if(f[k]&&!mv(f[k],r[k]))return false;
@@ -204,7 +215,7 @@ function osit(o){const s=norm(o.st);if(s.startsWith('conclu'))return'conc';if(s&
  if(c.atrasado)return'atrasada';if(c.v7)return'v7';if(c.noprazo)return'andamento';return o.cn?'pronta':'andamento'}
 function ocorrencias(rows){const m={};rows.forEach(r=>{const k=r.ocod||('sem '+r.cod);const o=m[k]||(m[k]={cod:r.ocod||'—',tit:r.otit,st:r.ost,resp:r.oresp,tipo:r.otipo,cat:r.cat,local:r.olocal,link:r.link,pl:[]});o.pl.push(r)});
  return Object.values(m).map(o=>{const R=resumo(o.pl);o.R=R;o.n=o.pl.length;o.at=R.c.atrasado;o.cn=R.conc;
-  const a=o.pl.filter(r=>r.s!=='susp'&&r.s!=='canc');o.pm=a.length?Math.round(a.reduce((x,r)=>x+r.prog,0)/a.length):0;
+  const a=o.pl.filter(r=>r.s!=='susp'&&r.s!=='canc');o.pm=a.length?Math.round(a.reduce((x,r)=>x+r.prog,0)/a.length):null;
   const f=o.pl.map(r=>r.fim).filter(Boolean);o.fim=f.length?Math.max(...f):null;
   const ds=o.pl.filter(r=>r.s==='atrasado'||r.s==='v7'||(r.s==='noprazo'&&r.dias!=null)).map(r=>r.dias);o.d=ds.length?Math.min(...ds):null;o.os=osit(o);return o})}
 function cnt(it,sf,ord){const c={};ord.forEach(k=>c[k]=0);it.forEach(x=>c[x[sf]]++);return{c,n:it.length}}
@@ -245,8 +256,9 @@ function aging(rows){const at=rows.filter(r=>r.s==='atrasado'),b=[['1 a 7 dias',
 const dprazo=d=>d==null?'—':d<0?'há '+(-d)+' d':d===0?'hoje':'em '+d+' d';
 const prazo=r=>r.s==='conc'||r.s==='concatr'?(r.real?'concl. '+fmtD(r.real):'—'):(r.s==='susp'||r.s==='canc')?'—':dprazo(r.dias);
 const prazoO=o=>o.os==='conc'||o.os==='outras'?'—':dprazo(o.d);
+const exb='<span class="pill p-atrasado" style="margin-left:6px" title="Responsável não está mais na empresa: redirecionar o plano">Redirecionar</span>';
 const pill=s=>'<span class="pill p-'+s+'">'+SIT[s][0]+'</span>',opill=s=>'<span class="pill p-'+s+'">'+OS[s][0]+'</span>';
-const pbar=p=>'<span class="pg2"><i style="width:'+p+'%"></i></span>'+Math.round(p)+'%';
+const pbar=p=>p==null?'<span class="mut">—</span>':'<span class="pg2"><i style="width:'+p+'%"></i></span>'+Math.round(p)+'%';
 const OPOR=por('atrasada'),PPOR=por('atrasado');
 /* ===== telas ===== */
 function vGeral(r0){const rows=filtrar(r0,{semS:true}),O=ocorrencias(rows),R=cnt(O,'os',OORD),c=R.c,ab=c.atrasada+c.v7+c.andamento+c.pronta,pl=resumo(rows);
@@ -256,19 +268,19 @@ function vGeral(r0){const rows=filtrar(r0,{semS:true}),O=ocorrencias(rows),R=cnt
  const top=O.filter(o=>o.at).sort((a,b)=>b.at-a.at||a.d-b.d).slice(0,10);
  return h+'<div class="card"><div class="ct"><h2>GMUDs que exigem atenção</h2><span>mais planos atrasados; clique para ver os planos de ação</span></div>'+(top.length?'<div class="tw"><table><thead><tr><th>Cód. ocorrência</th><th>GMUD</th><th>Responsável</th><th class="num">Planos</th><th class="num">Atrasados</th><th class="num">Maior atraso</th><th></th></tr></thead><tbody>'+top.map(o=>'<tr class="clk" data-a="oc" data-v="'+enc(o.cod)+'"><td class="nw">'+lk(o.link,o.cod)+'</td><td><div class="trunc" title="'+esc(o.tit)+'">'+esc(o.tit)+'</div></td><td>'+esc(o.resp)+'</td><td class="num">'+o.n+'</td><td class="num rd"><b>'+o.at+'</b></td><td class="num nw rd">'+(-o.d)+' dias</td><td class="nw">'+lk(o.link,'Qualiex')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Nenhuma GMUD com plano atrasado.</div>')+'</div>'}
 function vPlanos(rows){const R=resumo(rows),c=R.c;
- let h='<div class="grid g6">'+kpi('','','Total de planos',nf(R.n),'clique para ver todos')+kpi('ab',null,'Em aberto',nf(R.ab),'progresso médio '+R.pm+'%')+kpi('atrasado','atrasado','Atrasados',nf(c.atrasado),pc(c.atrasado,R.ab)+' dos abertos')+kpi('v7','v7','Vencem em 7 dias',nf(c.v7),'atenção imediata')+kpi('conc','conc','Concluídos',nf(R.conc),nf(c.concatr)+' com atraso')+kpi('conc',null,'Concluídos no prazo',R.pz==null?'—':R.pz+'%',nf(c.conc)+' de '+nf(R.conc))+'</div>';
+ let h='<div class="grid g6">'+kpi('','','Total de planos',nf(R.n),'clique para ver todos')+kpi('ab',null,'Em aberto',nf(R.ab),'progresso médio '+(R.ab?R.pm+'%':'—'))+kpi('atrasado','atrasado','Atrasados',nf(c.atrasado),pc(c.atrasado,R.ab)+' dos abertos')+kpi('v7','v7','Vencem em 7 dias',nf(c.v7),'atenção imediata')+kpi('conc','conc','Concluídos',nf(R.conc),nf(c.concatr)+' com atraso')+kpi('conc',null,'Concluídos no prazo',R.pz==null?'—':R.pz+'%',nf(c.conc)+' de '+nf(R.conc))+'</div>';
  h+='<div class="grid g21"><div class="card"><div class="ct"><h2>Planos por mês de término</h2><span>clique em um mês para detalhar</span></div>'+linha(rows,'s',SIT,ORD,'mes','planos')+leg(R)+'</div><div class="card"><div class="ct"><h2>Situação dos planos</h2></div>'+donut(R,SIT,ORD,'s','planos')+'</div></div>';
  h+='<div class="grid g11"><div class="card"><div class="ct"><h2>Tempo de atraso</h2><span>apenas planos atrasados</span></div>'+aging(rows)+'</div><div class="card"><div class="ct"><h2>Por tipo do plano</h2></div>'+barras(agrupar(rows,'tipo').sort(porN),'tipo',8)+leg(R)+'</div></div>';
  const top=rows.filter(r=>r.s==='atrasado').sort((a,b)=>a.dias-b.dias).slice(0,10);
  return h+'<div class="card"><div class="ct"><h2>10 maiores atrasos</h2><span>clique na linha para ver o plano</span></div>'+(top.length?'<div class="tw"><table><thead><tr><th>Cód. plano</th><th>Plano de ação</th><th>Cód. ocorrência</th><th>Responsável</th><th>Término</th><th class="num">Atraso</th></tr></thead><tbody>'+top.map(r=>'<tr class="clk" data-a="row" data-v="'+enc(pk(r))+'"><td class="nw">'+esc(r.cod)+'</td><td><div class="trunc">'+esc(r.nome)+'</div></td><td class="nw">'+lk(r.link,r.ocod)+'</td><td>'+esc(r.resp)+'</td><td class="nw">'+fmtD(r.fim)+'</td><td class="num nw rd">'+(-r.dias)+' dias</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Nenhum plano atrasado.</div>')+'</div>'}
 function vGestao(rows,R){const g=agrupar(rows,'resp').sort(PPOR);
  let h='<div class="card" style="margin-bottom:14px"><div class="ct"><h2>Ranking de responsáveis pelos planos</h2><span>ordenado por atrasos; clique no nome para filtrar</span></div><div class="tw"><table><thead><tr><th>Responsável</th><th class="num">Total</th><th class="num">Em aberto</th><th class="num">Atrasados</th><th class="num">Concluídos</th><th class="num">No prazo</th><th class="num">Progresso (abertos)</th><th>Distribuição</th></tr></thead><tbody>'
- +g.map(x=>{const q=resumo(x.rows),mx=Math.max(...g.map(y=>y.n));return '<tr><td><button class="bl" style="display:block;padding:0;width:auto" data-a="f" data-k="resp" data-v="'+enc(x.nome)+'">'+esc(x.nome)+'</button></td><td class="num">'+q.n+'</td><td class="num">'+q.ab+'</td><td class="num '+(q.c.atrasado?'rd':'')+'"><b>'+q.c.atrasado+'</b></td><td class="num">'+q.conc+'</td><td class="num">'+(q.pz==null?'—':q.pz+'%')+'</td><td class="num">'+q.pm+'%</td><td style="min-width:160px"><span class="bt">'+ORD.map(s=>q.c[s]?'<i title="'+esc(x.nome)+'\n'+SIT[s][0]+': '+q.c[s]+'" style="width:'+q.c[s]/mx*100+'%;background:var('+SIT[s][1]+')"></i>':'').join('')+'</span></td></tr>'}).join('')+'</tbody></table></div>'+leg(R)+'</div>';
+ +g.map(x=>{const q=resumo(x.rows),mx=Math.max(...g.map(y=>y.n));return '<tr><td><button class="bl" style="display:block;padding:0;width:auto" data-a="f" data-k="resp" data-v="'+enc(x.nome)+'">'+esc(x.nome)+'</button>'+(x.rows.some(r=>r.ex)?exb:'')+'</td><td class="num">'+q.n+'</td><td class="num">'+q.ab+'</td><td class="num '+(q.c.atrasado?'rd':'')+'"><b>'+q.c.atrasado+'</b></td><td class="num">'+q.conc+'</td><td class="num">'+(q.pz==null?'—':q.pz+'%')+'</td><td class="num">'+(q.ab?q.pm+'%':'—')+'</td><td style="min-width:160px"><span class="bt">'+ORD.map(s=>q.c[s]?'<i title="'+esc(x.nome)+'\n'+SIT[s][0]+': '+q.c[s]+'" style="width:'+q.c[s]/mx*100+'%;background:var('+SIT[s][1]+')"></i>':'').join('')+'</span></td></tr>'}).join('')+'</tbody></table></div>'+leg(R)+'</div>';
  const bx=(t,k,s)=>'<div class="card"><div class="ct"><h2>'+t+'</h2></div>'+barras(agrupar(rows,k).sort(s||porN),k,12)+'</div>';
  return h+'<div class="grid g11">'+bx('Planos por local','local',PPOR)+bx('Planos por categoria','cat')+'</div><div class="grid g11">'+bx('Planos por tipo da ocorrência','otipo')+bx('Planos por status da ocorrência','ost')+'</div>'}
 const srt=(L,vf,d)=>L.map(x=>[vf(x),x]).sort((a,b)=>(a[0]<b[0]?-1:a[0]>b[0]?1:0)*d).map(x=>x[1]);
 const VP={s:r=>ORD.indexOf(r.s)*1e6+(r.dias==null?5e5:r.dias+5e5),cod:r=>norm(r.cod),nome:r=>norm(r.nome),ocod:r=>norm(r.ocod),resp:r=>norm(r.resp),local:r=>norm(r.local),fim:r=>r.fim==null?9e15:r.fim,prog:r=>r.prog};
-const VO={os:o=>OORD.indexOf(o.os)*1e6+(o.d==null?5e5:o.d+5e5),cod:o=>norm(o.cod),tit:o=>norm(o.tit),tipo:o=>norm(o.tipo+o.cat),resp:o=>norm(o.resp),st:o=>norm(o.st),n:o=>o.n,at:o=>o.at,pm:o=>o.pm,d:o=>o.d==null?1e9:o.d};
+const VO={os:o=>OORD.indexOf(o.os)*1e6+(o.d==null?5e5:o.d+5e5),cod:o=>norm(o.cod),tit:o=>norm(o.tit),tipo:o=>norm(o.tipo+o.cat),resp:o=>norm(o.resp),st:o=>norm(o.st),n:o=>o.n,at:o=>o.at,pm:o=>o.pm==null?-1:o.pm,d:o=>o.d==null?1e9:o.d};
 const th=(cols,srt,t)=>'<tr>'+cols.map(c=>'<th'+(c[2]?' class="num"':'')+'>'+(c[0]?'<button data-a="sort" data-t="'+t+'" data-v="'+c[0]+'">'+c[1]+(srt.k===c[0]?(srt.dir>0?' ▲':' ▼'):'')+'</button>':c[1])+'</th>').join('')+'</tr>';
 const pgn=(n,PP)=>{const p=Math.max(1,Math.ceil(n/PP));if(S.page>=p)S.page=p-1;return '<div class="pgn"><span>'+nf(S.page*PP+1)+'–'+nf(Math.min(n,S.page*PP+PP))+' de '+nf(n)+'</span><button data-a="pg" data-v="-1" '+(S.page===0?'disabled':'')+'>Anterior</button><button data-a="pg" data-v="1" '+(S.page>=p-1?'disabled':'')+'>Próxima</button></div>'};
 const chips=(arr,ord,pal,act,cur)=>'<div class="sc">'+ord.map(s=>'<button data-a="'+act+'" data-v="'+(cur===s?'':s)+'" aria-pressed="'+(cur===s)+'"><i style="background:var('+pal[s][1]+')"></i>'+pal[s][0]+' <b>'+nf(arr.c[s])+'</b></button>').join('');
@@ -282,7 +294,7 @@ function vDetPlanos(rows,r0){const R=resumo(filtrar(r0,{semS:true})),L=srt(rows,
  const COL=[['cod','Cód. plano'],['nome','Plano de ação'],['ocod','Cód. ocorrência'],['resp','Responsável'],['local','Local'],['fim','Término'],['',''+'Prazo',1],['prog','Progresso'],['s','Situação']];
  let h='<div class="card">'+chips(R,ORD,SIT,'s',S.f.s)+'<button class="btn sec" data-a="csvp" style="margin-left:auto">Exportar CSV ('+nf(L.length)+')</button></div>';
  if(!L.length)return h+'<div class="empty">Nenhum plano com os filtros atuais.</div></div>';
- return h+'<div class="tw"><table><thead>'+th(COL,S.sp,'p')+'</thead><tbody>'+L.slice(S.page*50,S.page*50+50).map(r=>'<tr class="clk" data-a="row" data-v="'+enc(pk(r))+'"><td class="nw"><b>'+esc(r.cod)+'</b></td><td><div class="trunc" title="'+esc(r.nome)+'">'+esc(r.nome)+'</div></td><td class="nw">'+lk(r.link,r.ocod)+'<small class="sub2">'+esc(r.otit.slice(0,38))+'</small></td><td>'+esc(r.resp)+'</td><td>'+esc(r.local)+'</td><td class="nw">'+fmtD(r.fim)+'</td><td class="num nw">'+prazo(r)+'</td><td class="nw">'+pbar(r.prog)+'</td><td>'+pill(r.s)+'</td></tr>').join('')+'</tbody></table></div>'+pgn(L.length,50)+'</div>'}
+ return h+'<div class="tw"><table><thead>'+th(COL,S.sp,'p')+'</thead><tbody>'+L.slice(S.page*50,S.page*50+50).map(r=>'<tr class="clk" data-a="row" data-v="'+enc(pk(r))+'"><td class="nw"><b>'+esc(r.cod)+'</b></td><td><div class="trunc" title="'+esc(r.nome)+'">'+esc(r.nome)+'</div></td><td class="nw">'+lk(r.link,r.ocod)+'<small class="sub2">'+esc(r.otit.slice(0,38))+'</small></td><td>'+esc(r.resp)+(r.ex?exb:'')+'</td><td>'+esc(r.local)+'</td><td class="nw">'+fmtD(r.fim)+'</td><td class="num nw">'+prazo(r)+'</td><td class="nw">'+pbar(r.prog)+'</td><td>'+pill(r.s)+'</td></tr>').join('')+'</tbody></table></div>'+pgn(L.length,50)+'</div>'}
 /* ---------- gráficos simples das abas de reincidência ---------- */
 function rgLab(m){return ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+m.slice(5)-1]+'/'+m.slice(2,4)}
 function rgUlt(n){const o=[],d=new Date();for(let i=n-1;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);o.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'))}return o}
@@ -389,7 +401,7 @@ function baixar(nome,cab,linhas){const q=v=>'"'+String(v==null?'':v).replace(/"/
  a.href=URL.createObjectURL(new Blob(['\ufeff'+[cab.map(q).join(';')].concat(linhas.map(l=>l.map(q).join(';'))).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download=nome+'_'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove()}
 const D=t=>t?fmtD(t):'';
 function csvP(){baixar('gmud_planos',['Cód. plano','Plano de ação','Pertence à','Responsável','Verificador','Local','Tipo do plano','Início','Término','Concluído em','Progresso %','Custo estimado','Custo reportado','Situação','Status Qualiex','Cód. ocorrência','Título da ocorrência','Status da ocorrência','Resp. da ocorrência','Tipo da ocorrência','Categoria','Link da ocorrência'],S.vp.map(r=>[r.cod,r.nome,r.pai,r.resp,r.ver,r.local,r.tipo,D(r.ini),D(r.fim),D(r.real),r.prog,r.est,r.rep,SIT[r.s][0],r.st,r.ocod,r.otit,r.ost,r.oresp,r.otipo,r.cat,r.link]))}
-function csvO(){baixar('gmud_ocorrencias',['Cód. ocorrência','Título','Tipo','Categoria','Responsável','Status Qualiex','Local','Planos','Atrasados','Concluídos','Progresso médio %','Prazo final','Situação','Link'],S.vo.map(o=>[o.cod,o.tit,o.tipo,o.cat,o.resp,o.st,o.local,o.n,o.at,o.cn,o.pm,D(o.fim),OS[o.os][0],o.link]))}
+function csvO(){baixar('gmud_ocorrencias',['Cód. ocorrência','Título','Tipo','Categoria','Responsável','Status Qualiex','Local','Planos','Atrasados','Concluídos','Progresso médio %','Prazo final','Situação','Link'],S.vo.map(o=>[o.cod,o.tit,o.tipo,o.cat,o.resp,o.st,o.local,o.n,o.at,o.cn,o.pm==null?'':o.pm,D(o.fim),OS[o.os][0],o.link]))}
 /* ===== detalhe (modal) ===== */
 const fld=(l,v,w)=>'<div'+(w?' class="w"':'')+'><small>'+l+'</small>'+(v?esc(v):'—')+'</div>';
 function modal(t,b){const d=$('dlg');d.innerHTML='<div class="dh"><h3>'+t+'</h3><button data-a="close" aria-label="Fechar">×</button></div><div class="db">'+b+'</div>';if(!d.open)d.showModal();d.querySelector('.db').scrollTop=0}
@@ -399,7 +411,7 @@ function abrirPlano(r){if(!r)return;modal(esc(r.cod)+' · '+esc(r.nome),'<div cl
  +'<div class="w"><small>Ocorrência (GMUD)</small><b>'+lk(r.link,r.ocod)+'</b> · '+esc(r.otit)+' <span class="mut">('+esc(r.ost)+')</span><br><button class="btn sec" style="margin-top:8px" data-a="oc" data-v="'+enc(r.ocod)+'">Ver GMUD e todos os planos</button> '+(r.link?'<a href="'+esc(r.link)+'" target="_blank" rel="noopener">Abrir no Qualiex</a>':'')+'</div>')}
 function abrirOc(cod){const o=ocorrencias(S.all.filter(r=>r.ocod===cod))[0];if(!o)return;
  modal(lk(o.link,o.cod)+' · '+esc(o.tit),'<div class="w">'+opill(o.os)+' <span class="mut">'+esc(o.st)+' · prazo '+prazoO(o)+'</span></div>'+fld('Responsável pela ocorrência',o.resp)+fld('Local',o.local)+fld('Tipo',o.tipo)+fld('Categoria',o.cat)
- +fld('Planos de ação',o.n+' ('+o.cn+' concluídos, '+o.at+' atrasados)')+fld('Progresso médio',o.pm+'%')
+ +fld('Planos de ação',o.n+' ('+o.cn+' concluídos, '+o.at+' atrasados)')+fld('Progresso médio',o.pm==null?'—':o.pm+'%')
  +'<div class="w">'+(o.link?'<a href="'+esc(o.link)+'" target="_blank" rel="noopener">Abrir ocorrência no Qualiex</a>':'')+'</div><div class="w"><small>Planos de ação desta GMUD</small><div class="tw"><table><thead><tr><th>Cód. plano</th><th>Plano</th><th>Responsável</th><th>Término</th><th>Prazo</th><th>Progresso</th><th>Situação</th></tr></thead><tbody>'
  +o.pl.slice().sort((a,b)=>VP.s(a)-VP.s(b)).map(r=>'<tr class="clk" data-a="row" data-v="'+enc(pk(r))+'"><td class="nw">'+esc(r.cod)+'</td><td>'+esc(r.nome)+'</td><td>'+esc(r.resp)+'</td><td class="nw">'+fmtD(r.fim)+'</td><td class="nw">'+prazo(r)+'</td><td class="nw">'+pbar(r.prog)+'</td><td>'+pill(r.s)+'</td></tr>').join('')+'</tbody></table></div></div>')}
 /* ===== eventos ===== */
@@ -426,7 +438,7 @@ function vTV(){
     +kpi('pronta','pronta','Prontas p/ encerrar',nf(c.pronta),'planos concluídos, GMUD aberta','os')
     +kpi('conc','conc','Concluídas',nf(c.conc),pc(c.conc,R.n)+' do total','os');
   const k2=kpi('','','Total de planos',nf(P.n),'das GMUDs no escopo')
-    +kpi('ab',null,'Em aberto',nf(P.ab),'progresso médio '+P.pm+'%')
+    +kpi('ab',null,'Em aberto',nf(P.ab),'progresso médio '+(P.ab?P.pm+'%':'—'))
     +kpi('atrasado','atrasado','Atrasados',nf(pc2.atrasado),pc(pc2.atrasado,P.ab)+' dos abertos')
     +kpi('v7','v7','Vencem em 7 dias',nf(pc2.v7),'atenção imediata')
     +kpi('conc','conc','Concluídos',nf(P.conc),nf(pc2.concatr)+' com atraso')
