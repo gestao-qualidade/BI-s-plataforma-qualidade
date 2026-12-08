@@ -649,33 +649,36 @@ function reiPlSt(p){const s=STP.find(x=>x.k===p.st)||{cor:'#6B7A93'};return p.at
 function reiPlChip(p){const s=reiPlSt(p);return '<span class="rei-pl" style="background:'+s.cor+'1F;color:'+s.cor+';border:1px solid '+s.cor+'55" title="'+esc(p.cod+' · '+(p.nome||'')+'\nResponsável: '+(p.resp||'—')+'\nStatus: '+s.l+(p.fim?'\nPrazo: '+fmtData(p.fim):''))+'">'+(p.link?'<a href="'+esc(p.link)+'" target="_blank" rel="noopener" style="color:inherit">'+esc(p.cod)+'</a>':esc(p.cod))+' · '+esc(s.l)+'</span>'}
 function lkA(o){return o.link?'<a href="'+esc(o.link)+'" target="_blank" rel="noopener">'+esc(o.cod)+'</a>':esc(o.cod)}
 
-/* ---------- Pareto da reincidência (dimensão escolhida no próprio gráfico) ---------- */
+/* ---------- Pareto da reincidência (Local ou Item, barras empilhadas por galpão) ---------- */
 let REI_PD='local';
-const REI_PDIMS=[['local','Local'],['item','Item auditado'],['gp','Galpão']];
+const REI_PDIMS=[['local','Local'],['item','Item auditado']];
 function reiPareto(R){
-  const dimN=REI_PDIMS.find(d=>d[0]===REI_PD)||REI_PDIMS[0], gl=k=>{const g=R.GA.find(x=>x.k===k);return g?g.l:k};
-  const key=r=>REI_PD==='item'?(r.tit||'(sem item)'):REI_PD==='gp'?gl(r.gp):(r.local||'(sem local)');
-  const ctrl='<span class="pc2"><select id="reiPDim" aria-label="Dimensão do Pareto">'+REI_PDIMS.map(d=>'<option value="'+d[0]+'"'+(REI_PD===d[0]?' selected':'')+'>'+d[1]+'</option>').join('')+'</select></span>';
-  const m=new Map();R.ncRe.forEach(r=>{const k=key(r);m.set(k,(m.get(k)||0)+1)});
-  const l=[...m.entries()].map(([k,v])=>({k,v})).sort((a,b)=>b.v-a.v), total=l.reduce((a,x)=>a+x.v,0);
+  if(REI_PD!=='item')REI_PD='local';
+  const key=r=>REI_PD==='item'?(r.tit||'(sem item)'):(r.local||'(sem local)');
+  const ctrl='<span class="seg" style="margin:0"><span style="align-self:center;margin:0 10px 0 6px;color:var(--mute);font-size:13px">Pareto por</span>'+REI_PDIMS.map(d=>'<button data-a="reiPD" data-v="'+d[0]+'" aria-pressed="'+(REI_PD===d[0])+'">'+d[1]+'</button>').join('')+'</span>';
+  const m=new Map();R.ncRe.forEach(r=>{const k=key(r);let o=m.get(k);if(!o){o={k,v:0,g:{}};m.set(k,o)}o.v++;o.g[r.gp]=(o.g[r.gp]||0)+1});
+  const l=[...m.values()].sort((a,b)=>b.v-a.v), total=l.reduce((a,x)=>a+x.v,0);
   if(!l.length) return card('Pareto da reincidência',ctrl,'<div class="empty">Nenhuma NC repetida no escopo dos filtros. 🎉</div>');
-  const MAXB=10;let items=l.slice(0,MAXB);if(l.length>MAXB){const rest=l.slice(MAXB);items.push({k:null,v:rest.reduce((a,x)=>a+x.v,0),nome:'Demais ('+rest.length+')'})}
-  const W=860,H=330,mt=30,mb=92,ml=58,mr=44,n=items.length,sl=(W-ml-mr)/n,bw=Math.min(54,sl-14),ch=H-mt-mb,mx=Math.max(...items.map(i=>i.v));
-  let acc=0,pts=[],s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Pareto da reincidência">';
-  [0,.25,.5,.75,1].forEach(q=>{const y=mt+ch-q*ch;s+='<line x1="'+ml+'" x2="'+(W-mr)+'" y1="'+y+'" y2="'+y+'" stroke="#E4EAF4"/><text x="'+(W-mr+6)+'" y="'+(y+4)+'" font-size="10" fill="#6B7A93">'+Math.round(q*100)+'%</text><text x="'+(ml-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="10" fill="#6B7A93">'+nf(Math.round(mx*q))+'</text>'});
-  const y80=mt+ch-.8*ch;s+='<line x1="'+ml+'" x2="'+(W-mr)+'" y1="'+y80+'" y2="'+y80+'" stroke="#C0304F" stroke-dasharray="5 4"/><text x="'+(ml+4)+'" y="'+(y80-4)+'" font-size="10" fill="#C0304F">80%</text>';
-  items.forEach((it,i)=>{const x=ml+i*sl+(sl-bw)/2,h=it.v/mx*ch,y=mt+ch-h;acc+=it.v;const cum=acc/total,py=mt+ch-cum*ch;pts.push([x+bw/2,py,cum]);
-    const nome=it.k==null?it.nome:it.k;
-    s+='<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+h+'" rx="3" fill="'+(it.k==null?'#A9B4C6':'#2F6BFF')+'"><title>'+esc(nome)+': '+nf(it.v)+' NCs repetidas ('+Math.round(it.v/total*100)+'%) · acumulado '+Math.round(cum*100)+'%</title></rect>';
-    s+='<text x="'+(x+bw/2)+'" y="'+(y-5)+'" text-anchor="middle" font-size="11" font-weight="700" fill="#12203A">'+nf(it.v)+'</text>';
-    const lb=nome.length>22?nome.slice(0,11).trim()+'…'+nome.slice(-9).trim():nome;
-    s+='<text transform="translate('+(x+bw/2+4)+','+(mt+ch+14)+') rotate(-32)" text-anchor="end" font-size="11" fill="#3B4A66">'+esc(lb)+'</text>'});
+  /* um indicador por galpão */
+  const ind='<div style="display:flex;gap:10px;flex-wrap:wrap;margin:0 0 6px">'+R.GA.map(g=>{const n=R.ncRe.filter(r=>r.gp===g.k).length;return '<div style="flex:1;min-width:150px;border:1px solid #DDE5F3;border-left:4px solid '+g.cor+';border-radius:8px;padding:6px 10px;background:#fff"><div style="font-size:12px;color:var(--mute)">'+esc(g.l)+'</div><div style="font-size:20px;font-weight:700;color:#0A1F6B;line-height:1.2">'+nf(n)+' <span style="font-size:12px;font-weight:500;color:var(--mute)">NCs repetidas · '+(total?Math.round(n/total*100):0)+'%</span></div></div>'}).join('')+'</div>';
+  const MAXB=10;let items=l.slice(0,MAXB);if(l.length>MAXB){const rest=l.slice(MAXB),g={};rest.forEach(x=>Object.keys(x.g).forEach(k=>g[k]=(g[k]||0)+x.g[k]));items.push({k:null,v:rest.reduce((a,x)=>a+x.v,0),g,nome:'Demais ('+rest.length+')'})}
+  const W=1400,H=300,mt=24,mb=78,ml=50,mr=46,n=items.length,sl=(W-ml-mr)/n,bw=Math.min(70,sl-16),ch=H-mt-mb,mx=Math.max(...items.map(i=>i.v));
+  let acc=0,pts=[],s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="max-height:330px" role="img" aria-label="Pareto da reincidência">';
+  [0,.25,.5,.75,1].forEach(q=>{const y=mt+ch-q*ch;s+='<line x1="'+ml+'" x2="'+(W-mr)+'" y1="'+y+'" y2="'+y+'" stroke="#E4EAF4"/><text x="'+(W-mr+6)+'" y="'+(y+4)+'" font-size="11" fill="#6B7A93">'+Math.round(q*100)+'%</text><text x="'+(ml-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="11" fill="#6B7A93">'+nf(Math.round(mx*q))+'</text>'});
+  const y80=mt+ch-.8*ch;s+='<line x1="'+ml+'" x2="'+(W-mr)+'" y1="'+y80+'" y2="'+y80+'" stroke="#C0304F" stroke-dasharray="5 4"/><text x="'+(ml+4)+'" y="'+(y80-4)+'" font-size="11" fill="#C0304F">80%</text>';
+  items.forEach((it,i)=>{const x=ml+i*sl+(sl-bw)/2;acc+=it.v;const cum=acc/total,py=mt+ch-cum*ch;pts.push([x+bw/2,py,cum]);
+    const nome=it.k==null?it.nome:it.k;let yy=mt+ch;
+    const det=R.GA.map(g=>g.l+': '+(it.g[g.k]||0)).join(' · ');
+    R.GA.forEach(g=>{const v=it.g[g.k]||0;if(!v)return;const h=v/mx*ch;yy-=h;s+='<rect x="'+x+'" y="'+yy+'" width="'+bw+'" height="'+h+'" fill="'+(it.k==null?'#A9B4C6':g.cor)+'" opacity="'+(it.k==null?.75:1)+'"><title>'+esc(nome)+'\n'+esc(g.l)+': '+nf(v)+' NCs repetidas\nTotal: '+nf(it.v)+' ('+Math.round(it.v/total*100)+'%) · acumulado '+Math.round(cum*100)+'%\n'+esc(det)+'</title></rect>'});
+    s+='<text x="'+(x+bw/2)+'" y="'+(yy-5)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#12203A">'+nf(it.v)+'</text>';
+    const lb=nome.length>24?nome.slice(0,12).trim()+'…'+nome.slice(-9).trim():nome;
+    s+='<text transform="translate('+(x+bw/2+4)+','+(mt+ch+14)+') rotate(-28)" text-anchor="end" font-size="12" fill="#3B4A66">'+esc(lb)+'</text>'});
   s+='<polyline fill="none" stroke="#0A1F6B" stroke-width="2.2" points="'+pts.map(q=>q[0]+','+q[1]).join(' ')+'"/>';
   pts.forEach(q=>{s+='<circle cx="'+q[0]+'" cy="'+q[1]+'" r="3.6" fill="#fff" stroke="#0A1F6B" stroke-width="2"><title>Acumulado: '+Math.round(q[2]*100)+'%</title></circle>'});
   const k80=pts.findIndex(q=>q[2]>=.8), n80=k80>=0?k80+1:items.length;
-  const plural=REI_PD==='local'?(l.length>1?'locais':'local'):REI_PD==='item'?(l.length>1?'itens':'item'):(l.length>1?'galpões':'galpão');
-  const txt='<p class="ks3" style="margin:0 0 6px"><b>'+n80+' de '+l.length+'</b> '+plural+' concentram 80% das NCs repetidas. Maior ofensor: <b>'+esc(l[0].k)+'</b> ('+Math.round(l[0].v/total*100)+'%). Total: <b>'+nf(total)+'</b> NCs repetidas, o mesmo número do cartão “NCs repetidas”.</p>';
-  return card('Pareto da reincidência',ctrl,txt+s+'</svg><div class="leg" style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute)"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#2F6BFF;margin-right:5px"></i>NCs repetidas (já eram NC na auditoria anterior)</span><span>% acumulado</span><span>linha de 80%</span></div>');
+  const plural=REI_PD==='local'?(l.length>1?'locais':'local'):(l.length>1?'itens':'item');
+  const txt='<p class="ks3" style="margin:6px 0 0"><b>'+n80+' de '+l.length+'</b> '+plural+' concentram 80% das NCs repetidas. Maior ofensor: <b>'+esc(l[0].k)+'</b> ('+Math.round(l[0].v/total*100)+'%). Total: <b>'+nf(total)+'</b> NCs repetidas, o mesmo número do cartão “NCs repetidas”.</p>';
+  return card('Pareto da reincidência',ctrl,ind+txt+s+'</svg>'+rgLeg(R.GA.map(g=>[g.l,g.cor]).concat([['% acumulado','#0A1F6B'],['linha de 80%','#C0304F']])));
 }
 function vReiA(){
   const R=reiAud(), seg=R.rep.filter(o=>o.seg>=2), tx=R.ncs.length?R.ncRe.length/R.ncs.length*100:null;
@@ -981,7 +984,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(e
  else if(a==='met'){S.met=v;montarFiltros();render()}
  else if(a==='dim'){const i=v.indexOf('|'),k=v.slice(0,i),val=v.slice(i+1);f.dim=(f.dim&&f.dim.k===k&&f.dim.v===val)?null:{k,v:val};S.page=0;render()}
  else if(a==='rm'){f.dim=null;render()}else if(a==='pg'){S.page+=+v;render();window.scrollTo(0,0)}else if(a==='csv')exportarCsv();else if(a==='csvp')exportarCsvP();
- else if(a==='pgs'){S.pg=v;S.page=0;render()}else if(a==='reiG'){S.reiG=v;render()}else if(a==='docn'){S.fp.num=S.fp.num===v?'':v;S.tab='det';S.page=0;render();window.scrollTo(0,0)}else if(a==='rmdoc'){S.fp.doc='';S.page=0;montarFiltros();render()}else if(a==='rmnum'){S.fp.num='';S.page=0;montarFiltros();render()}else if(a==='doc'){S.fp.doc=S.fp.doc===v?'':v;document.getElementById('fDoc').value=S.fp.doc;S.page=0;render()}}});
+ else if(a==='pgs'){S.pg=v;S.page=0;render()}else if(a==='reiG'){S.reiG=v;render()}else if(a==='reiPD'){REI_PD=v;render()}else if(a==='docn'){S.fp.num=S.fp.num===v?'':v;S.tab='det';S.page=0;render();window.scrollTo(0,0)}else if(a==='rmdoc'){S.fp.doc='';S.page=0;montarFiltros();render()}else if(a==='rmnum'){S.fp.num='';S.page=0;montarFiltros();render()}else if(a==='doc'){S.fp.doc=S.fp.doc===v?'':v;document.getElementById('fDoc').value=S.fp.doc;S.page=0;render()}}});
 document.addEventListener('change',e=>{if(e.target.id==='reiPDim'){REI_PD=e.target.value;render();return}const m={fGp:'gp',fRes:'res',fAno:'ano',fMes:'mes',fCat:'cat',fSt:'st',fAud:'aud',fLider:'lider',fLocal:'local',fItem:'item'};if(m[e.target.id]){S.f[m[e.target.id]]=e.target.value;S.page=0;render()}const p={fPSt:'st',fResp:'resp',fDoc:'doc'};if(p[e.target.id]){S.fp[p[e.target.id]]=e.target.value;S.page=0;render()}});
 document.getElementById('fNum').addEventListener('input',e=>{S.fp.num=e.target.value;S.page=0;clearTimeout(tq);tq=setTimeout(render,220)});
 document.getElementById('fQ').addEventListener('input',e=>{clearTimeout(tq);tq=setTimeout(()=>{S.f.q=e.target.value;S.page=0;render()},220)});
