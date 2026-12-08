@@ -660,10 +660,10 @@ function reiPareto(R){
   const l=[...m.values()].sort((a,b)=>b.v-a.v), total=l.reduce((a,x)=>a+x.v,0);
   if(!l.length) return card('Pareto da reincidência',ctrl,'<div class="empty">Nenhuma NC repetida no escopo dos filtros. 🎉</div>');
   /* um indicador por galpão */
-  const ind='<div style="display:flex;gap:10px;flex-wrap:wrap;margin:0 0 6px">'+R.GA.map(g=>{const n=R.ncRe.filter(r=>r.gp===g.k).length;return '<div style="flex:1;min-width:150px;border:1px solid #DDE5F3;border-left:4px solid '+g.cor+';border-radius:8px;padding:6px 10px;background:#fff"><div style="font-size:12px;color:var(--mute)">'+esc(g.l)+'</div><div style="font-size:20px;font-weight:700;color:#0A1F6B;line-height:1.2">'+nf(n)+' <span style="font-size:12px;font-weight:500;color:var(--mute)">NCs repetidas · '+(total?Math.round(n/total*100):0)+'%</span></div></div>'}).join('')+'</div>';
-  const MAXB=10;let items=l.slice(0,MAXB);if(l.length>MAXB){const rest=l.slice(MAXB),g={};rest.forEach(x=>Object.keys(x.g).forEach(k=>g[k]=(g[k]||0)+x.g[k]));items.push({k:null,v:rest.reduce((a,x)=>a+x.v,0),g,nome:'Demais ('+rest.length+')'})}
-  const W=1400,H=300,mt=24,mb=78,ml=50,mr=46,n=items.length,sl=(W-ml-mr)/n,bw=Math.min(70,sl-16),ch=H-mt-mb,mx=Math.max(...items.map(i=>i.v));
-  let acc=0,pts=[],s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="max-height:330px" role="img" aria-label="Pareto da reincidência">';
+  const ind='<div style="display:flex;gap:12px;flex-wrap:wrap;margin:4px 0 10px">'+R.GA.map(g=>{const n=R.ncRe.filter(r=>r.gp===g.k).length;return '<div style="flex:1;min-width:170px;border:1px solid #DDE5F3;border-left:4px solid '+g.cor+';border-radius:8px;padding:10px 14px;background:#fff"><div style="font-size:12px;color:var(--mute);line-height:1.4">'+esc(g.l)+'</div><div style="font-size:24px;font-weight:700;color:#0A1F6B;line-height:1.25">'+nf(n)+'</div><div style="font-size:12px;color:var(--mute);line-height:1.5;padding-bottom:2px">NCs repetidas · '+(total?Math.round(n/total*100):0)+'% do total</div></div>'}).join('')+'</div>';
+  const MAXB=10,items=l.slice(0,MAXB),rest=l.slice(MAXB),restV=rest.reduce((a,x)=>a+x.v,0);
+  const W=1400,H=340,mt=26,mb=120,ml=64,mr=50,n=items.length,sl=(W-ml-mr)/n,bw=Math.min(70,sl-16),ch=H-mt-mb,mx=(Math.ceil(Math.max(...items.map(i=>i.v))/4)*4)||4;
+  let acc=0,pts=[],s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="max-height:360px;overflow:visible" role="img" aria-label="Pareto da reincidência">';
   [0,.25,.5,.75,1].forEach(q=>{const y=mt+ch-q*ch;s+='<line x1="'+ml+'" x2="'+(W-mr)+'" y1="'+y+'" y2="'+y+'" stroke="#E4EAF4"/><text x="'+(W-mr+6)+'" y="'+(y+4)+'" font-size="11" fill="#6B7A93">'+Math.round(q*100)+'%</text><text x="'+(ml-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="11" fill="#6B7A93">'+nf(Math.round(mx*q))+'</text>'});
   const y80=mt+ch-.8*ch;s+='<line x1="'+ml+'" x2="'+(W-mr)+'" y1="'+y80+'" y2="'+y80+'" stroke="#C0304F" stroke-dasharray="5 4"/><text x="'+(ml+4)+'" y="'+(y80-4)+'" font-size="11" fill="#C0304F">80%</text>';
   items.forEach((it,i)=>{const x=ml+i*sl+(sl-bw)/2;acc+=it.v;const cum=acc/total,py=mt+ch-cum*ch;pts.push([x+bw/2,py,cum]);
@@ -671,13 +671,13 @@ function reiPareto(R){
     const det=R.GA.map(g=>g.l+': '+(it.g[g.k]||0)).join(' · ');
     R.GA.forEach(g=>{const v=it.g[g.k]||0;if(!v)return;const h=v/mx*ch;yy-=h;s+='<rect x="'+x+'" y="'+yy+'" width="'+bw+'" height="'+h+'" fill="'+(it.k==null?'#A9B4C6':g.cor)+'" opacity="'+(it.k==null?.75:1)+'"><title>'+esc(nome)+'\n'+esc(g.l)+': '+nf(v)+' NCs repetidas\nTotal: '+nf(it.v)+' ('+Math.round(it.v/total*100)+'%) · acumulado '+Math.round(cum*100)+'%\n'+esc(det)+'</title></rect>'});
     s+='<text x="'+(x+bw/2)+'" y="'+(yy-5)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#12203A">'+nf(it.v)+'</text>';
-    const lb=nome.length>24?nome.slice(0,12).trim()+'…'+nome.slice(-9).trim():nome;
-    s+='<text transform="translate('+(x+bw/2+4)+','+(mt+ch+14)+') rotate(-28)" text-anchor="end" font-size="12" fill="#3B4A66">'+esc(lb)+'</text>'});
+    const lb=nome.length>20?nome.slice(0,19).trim()+'…':nome;
+    s+='<text transform="translate('+(x+bw/2+6)+','+(mt+ch+16)+') rotate(-35)" text-anchor="end" font-size="12" fill="#3B4A66"><title>'+esc(nome)+'</title>'+esc(lb)+'</text>'});
   s+='<polyline fill="none" stroke="#0A1F6B" stroke-width="2.2" points="'+pts.map(q=>q[0]+','+q[1]).join(' ')+'"/>';
   pts.forEach(q=>{s+='<circle cx="'+q[0]+'" cy="'+q[1]+'" r="3.6" fill="#fff" stroke="#0A1F6B" stroke-width="2"><title>Acumulado: '+Math.round(q[2]*100)+'%</title></circle>'});
-  const k80=pts.findIndex(q=>q[2]>=.8), n80=k80>=0?k80+1:items.length;
+  let ac2=0,n80=l.length;for(let q=0;q<l.length;q++){ac2+=l[q].v;if(ac2/total>=.8){n80=q+1;break}}
   const plural=REI_PD==='local'?(l.length>1?'locais':'local'):(l.length>1?'itens':'item');
-  const txt='<p class="ks3" style="margin:6px 0 0"><b>'+n80+' de '+l.length+'</b> '+plural+' concentram 80% das NCs repetidas. Maior ofensor: <b>'+esc(l[0].k)+'</b> ('+Math.round(l[0].v/total*100)+'%). Total: <b>'+nf(total)+'</b> NCs repetidas, o mesmo número do cartão “NCs repetidas”.</p>';
+  const txt='<p class="ks3" style="margin:6px 0 0"><b>'+n80+' de '+l.length+'</b> '+plural+' concentram 80% das NCs repetidas. Maior ofensor: <b>'+esc(l[0].k)+'</b> ('+Math.round(l[0].v/total*100)+'%). Total: <b>'+nf(total)+'</b> NCs repetidas, o mesmo número do cartão “NCs repetidas”.'+(rest.length?' O gráfico mostra os '+MAXB+' maiores ('+Math.round((total-restV)/total*100)+'% do total); os outros '+nf(rest.length)+' somam '+nf(restV)+' NCs.':'')+'</p>';
   return card('Pareto da reincidência',ctrl,ind+txt+s+'</svg>'+rgLeg(R.GA.map(g=>[g.l,g.cor]).concat([['% acumulado','#0A1F6B'],['linha de 80%','#C0304F']])));
 }
 function vReiA(){
@@ -720,7 +720,7 @@ function vReiA(){
   const ms8=rgUlt(8), lm=new Map();R.ncReT.forEach(r=>{const k=r.local||'(sem local)';lm.set(k,(lm.get(k)||0)+1)});
   const LL=[...lm.entries()].sort((a,b)=>b[1]-a[1]).slice(0,12).map(([l])=>({l}));
   h+=card('NCs repetidas por local e mês','últimos 8 meses · cor mais forte = mais NCs que já eram NC na auditoria anterior',rgHeat(LL,ms8,(l,m)=>R.ncReT.filter(r=>(r.local||'(sem local)')===l.l&&rgMes(r.dt)===m).length,(l,m,v)=>l.l+' · '+rgLab(m)+'\nNCs repetidas: '+v),' style="margin-bottom:14px"');
-  h+='<div style="margin-bottom:14px">'+reiPareto(R)+'</div>';
+  h+='<div style="margin:16px 0">'+reiPareto(R)+'</div>';
   /* por local (galpões) · por peso · por responsável */
   const locG=new Map();R.rep.forEach(o=>{const k=o.local||'(sem local)';let x=locG.get(k);if(!x){x={l:k,v:0,s:{}};locG.set(k,x)}x.v++;x.s[o.gp]=(x.s[o.gp]||0)+1});
   const pesos=[1,2,3,4,5].map(w=>{const n=R.ncs.filter(r=>Math.min(5,Math.max(1,Math.round(r.w)))===w).length,re=R.ncRe.filter(r=>Math.min(5,Math.max(1,Math.round(r.w)))===w).length;return{l:'Peso '+w+(w===5?'+':''),v:n?re/n*100:0,cor:w>=4?'#C0304F':w===3?'#E3A008':'#7FA6FF',extra:re+'/'+n,tip:'Peso '+w+'\n'+re+' de '+n+' NCs repetiram a auditoria anterior'}}).filter(o=>o.extra.split('/')[1]!=='0');
