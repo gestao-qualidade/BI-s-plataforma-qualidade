@@ -699,7 +699,7 @@ function reiProgresso(R,L){
     +'<div style="margin:10px 0 0;padding:8px 10px;border-radius:8px;background:#EEF8F5;color:#0B6B61;font-size:13px"><b>'+nf(T.rec)+'</b> '+(T.rec===1?'item foi regularizado':'itens foram regularizados')+' na última auditoria (era NC na anterior e passou a conforme)</div>'
     +'<div style="margin-top:6px">'+linhas+'</div>'
     +prgLista(R,L)
-    +'<p class="note" style="margin:8px 0 0;color:var(--mute);font-size:12px">Clique em um galpão, local ou item para ver o histórico. Conta o último resultado de cada item (mesmo item, local e galpão), no histórico completo: Ano e Mês não cortam.</p>');
+    +'<p class="note" style="margin:8px 0 0;color:var(--mute);font-size:12px">Clique em um galpão, local ou item para ver o histórico. Conta o último resultado de cada item (mesmo item, local e galpão), '+(R.per?'considera só os itens auditados no período escolhido e o resultado mais recente até o fim dele.':'no histórico completo; use Ano e Mês para ver um período.')+'</p>');
 }
 
 /* ---------- Progresso detalhado por local / item ---------- */
@@ -707,9 +707,10 @@ let PRG_DIM='local',PRG_PG=0,PRG_SEL=null,PRG_GP='';
 const PRG_COR={ok:'#0E8A7D',par:'#E3A008',nok:'#C0304F'},PRG_TX={ok:'Conforme',par:'Parcial',nok:'Não conforme'},PRG_RK={nok:0,par:1,ok:2};
 function reiProgL(R){
   const M=new Map(),rk={nok:2,par:1,ok:0};
-  R.baseT.forEach(r=>{if(r.c!=='ok'&&r.c!=='par'&&r.c!=='nok')return;const k=norm(r.tit)+'|'+norm(r.local)+'|'+norm(r.desc)+'|'+r.gp;let o=M.get(k);if(!o){o={gp:r.gp,tit:r.tit||'(sem item)',local:r.local||'(sem local)',desc:r.desc,a:new Map()};M.set(k,o)}
+  let cut=null,inP=null;if(R.per){inP=new Set(R.base.map(r=>r.cod));R.base.forEach(r=>{if(r.dt&&(!cut||r.dt>cut))cut=r.dt})}
+  R.baseT.forEach(r=>{if(R.per&&(!cut||r.dt>cut))return;if(r.c!=='ok'&&r.c!=='par'&&r.c!=='nok')return;const k=norm(r.tit)+'|'+norm(r.local)+'|'+norm(r.desc)+'|'+r.gp;let o=M.get(k);if(!o){o={gp:r.gp,tit:r.tit||'(sem item)',local:r.local||'(sem local)',desc:r.desc,a:new Map()};M.set(k,o)}
     const x=o.a.get(r.cod);if(!x)o.a.set(r.cod,{cod:r.cod,dt:r.dt,c:r.c,link:r.link});else if(rk[r.c]>rk[x.c])x.c=r.c});
-  const L=[];M.forEach(o=>{const h=[...o.a.values()].sort((a,b)=>a.dt-b.dt);if(!h.some(x=>x.c==='nok'))return;const u=h[h.length-1],pv=h.length>1?h[h.length-2]:null;L.push({gp:o.gp,tit:o.tit,local:o.local,st:u.c,rec:u.c==='ok'&&!!pv&&pv.c==='nok',h,u})});
+  const L=[];M.forEach(o=>{const h=[...o.a.values()].sort((a,b)=>a.dt-b.dt);if(!h.some(x=>x.c==='nok'))return;if(inP&&!h.some(x=>inP.has(x.cod)))return;const u=h[h.length-1],pv=h.length>1?h[h.length-2]:null;L.push({gp:o.gp,tit:o.tit,local:o.local,st:u.c,rec:u.c==='ok'&&!!pv&&pv.c==='nok',h,u})});
   return L;
 }
 function prgBarra(c){const t=c.n||1,sg=(v,cor,tt)=>v?'<div style="width:'+(v/t*100)+'%;background:'+cor+'" title="'+tt+': '+nf(v)+'"></div>':'';return '<div style="display:flex;height:10px;border-radius:5px;overflow:hidden;background:#EEF1F6;min-width:120px">'+sg(c.ok,PRG_COR.ok,'Regularizados')+sg(c.par,PRG_COR.par,'Melhoraram (parcial)')+sg(c.nok,PRG_COR.nok,'Ainda não conformes')+'</div>'}
@@ -850,7 +851,7 @@ function vReiA(){
   const LL=[...lm.entries()].sort((a,b)=>b[1]-a[1]).slice(0,12).map(([l])=>({l}));
   h+=card('NCs repetidas por local e mês','últimos 8 meses · cor mais forte = mais NCs que já eram NC na auditoria anterior',rgHeat(LL,ms8,(l,m)=>R.ncReT.filter(r=>(r.local||'(sem local)')===l.l&&rgMes(r.dt)===m).length,(l,m,v)=>l.l+' · '+rgLab(m)+'\nNCs repetidas: '+v),' style="margin-bottom:14px"');
   const PL=reiProgL(R);
-  h+='<div class="grid g21" style="margin:16px 0">'+reiPareto(R)+reiProgresso(R,PL)+'</div>'+reiBarDet(R)+reiProgDet(R,PL)+'<div style="margin:0 0 16px">'+reiConfCard(R)+'</div>';
+  h+='<div class="grid g21" style="margin:16px 0">'+reiPareto(R)+reiProgresso(R,PL)+'</div>'+reiBarDet(R)+reiProgDet(R,PL);
   /* por local (galpões) · por peso · por responsável */
   const locG=new Map();R.rep.forEach(o=>{const k=o.local||'(sem local)';let x=locG.get(k);if(!x){x={l:k,v:0,s:{}};locG.set(k,x)}x.v++;x.s[o.gp]=(x.s[o.gp]||0)+1});
   const pesos=[1,2,3,4,5].map(w=>{const n=R.ncs.filter(r=>Math.min(5,Math.max(1,Math.round(r.w)))===w).length,re=R.ncRe.filter(r=>Math.min(5,Math.max(1,Math.round(r.w)))===w).length;return{l:'Peso '+w+(w===5?'+':''),v:n?re/n*100:0,cor:w>=4?'#C0304F':w===3?'#E3A008':'#7FA6FF',extra:re+'/'+n,tip:'Peso '+w+'\n'+re+' de '+n+' NCs repetiram a auditoria anterior'}}).filter(o=>o.extra.split('/')[1]!=='0');
