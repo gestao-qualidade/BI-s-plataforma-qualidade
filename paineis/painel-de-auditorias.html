@@ -684,11 +684,7 @@ function reiPareto(R){
 
 
 /* ---------- Progresso: itens que tiveram NC e deixaram de reprovar ---------- */
-function reiProgresso(R){
-  const M=new Map();
-  R.base.forEach(r=>{if(r.c!=='ok'&&r.c!=='par'&&r.c!=='nok')return;const k=norm(r.tit)+'|'+norm(r.local)+'|'+r.gp;let o=M.get(k);if(!o){o={gp:r.gp,a:new Map()};M.set(k,o)}
-    const x=o.a.get(r.cod);const rk={nok:2,par:1,ok:0};if(!x)o.a.set(r.cod,{dt:r.dt,c:r.c});else if(rk[r.c]>rk[x.c])x.c=r.c});
-  const L=[];M.forEach(o=>{const h=[...o.a.values()].sort((a,b)=>a.dt-b.dt);if(!h.some(x=>x.c==='nok'))return;const u=h[h.length-1],pv=h.length>1?h[h.length-2]:null;L.push({gp:o.gp,st:u.c,rec:u.c==='ok'&&pv&&pv.c==='nok'})});
+function reiProgresso(R,L){
   const cnt=(arr)=>({n:arr.length,ok:arr.filter(x=>x.st==='ok').length,par:arr.filter(x=>x.st==='par').length,nok:arr.filter(x=>x.st==='nok').length,rec:arr.filter(x=>x.rec).length});
   const T=cnt(L);
   const CO='#0E8A7D',CP='#E3A008',CN='#C0304F';
@@ -703,6 +699,48 @@ function reiProgresso(R){
     +'<div style="margin:10px 0 0;padding:8px 10px;border-radius:8px;background:#EEF8F5;color:#0B6B61;font-size:13px"><b>'+nf(T.rec)+'</b> '+(T.rec===1?'item foi regularizado':'itens foram regularizados')+' na última auditoria (era NC na anterior e passou a conforme)</div>'
     +'<div style="margin-top:6px">'+linhas+'</div>'
     +'<p class="note" style="margin:8px 0 0;color:var(--mute)">Conta cada item (mesmo item, local e galpão) pela última auditoria em que apareceu. Usa o histórico completo: Ano e Mês não cortam esta conta.</p>');
+}
+
+/* ---------- Progresso detalhado por local / item ---------- */
+let PRG_DIM='local',PRG_PG=0,PRG_SEL=null;
+const PRG_COR={ok:'#0E8A7D',par:'#E3A008',nok:'#C0304F'},PRG_TX={ok:'Conforme',par:'Parcial',nok:'Não conforme'},PRG_RK={nok:0,par:1,ok:2};
+function reiProgL(R){
+  const M=new Map(),rk={nok:2,par:1,ok:0};
+  R.base.forEach(r=>{if(r.c!=='ok'&&r.c!=='par'&&r.c!=='nok')return;const k=norm(r.tit)+'|'+norm(r.local)+'|'+r.gp;let o=M.get(k);if(!o){o={gp:r.gp,tit:r.tit||'(sem item)',local:r.local||'(sem local)',a:new Map()};M.set(k,o)}
+    const x=o.a.get(r.cod);if(!x)o.a.set(r.cod,{cod:r.cod,dt:r.dt,c:r.c,link:r.link});else if(rk[r.c]>rk[x.c])x.c=r.c});
+  const L=[];M.forEach(o=>{const h=[...o.a.values()].sort((a,b)=>a.dt-b.dt);if(!h.some(x=>x.c==='nok'))return;const u=h[h.length-1],pv=h.length>1?h[h.length-2]:null;L.push({gp:o.gp,tit:o.tit,local:o.local,st:u.c,rec:u.c==='ok'&&!!pv&&pv.c==='nok',h,u})});
+  return L;
+}
+function prgBarra(c){const t=c.n||1,sg=(v,cor,tt)=>v?'<div style="width:'+(v/t*100)+'%;background:'+cor+'" title="'+tt+': '+nf(v)+'"></div>':'';return '<div style="display:flex;height:10px;border-radius:5px;overflow:hidden;background:#EEF1F6;min-width:120px">'+sg(c.ok,PRG_COR.ok,'Regularizados')+sg(c.par,PRG_COR.par,'Melhoraram (parcial)')+sg(c.nok,PRG_COR.nok,'Ainda não conformes')+'</div>'}
+function reiProgTab(R,L){
+  if(PRG_DIM!=='item')PRG_DIM='local';
+  const kf=x=>PRG_DIM==='item'?x.tit:x.local, PP=10, M=new Map();
+  L.forEach(x=>{const k=kf(x);let o=M.get(k);if(!o){o={k,n:0,ok:0,par:0,nok:0};M.set(k,o)}o.n++;o[x.st]++});
+  const rows=[...M.values()].sort((a,b)=>b.nok-a.nok||b.n-a.n||a.k.localeCompare(b.k,'pt-BR')), pgs=Math.max(1,Math.ceil(rows.length/PP));
+  if(PRG_PG>=pgs)PRG_PG=pgs-1;if(PRG_PG<0)PRG_PG=0;
+  const dn=PRG_DIM==='item'?'Item auditado':'Local';
+  const ctrl='<span class="seg" style="margin:0"><span style="align-self:center;margin:0 10px 0 6px;color:var(--mute);font-size:13px">Detalhar por</span>'+[['local','Local'],['item','Item auditado']].map(d=>'<button data-a="prgDim" data-v="'+d[0]+'" aria-pressed="'+(PRG_DIM===d[0])+'">'+d[1]+'</button>').join('')+'</span>';
+  if(!rows.length) return card('Progresso por '+dn.toLowerCase(),ctrl,'<div class="empty">Nenhum item com NC no histórico dentro dos filtros.</div>');
+  const sel=r=>PRG_SEL&&PRG_SEL.dim===PRG_DIM&&PRG_SEL.val===r.k;
+  const body='<div class="tw"><table style="min-width:900px"><thead><tr><th>'+dn+'</th><th class="num">Itens que já tiveram NC</th><th class="num">Regularizados</th><th class="num">Parciais</th><th class="num">Ainda NC</th><th style="min-width:220px">% regularizado</th></tr></thead><tbody>'
+   +rows.slice(PRG_PG*PP,PRG_PG*PP+PP).map(r=>'<tr data-a="prgSel" data-v="'+encodeURIComponent(PRG_DIM+'|'+r.k)+'" style="cursor:pointer'+(sel(r)?';background:#EAF1FF':'')+'"><td><div class="trunc" style="max-width:340px" title="'+esc(r.k)+'"><b>'+esc(r.k)+'</b></div></td><td class="num">'+nf(r.n)+'</td><td class="num" style="color:'+PRG_COR.ok+';font-weight:600">'+nf(r.ok)+'</td><td class="num" style="color:#B07F00">'+nf(r.par)+'</td><td class="num" style="'+(r.nok?'color:'+PRG_COR.nok+';font-weight:700':'')+'">'+nf(r.nok)+'</td><td><div style="display:flex;align-items:center;gap:10px"><div style="flex:1">'+prgBarra(r)+'</div><b style="min-width:52px;text-align:right">'+fp(r.ok/r.n*100)+'</b></div></td></tr>').join('')
+   +'</tbody></table></div><div class="pg"><span>'+nf(PRG_PG*PP+1)+'–'+nf(Math.min(rows.length,PRG_PG*PP+PP))+' de '+nf(rows.length)+'</span><button data-a="prgPg" data-v="-1" '+(PRG_PG===0?'disabled':'')+'>Anterior</button><span>pág. '+(PRG_PG+1)+'/'+pgs+'</span><button data-a="prgPg" data-v="1" '+(PRG_PG>=pgs-1?'disabled':'')+'>Próxima</button></div>'
+   +'<p class="note" style="margin:6px 0 0;color:var(--mute)">Ordenado pelos que ainda têm mais NC. Clique em uma linha para ver cada item e o histórico de auditorias.</p>';
+  return card('Progresso por '+dn.toLowerCase(),ctrl,body);
+}
+function reiProgDet(R,L){
+  if(!PRG_SEL)return '';
+  const f=PRG_SEL.dim==='item'?(x=>x.tit===PRG_SEL.val):(x=>x.local===PRG_SEL.val);
+  const its=L.filter(f).sort((a,b)=>PRG_RK[a.st]-PRG_RK[b.st]||a.gp.localeCompare(b.gp)||a.tit.localeCompare(b.tit,'pt-BR'));
+  if(!its.length){PRG_SEL=null;return ''}
+  const dn=PRG_SEL.dim==='item'?'Item':'Local', c={n:its.length,ok:its.filter(x=>x.st==='ok').length,par:its.filter(x=>x.st==='par').length,nok:its.filter(x=>x.st==='nok').length};
+  const pill=st=>'<span class="pill" style="background:'+PRG_COR[st]+'22;color:'+PRG_COR[st]+';border:1px solid '+PRG_COR[st]+'55">'+PRG_TX[st]+'</span>';
+  const hist=h=>'<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">'+h.slice(-14).map(a=>'<i title="'+esc(fmtData(a.dt)+' · '+a.cod+' · '+PRG_TX[a.c])+'" style="display:inline-block;width:13px;height:13px;border-radius:50%;background:'+PRG_COR[a.c]+'"></i>').join('')+(h.length>14?'<span style="font-size:11px;color:var(--mute)">+'+(h.length-14)+' antes</span>':'')+'</div>';
+  return '<div id="prgDet" style="margin:0 0 16px">'+card('Detalhe · '+esc(PRG_SEL.val),dn+' · '+nf(c.n)+' itens que já tiveram NC: '+nf(c.ok)+' regularizados, '+nf(c.par)+' parciais, '+nf(c.nok)+' ainda NC',
+    '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin:-6px 0 8px"><button class="btn sec" data-a="prgDet">Abrir no Detalhamento (todas as NCs deste '+dn.toLowerCase()+')</button><button class="btn sec" data-a="prgFecha">Fechar</button></div>'
+    +'<div class="tw"><table style="min-width:1100px"><thead><tr><th>Galpão</th>'+(PRG_SEL.dim==='item'?'<th>Local</th>':'<th>Item auditado</th>')+'<th>Situação atual</th><th>Histórico (da mais antiga à mais recente)</th><th>Última auditoria</th><th class="num">NCs / auditorias</th></tr></thead><tbody>'
+    +its.map(x=>'<tr><td class="nw">'+esc(x.gp)+'</td><td><div class="trunc" style="max-width:320px" title="'+esc(PRG_SEL.dim==='item'?x.local:x.tit)+'">'+esc(PRG_SEL.dim==='item'?x.local:x.tit)+'</div></td><td class="nw">'+pill(x.st)+(x.rec?' <span style="font-size:11px;color:'+PRG_COR.ok+';font-weight:600">regularizou agora</span>':'')+'</td><td>'+hist(x.h)+'</td><td class="nw">'+lkA({cod:x.u.cod,link:x.u.link})+' · '+fmtData(x.u.dt)+'</td><td class="num">'+nf(x.h.filter(a=>a.c==='nok').length)+' NC em '+nf(x.h.length)+'</td></tr>').join('')
+    +'</tbody></table></div><div class="leg" style="margin-top:8px"><span><i style="background:'+PRG_COR.ok+'"></i>Conforme</span><span><i style="background:'+PRG_COR.par+'"></i>Parcial</span><span><i style="background:'+PRG_COR.nok+'"></i>Não conforme</span></div>')+'</div>';
 }
 function reiBarDet(R){
   if(!REI_SEL)return '';
@@ -756,7 +794,8 @@ function vReiA(){
   const ms8=rgUlt(8), lm=new Map();R.ncReT.forEach(r=>{const k=r.local||'(sem local)';lm.set(k,(lm.get(k)||0)+1)});
   const LL=[...lm.entries()].sort((a,b)=>b[1]-a[1]).slice(0,12).map(([l])=>({l}));
   h+=card('NCs repetidas por local e mês','últimos 8 meses · cor mais forte = mais NCs que já eram NC na auditoria anterior',rgHeat(LL,ms8,(l,m)=>R.ncReT.filter(r=>(r.local||'(sem local)')===l.l&&rgMes(r.dt)===m).length,(l,m,v)=>l.l+' · '+rgLab(m)+'\nNCs repetidas: '+v),' style="margin-bottom:14px"');
-  h+='<div class="grid g21" style="margin:16px 0">'+reiPareto(R)+reiProgresso(R)+'</div>'+reiBarDet(R);
+  const PL=reiProgL(R);
+  h+='<div class="grid g21" style="margin:16px 0">'+reiPareto(R)+reiProgresso(R,PL)+'</div>'+reiBarDet(R)+'<div style="margin:0 0 16px">'+reiProgTab(R,PL)+'</div>'+reiProgDet(R,PL);
   /* por local (galpões) · por peso · por responsável */
   const locG=new Map();R.rep.forEach(o=>{const k=o.local||'(sem local)';let x=locG.get(k);if(!x){x={l:k,v:0,s:{}};locG.set(k,x)}x.v++;x.s[o.gp]=(x.s[o.gp]||0)+1});
   const pesos=[1,2,3,4,5].map(w=>{const n=R.ncs.filter(r=>Math.min(5,Math.max(1,Math.round(r.w)))===w).length,re=R.ncRe.filter(r=>Math.min(5,Math.max(1,Math.round(r.w)))===w).length;return{l:'Peso '+w+(w===5?'+':''),v:n?re/n*100:0,cor:w>=4?'#C0304F':w===3?'#E3A008':'#7FA6FF',extra:re+'/'+n,tip:'Peso '+w+'\n'+re+' de '+n+' NCs repetiram a auditoria anterior'}}).filter(o=>o.extra.split('/')[1]!=='0');
@@ -1020,7 +1059,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(e
  else if(a==='met'){S.met=v;montarFiltros();render()}
  else if(a==='dim'){const i=v.indexOf('|'),k=v.slice(0,i),val=v.slice(i+1);f.dim=(f.dim&&f.dim.k===k&&f.dim.v===val)?null:{k,v:val};S.page=0;render()}
  else if(a==='rm'){f.dim=null;render()}else if(a==='pg'){S.page+=+v;render();window.scrollTo(0,0)}else if(a==='csv')exportarCsv();else if(a==='csvp')exportarCsvP();
- else if(a==='pgs'){S.pg=v;S.page=0;render()}else if(a==='reiG'){S.reiG=v;render()}else if(a==='reiPD'){REI_PD=v;REI_SEL=null;render()}else if(a==='reiBar'){const k=v.indexOf('|'),dim=v.slice(0,k),val=v.slice(k+1);REI_SEL=(REI_SEL&&REI_SEL.dim===dim&&REI_SEL.val===val)?null:{dim,val};render();if(REI_SEL)setTimeout(()=>{const d=document.getElementById('reiDet');if(d)d.scrollIntoView({behavior:'smooth',block:'nearest'})},30)}else if(a==='reiFecha'){REI_SEL=null;render()}else if(a==='reiDet'&&REI_SEL){const nf2=REI_SEL.dim==='item'?'item':'local';S.f[nf2]=REI_SEL.val;S.tab='det';S.page=0;montarFiltros();render();window.scrollTo(0,0)}else if(a==='docn'){S.fp.num=S.fp.num===v?'':v;S.tab='det';S.page=0;render();window.scrollTo(0,0)}else if(a==='rmdoc'){S.fp.doc='';S.page=0;montarFiltros();render()}else if(a==='rmnum'){S.fp.num='';S.page=0;montarFiltros();render()}else if(a==='doc'){S.fp.doc=S.fp.doc===v?'':v;document.getElementById('fDoc').value=S.fp.doc;S.page=0;render()}}});
+ else if(a==='pgs'){S.pg=v;S.page=0;render()}else if(a==='reiG'){S.reiG=v;render()}else if(a==='reiPD'){REI_PD=v;REI_SEL=null;render()}else if(a==='reiBar'){const k=v.indexOf('|'),dim=v.slice(0,k),val=v.slice(k+1);REI_SEL=(REI_SEL&&REI_SEL.dim===dim&&REI_SEL.val===val)?null:{dim,val};render();if(REI_SEL)setTimeout(()=>{const d=document.getElementById('reiDet');if(d)d.scrollIntoView({behavior:'smooth',block:'nearest'})},30)}else if(a==='reiFecha'){REI_SEL=null;render()}else if(a==='prgDim'){PRG_DIM=v;PRG_PG=0;PRG_SEL=null;render()}else if(a==='prgPg'){const y=window.scrollY;PRG_PG+=+v;render();window.scrollTo(0,y)}else if(a==='prgSel'){const k=v.indexOf('|'),dim=v.slice(0,k),val=v.slice(k+1);PRG_SEL=(PRG_SEL&&PRG_SEL.dim===dim&&PRG_SEL.val===val)?null:{dim,val};render();if(PRG_SEL)setTimeout(()=>{const d=document.getElementById('prgDet');if(d)d.scrollIntoView({behavior:'smooth',block:'nearest'})},30)}else if(a==='prgFecha'){PRG_SEL=null;render()}else if(a==='prgDet'&&PRG_SEL){S.f[PRG_SEL.dim==='item'?'item':'local']=PRG_SEL.val;S.tab='det';S.page=0;montarFiltros();render();window.scrollTo(0,0)}else if(a==='reiDet'&&REI_SEL){const nf2=REI_SEL.dim==='item'?'item':'local';S.f[nf2]=REI_SEL.val;S.tab='det';S.page=0;montarFiltros();render();window.scrollTo(0,0)}else if(a==='docn'){S.fp.num=S.fp.num===v?'':v;S.tab='det';S.page=0;render();window.scrollTo(0,0)}else if(a==='rmdoc'){S.fp.doc='';S.page=0;montarFiltros();render()}else if(a==='rmnum'){S.fp.num='';S.page=0;montarFiltros();render()}else if(a==='doc'){S.fp.doc=S.fp.doc===v?'':v;document.getElementById('fDoc').value=S.fp.doc;S.page=0;render()}}});
 document.addEventListener('change',e=>{if(e.target.id==='reiPDim'){REI_PD=e.target.value;render();return}const m={fGp:'gp',fRes:'res',fAno:'ano',fMes:'mes',fCat:'cat',fSt:'st',fAud:'aud',fLider:'lider',fLocal:'local',fItem:'item'};if(m[e.target.id]){S.f[m[e.target.id]]=e.target.value;S.page=0;render()}const p={fPSt:'st',fResp:'resp',fDoc:'doc'};if(p[e.target.id]){S.fp[p[e.target.id]]=e.target.value;S.page=0;render()}});
 document.getElementById('fNum').addEventListener('input',e=>{S.fp.num=e.target.value;S.page=0;clearTimeout(tq);tq=setTimeout(render,220)});
 document.getElementById('fQ').addEventListener('input',e=>{clearTimeout(tq);tq=setTimeout(()=>{S.f.q=e.target.value;S.page=0;render()},220)});
