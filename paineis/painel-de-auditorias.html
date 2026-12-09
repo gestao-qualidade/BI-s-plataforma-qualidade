@@ -461,7 +461,7 @@ function classe(r){const n=norm(r);if(!n)return'sr';if(/nao se aplica|nao aplic|
 function normalizar(t){const h={};(t.cols||[]).forEach((c,i)=>h[norm(c)]=i);const g=(r,n)=>{const i=h[norm(n)];return i==null?'':r[i]};
  return (t.rows||[]).map(r=>{const resp=str(g(r,'Resposta do item')),f=v=>/^(1|sim|true)$/.test(norm(v));
   return{gp:str(g(r,'Galpão')).toUpperCase(),cod:str(g(r,'Código da auditoria')),nome:str(g(r,'Nome da auditoria')),dt:parseData(g(r,'Data de início da auditoria')),cat:str(g(r,'Categoria')),st:str(g(r,'Status da auditoria')),lider:str(g(r,'Auditor líder')),
-   local:str(g(r,'Item pertence à'))||'(sem local)',tit:str(g(r,'Título do item'))||'(sem item)',forte:f(g(r,'Ponto forte?')),resp,c:classe(resp),w:num(g(r,'Peso do item'))||1,fraco:f(g(r,'Ponto fraco?')),obs:str(g(r,'Observações do item')),cd:cdx(str(g(r,'Observações do item'))),link:str(g(r,'Link da auditoria'))}}).filter(r=>r.gp&&r.cod)}
+   local:str(g(r,'Item pertence à'))||'(sem local)',tit:str(g(r,'Título do item'))||'(sem item)',desc:str(g(r,'Descrição do item')),forte:f(g(r,'Ponto forte?')),resp,c:classe(resp),w:num(g(r,'Peso do item'))||1,fraco:f(g(r,'Ponto fraco?')),obs:str(g(r,'Observações do item')),cd:cdx(str(g(r,'Observações do item'))),link:str(g(r,'Link da auditoria'))}}).filter(r=>r.gp&&r.cod)}
 function aderenciaAntiga(l){let a=0,b=0;l.forEach(r=>{if(r.c==='ok'||r.c==='par'||r.c==='nok'){const w=S.met==='peso'?r.w:1;b+=w;a+=w*(r.c==='ok'?1:r.c==='par'?.5:0)}});return b?a/b*100:null}
 const aval=l=>l.filter(r=>r.c==='ok'||r.c==='par'||r.c==='nok');
 function filtrar(rows,o){o=o||{};const f=S.f,q=norm(f.q);return rows.filter(r=>{
@@ -613,12 +613,12 @@ function reiAud(){
   const ordem=new Map();audG.forEach((m,gp)=>{const l=[...m.values()].sort((a,b)=>a.dt-b.dt);l.forEach((a,i)=>ordem.set(gp+'|'+a.cod,i));audG.set(gp,l)});
   const ncs=base.filter(r=>r.c==='nok');
   /* itens: mesmo título no mesmo galpão */
-  const gi=new Map();ncs.forEach(r=>{const k=norm(r.tit)+'|'+norm(r.local)+'|'+r.gp;let o=gi.get(k);if(!o){o={tit:r.tit,local:r.local,gp:r.gp,w:0,m:new Map()};gi.set(k,o)}o.w=Math.max(o.w,r.w);if(!o.m.has(r.cod))o.m.set(r.cod,{cod:r.cod,dt:r.dt,link:r.link,i:ordem.get(r.gp+'|'+r.cod)})});
+  const gi=new Map();ncs.forEach(r=>{const k=norm(r.tit)+'|'+norm(r.local)+'|'+norm(r.desc)+'|'+r.gp;let o=gi.get(k);if(!o){o={tit:r.tit,local:r.local,desc:r.desc,gp:r.gp,w:0,m:new Map()};gi.set(k,o)}o.w=Math.max(o.w,r.w);if(!o.m.has(r.cod))o.m.set(r.cod,{cod:r.cod,dt:r.dt,link:r.link,i:ordem.get(r.gp+'|'+r.cod)})});
   const itens=[...gi.values()].map(o=>{o.auds=[...o.m.values()].sort((a,b)=>a.dt-b.dt);let s=1,best=1;for(let j=1;j<o.auds.length;j++){s=o.auds[j].i===o.auds[j-1].i+1?s+1:1;best=Math.max(best,s)}o.seg=best;return o});
   const rep=itens.filter(o=>o.auds.length>=2).sort((a,b)=>b.seg-a.seg||b.auds.length-a.auds.length||b.auds[b.auds.length-1].dt-a.auds[a.auds.length-1].dt);
   /* NC reincidente: o item também estava NC na auditoria anterior do galpão */
-  const ncSet=new Set(ncs.map(r=>norm(r.tit)+'|'+norm(r.local)+'|'+r.gp+'|'+ordem.get(r.gp+'|'+r.cod)));
-  const ncRe=ncs.filter(r=>{const i=ordem.get(r.gp+'|'+r.cod);return i>0&&ncSet.has(norm(r.tit)+'|'+norm(r.local)+'|'+r.gp+'|'+(i-1))});
+  const ncSet=new Set(ncs.map(r=>norm(r.tit)+'|'+norm(r.local)+'|'+norm(r.desc)+'|'+r.gp+'|'+ordem.get(r.gp+'|'+r.cod)));
+  const ncRe=ncs.filter(r=>{const i=ordem.get(r.gp+'|'+r.cod);return i>0&&ncSet.has(norm(r.tit)+'|'+norm(r.local)+'|'+norm(r.desc)+'|'+r.gp+'|'+(i-1))});
   /* locais com NC em auditorias seguidas */
   const gl=new Map();ncs.forEach(r=>{const k=norm(r.local)+'|'+r.gp;let o=gl.get(k);if(!o){o={local:r.local,gp:r.gp,is:new Set(),n:0};gl.set(k,o)}o.is.add(ordem.get(r.gp+'|'+r.cod));o.n++});
   const locais=[...gl.values()].map(o=>{const l=[...o.is].sort((a,b)=>a-b);let s=1,best=1;for(let j=1;j<l.length;j++){s=l[j]===l[j-1]+1?s+1:1;best=Math.max(best,s)}o.seg=best;o.na=l.length;return o}).filter(o=>o.seg>=2).sort((a,b)=>b.seg-a.seg||b.n-a.n);
@@ -626,8 +626,8 @@ function reiAud(){
   const pls=[];(S.pl||[]).forEach(p=>{if(!p.done||!p.item||!p.fim)return;const t=p.fim.getTime(),it=norm(p.item);
     const a=ncs.filter(r=>norm(r.tit)===it&&(!p.gp||p.gp==='OUTROS'||r.gp===p.gp)&&r.dt.getTime()>t&&r.dt.getTime()<=t+REI_PL_DIAS*864e5).sort((x,y)=>x.dt-y.dt)[0];
     if(a)pls.push({p,a,dias:Math.round((a.dt.getTime()-t)/864e5)})});
-  if(!per) return {GA,base,ncs,rep,ncRe,locais,pls,audG,ncsT:ncs,ncReT:ncRe,per,audN:gp=>(audG.get(gp)||[]).length};
-  return {GA,per,ncsT:ncs,ncReT:ncRe,audG,
+  if(!per) return {baseT:base,GA,base,ncs,rep,ncRe,locais,pls,audG,ncsT:ncs,ncReT:ncRe,per,audN:gp=>(audG.get(gp)||[]).length};
+  return {baseT:base,GA,per,ncsT:ncs,ncReT:ncRe,audG,
     base:base.filter(r=>inA(r.dt,r.cod)), ncs:ncs.filter(r=>inA(r.dt,r.cod)), ncRe:ncRe.filter(r=>inA(r.dt,r.cod)),
     rep:rep.filter(o=>o.auds.some((a,j)=>j>0&&inA(a.dt,a.cod))),
     locais:locais.filter(o=>{const L=audG.get(o.gp)||[];return [...o.is].some(i=>i>0&&o.is.has(i-1)&&L[i]&&inA(L[i].dt,L[i].cod))}),
@@ -707,7 +707,7 @@ let PRG_DIM='local',PRG_PG=0,PRG_SEL=null;
 const PRG_COR={ok:'#0E8A7D',par:'#E3A008',nok:'#C0304F'},PRG_TX={ok:'Conforme',par:'Parcial',nok:'Não conforme'},PRG_RK={nok:0,par:1,ok:2};
 function reiProgL(R){
   const M=new Map(),rk={nok:2,par:1,ok:0};
-  R.base.forEach(r=>{if(r.c!=='ok'&&r.c!=='par'&&r.c!=='nok')return;const k=norm(r.tit)+'|'+norm(r.local)+'|'+r.gp;let o=M.get(k);if(!o){o={gp:r.gp,tit:r.tit||'(sem item)',local:r.local||'(sem local)',a:new Map()};M.set(k,o)}
+  R.baseT.forEach(r=>{if(r.c!=='ok'&&r.c!=='par'&&r.c!=='nok')return;const k=norm(r.tit)+'|'+norm(r.local)+'|'+norm(r.desc)+'|'+r.gp;let o=M.get(k);if(!o){o={gp:r.gp,tit:r.tit||'(sem item)',local:r.local||'(sem local)',desc:r.desc,a:new Map()};M.set(k,o)}
     const x=o.a.get(r.cod);if(!x)o.a.set(r.cod,{cod:r.cod,dt:r.dt,c:r.c,link:r.link});else if(rk[r.c]>rk[x.c])x.c=r.c});
   const L=[];M.forEach(o=>{const h=[...o.a.values()].sort((a,b)=>a.dt-b.dt);if(!h.some(x=>x.c==='nok'))return;const u=h[h.length-1],pv=h.length>1?h[h.length-2]:null;L.push({gp:o.gp,tit:o.tit,local:o.local,st:u.c,rec:u.c==='ok'&&!!pv&&pv.c==='nok',h,u})});
   return L;
@@ -745,6 +745,56 @@ function reiProgDet(R,L){
     +its.map(tr).join('')
     +'</tbody></table></div><div class="leg" style="margin-top:8px"><span><i style="background:'+PRG_COR.ok+'"></i>Conforme</span><span><i style="background:'+PRG_COR.par+'"></i>Parcial</span><span><i style="background:'+PRG_COR.nok+'"></i>Não conforme</span></div>')+'</div>';
 }
+
+/* ---------- Conferência dos dados da aba Reincidência ---------- */
+function reiPais(){const P=new Set();S.rows.forEach(r=>{const l=norm(r.local);if(l&&l!=='(sem local)')P.add(l)});return P}
+function reiConf(R){
+  const ok=(c,t,v,d)=>({s:c?'ok':'er',t,v,d:d||''}), av=(t,v,d,warn)=>({s:warn?'av':'ok',t,v,d:d||''}), L=[];
+  const all=S.rows, cods=new Set(all.map(r=>r.cod)), B=R.baseT, ex=(a,n)=>a.slice(0,n||6).join(' · ');
+  /* leitura */
+  L.push(av('Linhas lidas do Qualiex',nf(all.length)+' linhas · '+nf(cods.size)+' auditorias','Galpões: '+['SANCA','MATRIZ','HEINEKEN'].map(g=>g+' '+nf(new Set(all.filter(r=>r.gp===g).map(r=>r.cod)).size)).join(', ')));
+  const semDt=all.filter(r=>!r.dt).length;L.push(av('Linhas sem data (ficam de fora)',nf(semDt),'',semDt>0));
+  const canc=all.filter(r=>/cancel/i.test(r.st||'')).length;L.push(av('Linhas de auditorias canceladas (ficam de fora, salvo filtro Status)',nf(canc),'',false));
+  const cnt=k=>B.filter(r=>r.c===k).length;
+  L.push(av('Linhas usadas nesta aba',nf(B.length)+' linhas','Conforme '+nf(cnt('ok'))+' · Parcial '+nf(cnt('par'))+' · Não conforme '+nf(cnt('nok'))+' · Não se aplica/sem resposta '+nf(B.length-cnt('ok')-cnt('par')-cnt('nok'))));
+  /* reconferência independente da reincidência */
+  const ord=new Map();R.audG.forEach((l,gp)=>l.forEach((a,i)=>ord.set(gp+'|'+a.cod,i)));
+  const nk=new Set();B.filter(r=>r.c==='nok').forEach(r=>nk.add(norm(r.tit)+'|'+norm(r.local)+'|'+norm(r.desc)+'|'+r.gp+'|'+ord.get(r.gp+'|'+r.cod)));
+  let re2=0;B.filter(r=>r.c==='nok').forEach(r=>{const i=ord.get(r.gp+'|'+r.cod);if(i>0&&nk.has(norm(r.tit)+'|'+norm(r.local)+'|'+norm(r.desc)+'|'+r.gp+'|'+(i-1)))re2++});
+  const reT=R.ncReT.length;
+  L.push(ok(re2===reT,'NCs repetidas (recontagem independente)',nf(reT)+' no painel · '+nf(re2)+' na recontagem','Conta cada NC que também era NC na auditoria imediatamente anterior do mesmo galpão (mesmo item e local).'));
+  const somaGp=R.GA.reduce((a,g)=>a+R.ncReT.filter(r=>r.gp===g.k).length,0);
+  L.push(ok(somaGp===reT,'Soma por galpão = total de NCs repetidas',nf(somaGp)+' = '+nf(reT)));
+  const somaLoc=(()=>{const m=new Map();R.ncReT.forEach(r=>m.set(r.local,(m.get(r.local)||0)+1));return [...m.values()].reduce((a,b)=>a+b,0)})(), somaIt=(()=>{const m=new Map();R.ncReT.forEach(r=>m.set(r.tit,(m.get(r.tit)||0)+1));return [...m.values()].reduce((a,b)=>a+b,0)})();
+  L.push(ok(somaLoc===reT&&somaIt===reT,'Pareto por Local e por Item somam o mesmo total',nf(somaLoc)+' (local) · '+nf(somaIt)+' (item) · '+nf(reT)+' (total)'));
+  const PL=reiProgL(R), pn=PL.length, pk=PL.filter(x=>x.st==='ok').length+PL.filter(x=>x.st==='par').length+PL.filter(x=>x.st==='nok').length;
+  const itNC=new Set();B.filter(r=>r.c==='nok').forEach(r=>itNC.add(norm(r.tit)+'|'+norm(r.local)+'|'+norm(r.desc)+'|'+r.gp));
+  L.push(ok(pn===itNC.size&&pk===pn,'Progresso: itens que já tiveram NC',nf(pn)+' no card · '+nf(itNC.size)+' na recontagem','Regularizados + parciais + ainda NC = '+nf(pk)));
+  /* estrutura dos dados (pode explicar números estranhos) */
+  const PAI=reiPais(), gr=new Map();all.forEach(r=>{const t=norm(r.tit);if(PAI.has(t)){let o=gr.get(t);if(!o){o={t:r.tit,loc:new Set(),n:0,resp:0};gr.set(t,o)}o.loc.add(r.local);o.n++;if(r.c==='ok'||r.c==='par'||r.c==='nok')o.resp++}});
+  const grL=[...gr.values()].sort((a,b)=>b.resp-a.resp);
+  L.push({s:grL.length?'av':'ok',t:'Títulos de item que também aparecem como Local (“Item pertence à”) de outras linhas',v:nf(grL.length)+' títulos · '+nf(grL.reduce((a,x)=>a+x.resp,0))+' linhas com resposta',d:grL.length?'Parecem seções/grupos do checklist, não itens. Ex.: '+ex(grL.map(x=>x.t+' (dentro de '+[...x.loc].slice(0,2).join(' / ')+')'),5):'',tog:grL.length>0});
+  const tl=new Map();all.forEach(r=>{const k=norm(r.tit);let o=tl.get(k);if(!o){o={t:r.tit,l:new Set()};tl.set(k,o)}o.l.add(r.local)});
+  const multi=[...tl.values()].filter(o=>o.l.size>1);
+  L.push(av('Mesmo título em mais de um Local',nf(multi.length)+' títulos','Normal em checklists repetidos por área; por isso o item é identificado por título + local + galpão. Ex.: '+ex(multi.map(o=>o.t+' ('+o.l.size+' locais)'),4),false));
+  const dk=new Map();all.forEach(r=>{if(r.c!=='ok'&&r.c!=='par'&&r.c!=='nok')return;const k=r.cod+'|'+norm(r.tit)+'|'+norm(r.local)+'|'+norm(r.desc);dk.set(k,(dk.get(k)||0)+1)});
+  const dup=[...dk.entries()].filter(([k,v])=>v>1);
+  L.push({s:dup.length?'av':'ok',t:'Mesma auditoria com o mesmo item e local repetido',v:nf(dup.length)+' casos',d:dup.length?'Aparecem mais de uma vez na mesma auditoria; o painel usa o pior resultado. Ex.: '+ex(dup.map(([k])=>k.split('|')[0]+' · '+k.split('|')[1]),4):''});
+  const sl=all.filter(r=>r.local==='(sem local)').length, si=all.filter(r=>r.tit==='(sem item)').length;
+  L.push(av('Linhas sem Local / sem título de item',nf(sl)+' / '+nf(si),'',sl+si>0));
+  const so=R.GA.filter(g=>(R.audG.get(g.k)||[]).length<2).map(g=>g.l);
+  L.push(av('Galpões com menos de 2 auditorias (não há “auditoria anterior”)',so.length?so.join(', '):'nenhum','',so.length>0));
+  return L;
+}
+function reiConfCard(R){
+  const L=reiConf(R), I={ok:'✅',av:'⚠️',er:'❌'}, bad=L.filter(x=>x.s==='er').length, av=L.filter(x=>x.s==='av').length;
+  const P=reiPais(), nGr=[...new Set(S.rows.filter(r=>P.has(norm(r.tit))).map(r=>norm(r.tit)))].length;
+  return card('Conferência dos dados desta aba',(bad?bad+' divergência(s) de conta · ':'contas conferem · ')+av+' ponto(s) de atenção na estrutura dos dados',
+   '<div class="tw"><table><thead><tr><th style="width:36px"></th><th>Verificação</th><th>Resultado</th><th>Observação</th></tr></thead><tbody>'
+   +L.map(x=>'<tr><td>'+I[x.s]+'</td><td>'+esc(x.t)+'</td><td class="nw"><b>'+esc(x.v)+'</b></td><td style="color:var(--mute);font-size:12px">'+esc(x.d)+'</td></tr>').join('')
+   +'</tbody></table></div><p class="note" style="margin:6px 0 0;color:var(--mute)">Também dá para rodar <b>auditoriaReincidencia()</b> no console (F12) para ver esta conferência em tabela.</p>');
+}
+window.auditoriaReincidencia=function(){const R=reiAud(),L=reiConf(R);console.table(L.map(x=>({status:x.s,verificacao:x.t,resultado:x.v,obs:x.d})));return L};
 function reiBarDet(R){
   if(!REI_SEL)return '';
   const f=REI_SEL.dim==='item'?(r=>(r.tit||'(sem item)')===REI_SEL.val):(r=>(r.local||'(sem local)')===REI_SEL.val);
@@ -763,8 +813,8 @@ function vReiA(){
   const semPl=R.rep.filter(o=>!o.pl.length&&!o.plAud.length), plRep=[];{const M=new Map();R.rep.forEach(o=>o.pl.forEach(p=>{let x=M.get(p.cod);if(!x){x={p,its:[],gp:o.gp};M.set(p.cod,x);plRep.push(x)}if(x.its.indexOf(o.tit)<0)x.its.push(o.tit)}));}
   const audInfo=new Map();S.rows.forEach(r=>{if(!audInfo.has(r.cod))audInfo.set(r.cod,r)});
   plRep.forEach(x=>{const a=audInfo.get(x.p.aud);x.dt=a?a.dt:null;x.noPer=!!(a&&reiPerA(a.dt)&&(!S.f.aud||mv(S.f.aud,a.cod)))});
-  const keyR=new Set(R.rep.map(o=>norm(o.tit)+'|'+norm(o.local)+'|'+o.gp));
-  const rowsR=R.base.filter(r=>keyR.has(norm(r.tit)+'|'+norm(r.local)+'|'+r.gp)), av=rowsR.filter(r=>r.c==='ok'||r.c==='par'||r.c==='nok');
+  const keyR=new Set(R.rep.map(o=>norm(o.tit)+'|'+norm(o.local)+'|'+norm(o.desc)+'|'+o.gp));
+  const rowsR=R.base.filter(r=>keyR.has(norm(r.tit)+'|'+norm(r.local)+'|'+norm(r.desc)+'|'+r.gp)), av=rowsR.filter(r=>r.c==='ok'||r.c==='par'||r.c==='nok');
   const adR=av.length?av.reduce((s,r)=>s+(r.c==='ok'?1:r.c==='par'?.5:0),0)/av.length*100:null;
   const gaps=[];R.rep.forEach(o=>{for(let j=1;j<o.auds.length;j++)gaps.push((o.auds[j].dt-o.auds[j-1].dt)/864e5)});
   const md=gaps.length?Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length):null;
@@ -798,7 +848,7 @@ function vReiA(){
   const LL=[...lm.entries()].sort((a,b)=>b[1]-a[1]).slice(0,12).map(([l])=>({l}));
   h+=card('NCs repetidas por local e mês','últimos 8 meses · cor mais forte = mais NCs que já eram NC na auditoria anterior',rgHeat(LL,ms8,(l,m)=>R.ncReT.filter(r=>(r.local||'(sem local)')===l.l&&rgMes(r.dt)===m).length,(l,m,v)=>l.l+' · '+rgLab(m)+'\nNCs repetidas: '+v),' style="margin-bottom:14px"');
   const PL=reiProgL(R);
-  h+='<div class="grid g21" style="margin:16px 0">'+reiPareto(R)+reiProgresso(R,PL)+'</div>'+reiBarDet(R)+reiProgDet(R,PL);
+  h+='<div class="grid g21" style="margin:16px 0">'+reiPareto(R)+reiProgresso(R,PL)+'</div>'+reiBarDet(R)+reiProgDet(R,PL)+'<div style="margin:0 0 16px">'+reiConfCard(R)+'</div>';
   /* por local (galpões) · por peso · por responsável */
   const locG=new Map();R.rep.forEach(o=>{const k=o.local||'(sem local)';let x=locG.get(k);if(!x){x={l:k,v:0,s:{}};locG.set(k,x)}x.v++;x.s[o.gp]=(x.s[o.gp]||0)+1});
   const pesos=[1,2,3,4,5].map(w=>{const n=R.ncs.filter(r=>Math.min(5,Math.max(1,Math.round(r.w)))===w).length,re=R.ncRe.filter(r=>Math.min(5,Math.max(1,Math.round(r.w)))===w).length;return{l:'Peso '+w+(w===5?'+':''),v:n?re/n*100:0,cor:w>=4?'#C0304F':w===3?'#E3A008':'#7FA6FF',extra:re+'/'+n,tip:'Peso '+w+'\n'+re+' de '+n+' NCs repetiram a auditoria anterior'}}).filter(o=>o.extra.split('/')[1]!=='0');
