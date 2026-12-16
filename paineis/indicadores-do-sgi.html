@@ -493,6 +493,44 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
 .icg>.card.ic:last-child:nth-child(odd):not(:has(.ic-ch))>.ic-top{grid-column:1;grid-row:2}
 .icg>.card.ic:last-child:nth-child(odd):not(:has(.ic-ch))>:not(.ic-hd):not(.ic-top){grid-column:2;grid-row:2}
 @media (max-width:1100px){.icg>.card.ic:last-child:nth-child(odd){display:flex}}
+
+/* memória de cálculo */
+.memo-lk{cursor:pointer}
+.bul-n.memo-lk:hover b,.ic-v b.memo-lk:hover{text-decoration:underline dotted;text-underline-offset:4px}
+.memo-bt{background:linear-gradient(135deg,#0A1F6B,#2F6BFF);color:#fff;border-color:transparent}
+.memo-bt:hover{background:linear-gradient(135deg,#0A1F6B,#1747B8);color:#fff}
+.memo{position:fixed;inset:0;z-index:80;background:rgba(4,12,48,.62);backdrop-filter:blur(3px);display:grid;place-items:center;padding:24px}
+.memo[hidden]{display:none}
+body.memo-on{overflow:hidden}
+.memo-b{background:#fff;border-radius:16px;width:min(1280px,100%);max-height:calc(100vh - 48px);display:flex;flex-direction:column;box-shadow:0 30px 70px -20px rgba(0,8,50,.8);overflow:hidden}
+.memo-h{display:flex;justify-content:space-between;gap:16px;padding:16px 20px 10px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#F2F6FF,#fff)}
+.memo-h small{font-size:11.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.4px}
+.memo-h h3{margin:2px 0 4px;font-size:19px;color:var(--navy);display:flex;align-items:center}
+.memo-f{font-size:12.5px;color:var(--ink2)}
+.memo-x{border:0;background:#EEF3FC;border-radius:50%;width:34px;height:34px;font-size:15px;color:var(--navy);flex:none}
+.memo-x:hover{background:#DDE8FD}
+.memo-k{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);gap:12px;padding:12px 20px 0}
+.memo-k>div{border:1px solid #E1E9F8;background:#F6F9FF;border-radius:12px;padding:10px 14px}
+.memo-k small{display:block;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.3px;margin-bottom:2px}
+.memo-r>b{font-family:var(--num);font-size:30px;line-height:1.1;display:block;margin-bottom:4px}
+.memo-r span b{font-weight:600}
+.memo-r span{font-size:12px;color:var(--ink2)}
+.memo-c div{font-size:14px}
+.memo-ok{margin-top:6px;font-weight:600;font-size:13px!important;display:inline-block;border-radius:99px;padding:2px 10px}
+.memo-ok.sim{background:var(--okBg);color:#0A5E55}.memo-ok.nao{background:var(--vencBg);color:#8E1B35}
+.memo-como{margin:10px 20px 0;font-size:12.5px;color:var(--ink2);line-height:1.45}
+.memo-t{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 20px;border-bottom:1px solid var(--line)}
+.memo-t input[type=search]{min-width:300px;border-radius:99px;padding:7px 14px}
+.memo-t label{font-size:12.5px;display:flex;gap:6px;align-items:center;color:var(--ink)}
+.memo-t .mut{font-size:12px}
+.memo-l{overflow:auto;padding:0 20px 16px;flex:1;min-height:180px}
+.memo-l .tw{overflow:visible}
+.memo-tb{font-size:12.5px}
+.memo-tb th{position:sticky;top:0;z-index:1}
+.memo-tb td{white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ellipsis}
+.memo-tb tr.fora td{color:#8A97AD;background:#FAFBFD!important}
+.memo-s{color:#0A5E55}.memo-n{color:#A3243F}
+@media (max-width:900px){.memo-k{grid-template-columns:1fr}.memo-t input[type=search]{min-width:0;flex:1}}
 </style>
 </head>
 <body>
@@ -1031,7 +1069,7 @@ function bulletTab(L,comPainel){
   const ord={vermelho:0,amarelo:1,verde:2};L=L.slice().sort((a,b)=>(ord[a.st]-ord[b.st])||(gapN(a)-gapN(b)));
   return '<div class="bul"><div class="bul-r bul-h"><span>Indicador</span><span>Resultado × faixas (■ meta)</span><span class="r">Resultado</span><span class="r">Meta</span><span class="r">Desvio</span><span></span></div>'
     +L.map(o=>{const m=metaDe(o),gp=gapTxt(o),b=BLOCOS.find(x=>x.k===o.b);
-      return '<div class="bul-r"><span class="bul-n">'+dot(o.st)+'<span>'+(comPainel?'<small>'+b.ic+' '+esc(b.l.replace(/^\d+\.\s*/,''))+'</small>':'')+'<b>'+esc(o.n)+'</b></span></span><span>'+bulletSvg(o)+'</span><span class="r" style="color:'+STC[o.st].c+';font-weight:700;font-family:var(--num);font-size:15px">'+fmtV(o,o.v)+'</span><span class="r mut">'+(o.t==='max'?'≥ ':'≤ ')+fmtV(o,m[0])+'</span><span class="r" style="color:'+gp.c+';font-weight:600">'+gp.t+'</span>'
+      return '<div class="bul-r"><span class="bul-n memo-lk" data-a="memo" data-v="'+o.id+'" title="Clique para conferir os registros usados no cálculo">'+dot(o.st)+'<span>'+(comPainel?'<small>'+b.ic+' '+esc(b.l.replace(/^\d+\.\s*/,''))+'</small>':'')+'<b>'+esc(o.n)+'</b></span></span><span>'+bulletSvg(o)+'</span><span class="r" style="color:'+STC[o.st].c+';font-weight:700;font-family:var(--num);font-size:15px">'+fmtV(o,o.v)+'</span><span class="r mut">'+(o.t==='max'?'≥ ':'≤ ')+fmtV(o,m[0])+'</span><span class="r" style="color:'+gp.c+';font-weight:600">'+gp.t+'</span>'
         +'<button class="shotb sq" data-a="shotind" data-v="'+o.id+'" title="Copiar a ficha deste indicador (com gráfico) para colar na ATA">📷</button></div>'}).join('')+'</div>'
     +'<div class="leg"><span><i style="background:#12203A"></i>resultado</span><span><i style="background:#0A1F6B;width:3px"></i>meta de performance</span><span><i style="background:'+CV()+';opacity:.5"></i>faixa na meta</span><span><i style="background:'+CA()+';opacity:.5"></i>atenção</span><span><i style="background:'+CR()+';opacity:.5"></i>fora</span></div>';
 }
@@ -1082,10 +1120,10 @@ function shotBtns(n){return '<span class="shb"><button class="shotb" data-a="sho
 function cardP(t,s,b,n,cls,st){return '<div class="card'+(cls?' '+cls:'')+'"'+(st?' style="'+st+'"':'')+'><div class="ct"><h2>'+t+'</h2><span class="ctr">'+(s?'<span class="cts">'+s+'</span>':'')+shotBtns(n||String(t).replace(/<[^>]+>/g,''))+'</span></div>'+b+'</div>'}
 function fichaInd(o){
   const b=BLOCOS.find(x=>x.k===o.b),cor=o.st==='info'||o.st==='sem'||o.st==='nd'?'var(--navy)':STC[o.st].c;
-  let h='<div class="card ic" data-ind="'+o.id+'"><div class="ic-hd"><div class="ct"><h2>'+dot(o.st)+esc(o.n)+'</h2><span class="ctr">'+pSt(o.st)+shotBtns(o.id+' '+o.n)+'</span></div>';
+  let h='<div class="card ic" data-ind="'+o.id+'"><div class="ic-hd"><div class="ct"><h2>'+dot(o.st)+esc(o.n)+'</h2><span class="ctr">'+pSt(o.st)+(MEMO[o.id]&&o.dado!=='sem'&&o.st!=='nd'?'<button class="shotb memo-bt" data-a="memo" data-v="'+o.id+'" title="Ver os registros usados no cálculo, para conferir com o Qualiex">🔎 Conferir dados</button>':'')+shotBtns(o.id+' '+o.n)+'</span></div>';
   h+='<div class="ic-sub">'+b.ic+' '+esc(b.l)+' · '+esc(S.R.P.txt)+'</div></div>';
   const g=gaugeInd(o);
-  h+='<div class="ic-top"><div><div class="ic-v"><b style="color:'+cor+'">'+valTxt(o)+'</b></div><div class="ic-d">'+esc(o.det||'')+'</div>'
+  h+='<div class="ic-top"><div><div class="ic-v"><b style="color:'+cor+'"'+(MEMO[o.id]&&o.dado!=='sem'&&o.st!=='nd'?' class="memo-lk" data-a="memo" data-v="'+o.id+'" title="Clique para conferir os registros usados no cálculo"':'')+'>'+valTxt(o)+'</b></div><div class="ic-d">'+esc(o.det||'')+'</div>'
     +'<div class="ic-m">'+(metaTxt(o)?'<span>'+metaTxt(o)+'</span>':'<span class="mut">informativo · sem meta</span>')+'<span class="tg-'+o.dado+'">'+DADO[o.dado]+'</span><span>'+CAD[o.cad]+'</span>'+(o.agora?'<span>situação de hoje</span>':'')+'</div></div>'
     +(g?'<div>'+g+'</div>':'')+'</div>';
   if(o.dado==='sem'){h+='<div class="empty sm">Este indicador do PPT ainda não tem dado no Qualiex. Para a ATA, registre o resultado manualmente.</div><p class="ic-c"><b>O que falta:</b> '+esc(o.como)+'</p></div>';return h}
@@ -1302,6 +1340,132 @@ document.addEventListener('click',e=>{
   const el=b.dataset.t?document.getElementById(b.dataset.t):b.closest('.card');
   capturar(el,b.dataset.n||'quadro',a==='shotc'?'c':'d',b);
 });
+
+
+/* ============================ MEMÓRIA DE CÁLCULO (validação para auditoria) ============================ */
+const dtx=d=>d?fmtD(d):'—', sn=b=>b?'Sim':'Não', tpR=t=>t==='rc'?'Reclamação do cliente':'Não conformidade interna';
+const ST_AUD={1:'Aguardando início',2:'Em execução',3:'Verificando eficácia',4:'Concluída',5:'Cancelada',6:'Status 6'};
+/* cada função devolve {tipo:'cnt'|'pct'|'avg'|'sum'|'none', cols, rows:[{c:[células],in,ok,n,mot}], okL, nL} — as mesmas regras do cálculo do indicador */
+const MEMO={
+  R1:P=>({tipo:'cnt',cols:['Código','Tipo','CD','Emissão','Status','Responsável','Ocorrência','Cliente'],
+    rows:S.rnc.filter(r=>cdOk(r.cd)&&noPer(r.emissao,P)).map(r=>({in:true,link:r.link,c:[r.cod,tpR(r.tipo),r.cd,dtx(r.emissao),r.status,r.resp,r.ocorr,r.cliente]}))}),
+  R2:P=>({tipo:'pct',okL:'encerradas no prazo',cols:['Código','Tipo','CD','Emissão','Prazo (30/90 dias)','Encerramento','Status','Situação','Responsável'],
+    rows:S.rnc.filter(r=>cdOk(r.cd)&&noPer(r.emissao,P)&&r.prazo).map(r=>{let x;
+      if(!r.aberta&&r.encerr)x={in:true,ok:r.encerr<=r.prazo,s:r.encerr<=r.prazo?'Encerrada no prazo':'Encerrada fora do prazo'};
+      else if(r.aberta&&HOJE>r.prazo)x={in:true,ok:false,s:'Aberta com prazo vencido'};
+      else x={in:false,s:r.aberta?'Aberta, ainda dentro do prazo':'Sem data de encerramento',mot:r.aberta?'aberta dentro do prazo':'sem data de encerramento'};
+      x.link=r.link;x.c=[r.cod,tpR(r.tipo),r.cd,dtx(r.emissao),dtx(r.prazo),dtx(r.encerr),r.status,x.s,r.resp];return x})}),
+  R3:P=>{const g=new Map(),rows=[];
+    S.rnc.forEach(r=>{if(!cdOk(r.cd))return;const k=norm(r.ocorr),semO=!k||k.indexOf('nao informado')>=0;
+      if(semO||INERENTES.has(k)){if(r.fimPl&&noPer(r.fimPl,P))rows.push({in:false,mot:semO?'sem ocorrência informada':'ocorrência inerente ao negócio',link:r.link,c:[r.cod,r.ocorr||'—',r.cd,dtx(r.emissao),dtx(r.fimPl),'—','—','—']});return}
+      if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
+    g.forEach(l=>{l.sort((x,y)=>x.emissao-y.emissao);l.forEach(q=>{if(!q.fimPl||!noPer(q.fimPl,P))return;const t=q.fimPl.getTime(),z=l.find(z=>z!==q&&z.emissao.getTime()>t&&z.emissao.getTime()<=t+60*DIA);
+      rows.push({in:true,ok:!!z,link:q.link,c:[q.cod,q.ocorr,q.cd,dtx(q.emissao),dtx(q.fimPl),sn(!!z),z?z.cod:'—',z?dtx(z.emissao):'—']})})});
+    return {tipo:'pct',okL:'voltaram em até 60 dias',cols:['Código','Ocorrência','CD','Emissão','Planos concluídos em','Voltou em até 60 dias?','RNC da volta','Emissão da volta'],rows}},
+  R4:P=>memoTempo('rc',P),R5:P=>memoTempo('nci',P),
+  A1:P=>{if(S.audRes&&S.audRes.length)return {tipo:'pct',okL:'concluídas',cols:['Código','Auditoria','Galpão','Início','Status no Qualiex'],
+      rows:S.audRes.filter(a=>cdOk(a.gp)&&noPer(a.ini,P)).map(a=>{const ex=a.st===5?'cancelada':a.ini>HOJE?'ainda não começou':'';return {in:!ex,mot:ex,ok:a.st===4,c:[a.cod,a.nome,a.gp,dtx(a.ini),ST_AUD[a.st]||String(a.st)]}})};
+    const m=new Map();S.aud.forEach(a=>{if(!cdOk(a.gp)||!noPer(a.dt,P))return;m.set(a.cod,a)});
+    return {tipo:'pct',okL:'concluídas',cols:['Código','Galpão','Data','Status'],rows:[...m.values()].map(a=>({in:a.dt<=HOJE,mot:a.dt>HOJE?'data futura':'',ok:/conclu|finaliz|encerr|realiz/.test(norm(a.status)),c:[a.cod,a.gp,dtx(a.dt),a.status]}))}},
+  A2:P=>({tipo:'cnt',cols:['Auditoria','Galpão','Data','Local','Item','Resposta'],rows:S.aud.filter(a=>cdOk(a.gp)&&noPer(a.dt,P)&&a.c==='nok').map(a=>({in:true,c:[a.cod,a.gp,dtx(a.dt),a.local,a.tit,'Não conforme']}))}),
+  A3:P=>({tipo:'pct',okL:'em dia (não atrasados)',cols:['Plano','Auditoria','Galpão','Prazo','Situação','Responsável'],
+    rows:S.apl.filter(p=>!p.ina&&cdOk(p.gp)&&((p.fim&&noPer(p.fim,P))||(!p.done&&p.fim&&p.fim<=P.fim))).map(p=>({in:true,ok:!p.atr,c:[p.cod,p.aud,p.gp,dtx(p.fim),p.done?'Concluído':p.atr?'Atrasado':'Em andamento no prazo',p.resp]}))}),
+  A4:P=>{const ord=new Map(),lst=new Map();S.aud.forEach(a=>{if(!lst.has(a.gp))lst.set(a.gp,new Map());lst.get(a.gp).set(a.cod,a.dt)});
+    lst.forEach((m,gp)=>[...m.entries()].sort((x,y)=>x[1]-y[1]).forEach(([c],i)=>ord.set(gp+'|'+c,i)));
+    const k=a=>norm(a.tit)+'|'+norm(a.local)+'|'+a.gp,set=new Set(S.aud.filter(a=>a.c==='nok').map(a=>k(a)+'|'+ord.get(a.gp+'|'+a.cod)));
+    return {tipo:'pct',okL:'repetidas da auditoria anterior',cols:['Auditoria','Galpão','Data','Local','Item','Repetida da auditoria anterior?'],
+      rows:S.aud.filter(a=>a.c==='nok'&&cdOk(a.gp)&&noPer(a.dt,P)).map(a=>{const i=ord.get(a.gp+'|'+a.cod),re=i>0&&set.has(k(a)+'|'+(i-1));return {in:true,ok:re,c:[a.cod,a.gp,dtx(a.dt),a.local,a.tit,sn(re)]}})}},
+  C1:()=>({tipo:'cnt',cols:['Código','Nome','Classificação','Próxima revisão / validade'],rows:S.pop.map(d=>({in:true,c:[d.cod,d.nome,d.classif,dtx(d.ref)]}))}),
+  C2:P=>{const d=REF(P);return {tipo:'pct',okL:'dentro da validade',cols:['Código','Nome','Classificação','Próxima revisão / validade','Situação em '+dtx(d)],rows:S.pop.map(x=>{const ok=!!x.ref&&x.ref>=d;return {in:true,ok,c:[x.cod,x.nome,x.classif,dtx(x.ref),!x.ref?'Sem data (conta como fora)':ok?'Na validade':'Vencido']}})}},
+  C3:P=>{const d=REF(P);return {tipo:'pct',okL:'com revisão vencida',cols:['Código','Nome','Classificação','Próxima revisão / validade','Situação em '+dtx(d)],rows:S.pop.map(x=>{const v=!!x.ref&&x.ref<d;return {in:true,ok:v,c:[x.cod,x.nome,x.classif,dtx(x.ref),!x.ref?'Sem data':v?'Vencido':'Na validade']}})}},
+  D1:P=>memoForn(P,true),D2:P=>memoForn(P,false),
+  G1:P=>S.gz&&S.gz.length?{tipo:'cnt',cols:['GMUD','Emissão','Prazo','Conclusão','Situação','Tem aprovador?'],rows:S.gz.filter(o=>o.emi&&noPer(o.emi,P)).map(o=>({in:true,c:[o.cod,dtx(o.emi),dtx(o.prazo),dtx(o.fim),o.ab?'Aberta':o.conc?'Concluída':'Outra',sn(o.aprov)]}))}
+    :{tipo:'cnt',cols:['GMUD','Início (1º plano)','Status','Planos'],rows:S.gm.filter(o=>o.ini&&noPer(o.ini,P)).map(o=>({in:true,c:[o.cod,dtx(o.ini),o.st,nf(o.n)]}))},
+  G5:P=>({tipo:'pct',okL:'com aprovador registrado',cols:['GMUD','Emissão','Situação','Tem aprovador?'],rows:(S.gz||[]).filter(o=>o.emi&&noPer(o.emi,P)).map(o=>({in:true,ok:o.aprov,c:[o.cod,dtx(o.emi),o.ab?'Aberta':o.conc?'Concluída':'Outra',sn(o.aprov)]}))}),
+  T1:P=>{const d=REF(P);return {tipo:'pct',okL:'realizados até '+dtx(d),cols:['Colaborador','Setor','Status no Qualiex','Concluído em','Carga (h)','Conta como realizado?'],
+    rows:S.tr.filter(t=>t.ativo&&!t.ant).map(t=>{const ok=t.trein&&(!t.conc||t.conc<=d);return {in:true,ok,c:[t.col,t.setor,{ok:'Concluído',v30:'A vencer',venc:'Vencido',pend:'Pendente'}[t.sit],dtx(t.conc),nf1(t.ch),sn(ok)]}})}},
+  T2:P=>{const d=REF(P),m=new Map();S.tr.forEach(t=>{if(!t.ativo||t.ant)return;const o=m.get(t.col)||{s:t.setor,n:0,ok:0};o.n++;if(t.trein&&(!t.conc||t.conc<=d))o.ok++;m.set(t.col,o)});
+    return {tipo:'pct',okL:'com 100% da matriz',cols:['Colaborador','Setor','Treinamentos da matriz','Concluídos','Falta','100% em dia?'],rows:[...m.entries()].map(([c,o])=>({in:true,ok:o.ok===o.n,c:[c,o.s,nf(o.n),nf(o.ok),nf(o.n-o.ok),sn(o.ok===o.n)]}))}},
+  T3:P=>{const d=REF(P);return {tipo:'pct',okL:'no prazo',cols:['Colaborador','Abre em','Prazo da avaliação','Situação'],
+    rows:S.ef.map(o=>{const inn=!o.abre||o.abre<=d,a=!!o.prazo&&o.prazo<d;return {in:inn,mot:inn?'':'ainda não aberta',ok:!a,c:[o.col,dtx(o.abre),dtx(o.prazo),!inn?'Abre depois do período':a?'Atrasada':'No prazo']}})}},
+  T4:()=>({tipo:'cnt',cols:['Colaborador','Setor','Status','Carga (h)'],rows:S.tr.filter(t=>t.ativo&&!t.ant&&t.sit==='venc').map(t=>({in:true,c:[t.col,t.setor,'Vencido',nf1(t.ch)]}))}),
+  T5:P=>({tipo:'sum',nL:'horas',cols:['Colaborador','Setor','Concluído em','Carga (h)'],rows:S.tr.filter(t=>t.conc&&noPer(t.conc,P)).map(t=>({in:true,n:t.ch||0,c:[t.col,t.setor,dtx(t.conc),nf1(t.ch||0)]}))}),
+  J1:P=>({tipo:'pct',okL:'concluídas até a data limite',cols:['Atividade','Responsável','Criada','Data limite','Concluída','No prazo?'],
+    rows:S.jira.filter(o=>o.done&&o.resolv&&noPer(o.resolv,P)).map(o=>({in:!!o.lim,mot:o.lim?'':'sem data limite',ok:!!o.lim&&o.resolv<=o.lim,c:[o.key,o.resp,dtx(o.criado),dtx(o.lim),dtx(o.resolv),o.lim?sn(o.resolv<=o.lim):'—']}))}),
+  J2:P=>{const d=REF(P);return {tipo:'pct',okL:'vencidas',cols:['Atividade','Responsável','Criada','Data limite','Status','Vencida em '+dtx(d)+'?'],rows:S.jira.filter(o=>abJ(o,d)).map(o=>{const v=!!o.lim&&o.lim<d;return {in:true,ok:v,c:[o.key,o.resp,dtx(o.criado),dtx(o.lim),o.status,sn(v)]}})}},
+  J3:P=>({tipo:'avg',nL:'dias',cols:['Atividade','Responsável','Criada','Concluída','Dias'],rows:S.jira.filter(o=>o.done&&o.resolv&&o.criado&&noPer(o.resolv,P)).map(o=>{const n=(o.resolv-o.criado)/DIA;return {in:true,n,c:[o.key,o.resp,dtx(o.criado),dtx(o.resolv),nf(Math.round(n))]}})}),
+  J4:P=>{const d=REF(P);return {tipo:'cnt',cols:['Atividade','Responsável','Criada','Data limite','Status'],rows:S.jira.filter(o=>abJ(o,d)).map(o=>({in:true,c:[o.key,o.resp,dtx(o.criado),dtx(o.lim),o.status]}))}},
+  O3:()=>({tipo:'pct',okL:'com tratamento ativo',cols:['Risco','Criticidade atual','Tem plano ou ação pendente?','Análise vencida?'],rows:S.rk.filter(r=>r.alta).map(r=>({in:true,ok:r.trat,c:[r.cod,'Alta',sn(r.trat),sn(r.venc)]}))})
+};
+function memoTempo(tp,P){
+  return {tipo:'avg',nL:'dias',cols:['Código','CD','Emissão','Encerramento','Dias','Status','Responsável'],
+    rows:S.rnc.filter(r=>r.tipo===tp&&cdOk(r.cd)&&r.encerr&&noPer(r.encerr,P)).map(r=>{const n=(r.encerr-r.emissao)/DIA;return {in:!r.lote,mot:r.lote?'encerramento em lote (40+ RNCs no mesmo dia)':'',n,link:r.link,c:[r.cod,r.cd,dtx(r.emissao),dtx(r.encerr),nf(Math.round(n)),r.status,r.resp]}})};
+}
+function memoForn(P,vig){const d=REF(P);
+  return {tipo:'pct',okL:vig?'vigentes':'vencidos ou sem arquivo',cols:['Fornecedor','Segmento','Tem arquivo?','Vencimento','Situação em '+dtx(d)],
+    rows:S.docs.filter(x=>x.obr).map(x=>{const v=x.arq&&(!x.venc||x.venc>=d),s=!x.arq?'Sem arquivo':x.venc&&x.venc<d?'Vencido':x.venc?'Vigente':'Vigente (sem vencimento)';return {in:true,ok:vig?v:!v,c:[x.forn,x.seg,sn(x.arq),dtx(x.venc),s]}})};
+}
+function memoRecalc(m){
+  const I=m.rows.filter(r=>r.in);
+  if(m.tipo==='cnt')return {v:I.length,txt:'<b>'+nf(I.length)+'</b> registros no período'};
+  if(m.tipo==='pct'){const k=I.filter(r=>r.ok).length;return {v:I.length?k/I.length*100:null,txt:'<b>'+nf(k)+'</b> '+esc(m.okL)+' ÷ <b>'+nf(I.length)+'</b> que entram no cálculo = <b>'+(I.length?nf1(k/I.length*100)+'%':'—')+'</b>'}}
+  if(m.tipo==='avg'){const s=I.reduce((a,r)=>a+r.n,0);return {v:I.length?s/I.length:null,txt:'Soma de <b>'+nf(Math.round(s))+'</b> '+m.nL+' ÷ <b>'+nf(I.length)+'</b> registros = média de <b>'+(I.length?nf1(s/I.length):'—')+'</b> '+m.nL}}
+  if(m.tipo==='sum'){const s=I.reduce((a,r)=>a+r.n,0);return {v:s,txt:'Soma de <b>'+nf(I.length)+'</b> registros = <b>'+nf1(s)+'</b> '+m.nL}}
+  return {v:null,txt:''};
+}
+let MEMO_CUR=null;
+function abrirMemo(id){
+  const o=S.R&&S.R.R.find(x=>x.id===id);if(!o)return;
+  const f=MEMO[id];
+  if(!f||o.dado==='sem'||o.st==='nd'||!fonteOk(o)){toast('Este indicador não tem lista de registros para conferir'+(o.det?' ('+o.det+')':'')+'.',5000);return}
+  let m;try{m=f(S.R.P)}catch(e){toast('Não consegui montar a lista: '+e.message,6000);return}
+  const rc=memoRecalc(m),bate=(rc.v==null&&o.v==null)||(rc.v!=null&&o.v!=null&&Math.abs(rc.v-o.v)<0.05);
+  MEMO_CUR={o,m,q:'',so:false};
+  const b=BLOCOS.find(x=>x.k===o.b),fk=o.fonte||b.fonte,fo=S.fontes[fk]||{},cd=lista(S.f.cd)||(S.f.cd?[S.f.cd]:[]),fora=m.rows.filter(r=>!r.in).length;
+  let w=document.getElementById('memo');if(!w){w=document.createElement('div');w.id='memo';w.className='memo';document.body.appendChild(w)}
+  w.innerHTML='<div class="memo-b" role="dialog" aria-modal="true" aria-label="Memória de cálculo"><div class="memo-h"><div><small>Memória de cálculo · '+b.ic+' '+esc(b.l)+'</small><h3>'+dot(o.st)+esc(o.n)+'</h3>'
+    +'<div class="memo-f">Período: <b>'+esc(S.R.P.txt)+'</b>'+(cd.length?' · CD: <b>'+esc(cd.join(', '))+'</b>':'')+' · Fonte: '+esc(CONFIG.FONTES[fk]?CONFIG.FONTES[fk].nome:fk)+(fo.info?' · dados de '+esc(fo.info):'')+(S.mode==='demo'?' · <b style="color:#B97C00">DADOS DE EXEMPLO</b>':'')+'</div></div>'
+    +'<button class="memo-x" data-a="memo-x" aria-label="Fechar">✕</button></div>'
+    +'<div class="memo-k"><div class="memo-r"><small>Resultado no painel</small><b style="color:'+(STC[o.st]&&o.t?STC[o.st].c:'var(--navy)')+'">'+valTxt(o)+'</b>'+(metaTxt(o)?'<span>'+metaTxt(o)+'</span>':'')+'</div>'
+    +'<div class="memo-c"><small>Conta refeita a partir da lista abaixo</small><div>'+rc.txt+'</div><div class="memo-ok '+(bate?'sim':'nao')+'">'+(bate?'✔ Confere com o valor do painel'+(rc.v!=null&&(o.u==='d'||o.u==='n')&&Math.abs(rc.v-Math.round(rc.v))>.001?' (o painel arredonda para '+fmtV(o,rc.v)+')':o.u==='%'&&rc.v!=null?' (o painel mostra 1 casa decimal)':''):'⚠ Não confere com o painel ('+fmtV(o,rc.v)+') · avise a Qualidade')+'</div></div></div>'
+    +'<p class="memo-como"><b>Regra:</b> '+esc(o.como)+'</p>'
+    +'<div class="memo-t"><input type="search" id="memoQ" placeholder="Procurar código, nome, responsável…" aria-label="Procurar">'
+    +(fora?'<label><input type="checkbox" id="memoSo"> só os que entram no cálculo</label><span class="mut">'+nf(m.rows.length-fora)+' entram · '+nf(fora)+' ficam de fora (motivo na última coluna)</span>':'<span class="mut">'+nf(m.rows.length)+' registros</span>')
+    +'<button class="btn sec" data-a="memo-csv" style="margin-left:auto">⬇ Exportar lista (CSV)</button></div><div class="memo-l" id="memoL"></div></div>';
+  w.hidden=false;document.body.classList.add('memo-on');memoTab();
+  const q=document.getElementById('memoQ');q.addEventListener('input',()=>{MEMO_CUR.q=q.value;memoTab()});
+  const so=document.getElementById('memoSo');if(so)so.addEventListener('change',()=>{MEMO_CUR.so=so.checked;memoTab()});
+  setTimeout(()=>q.focus(),30);
+}
+function memoTab(){
+  const {m,q,so,o}=MEMO_CUR,t=norm(q),temFora=m.rows.some(r=>!r.in),okCol=m.tipo==='pct';
+  let L=m.rows.filter(r=>(!so||r.in)&&(!t||norm(r.c.join(' ')).indexOf(t)>=0));
+  L=L.slice().sort((a,b)=>(b.in-a.in));
+  const MAX=1500,cols=m.cols.concat(okCol?['Conta como “'+m.okL+'”?']:[]).concat(temFora?['No cálculo?']:[]);
+  document.getElementById('memoL').innerHTML=L.length?'<div class="tw"><table class="memo-tb"><thead><tr><th>#</th>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'
+    +L.slice(0,MAX).map((r,i)=>'<tr class="'+(r.in?'':'fora')+'"><td class="mut">'+(i+1)+'</td>'+r.c.map((c,j)=>'<td>'+(j===0&&r.link?'<a href="'+esc(r.link)+'" target="_blank" rel="noopener">'+esc(c)+'</a>':esc(c==null||c===''?'—':c))+'</td>').join('')
+      +(okCol?'<td>'+(r.in?(r.ok?'<b class="memo-s">Sim</b>':'<b class="memo-n">Não</b>'):'—')+'</td>':'')+(temFora?'<td>'+(r.in?'Sim':'<span class="memo-n">Não · '+esc(r.mot||'')+'</span>')+'</td>':'')+'</tr>').join('')
+    +'</tbody></table></div>'+(L.length>MAX?'<p class="mut" style="margin:8px 0 0">Mostrando '+nf(MAX)+' de '+nf(L.length)+' · exporte o CSV para ver todos.</p>':'')
+    :'<div class="empty sm">Nenhum registro'+(t?' com “'+esc(q)+'”':' no período')+'.</div>';
+}
+function fecharMemo(){const w=document.getElementById('memo');if(w){w.hidden=true;w.innerHTML=''}document.body.classList.remove('memo-on');MEMO_CUR=null}
+function memoCsv(){
+  if(!MEMO_CUR)return;const {m,o}=MEMO_CUR,qq=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',okCol=m.tipo==='pct',temFora=m.rows.some(r=>!r.in),rc=memoRecalc(m);
+  const cab=[['Indicador',o.n],['Período',S.R.P.txt],['Resultado no painel',valTxt(o)],['Conta refeita',rc.txt.replace(/<[^>]+>/g,'')],['Regra',o.como],['Exportado em',new Date().toLocaleString('pt-BR')],[]].map(l=>l.map(qq).join(';'));
+  const cols=m.cols.concat(okCol?['Conta como "'+m.okL+'"?']:[]).concat(temFora?['No cálculo?','Motivo']:[]);
+  const out=cab.concat([cols.map(qq).join(';')]).concat(m.rows.map(r=>r.c.concat(okCol?[r.in?sn(r.ok):'']:[]).concat(temFora?[sn(r.in),r.mot||'']:[]).map(qq).join(';')));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+out.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  a.download='memoria_'+o.id+'_'+slug(o.n)+'_'+(S.R.P.m?S.R.P.y+'-'+String(S.R.P.m).padStart(2,'0'):S.R.P.y)+'.csv';document.body.appendChild(a);a.click();a.remove();
+}
+document.addEventListener('click',e=>{
+  const w=document.getElementById('memo');
+  if(w&&!w.hidden&&e.target===w){fecharMemo();return}
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a==='memo'){e.preventDefault();e.stopPropagation();abrirMemo(b.dataset.v);return}
+  if(a==='memo-x'){fecharMemo();return}
+  if(a==='memo-csv'){memoCsv();return}
+});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&MEMO_CUR)fecharMemo()});
 
 const ATA=[
   ['Entrada','Status de ações anteriores','Resultado das decisões da última análise crítica',['J1','J2','J3','A3','G6']],
