@@ -570,6 +570,8 @@ body.memo-on{overflow:hidden}
 .tv-d .dleg div{grid-template-columns:12px minmax(0,1fr) 34px 48px}
 .tv-d .dleg span{white-space:nowrap}
 .tv2 .hb.fill .hb-r{grid-template-columns:230px minmax(0,1fr) 50px!important}
+
+.tv-r2>.tvt2:nth-child(7):last-child{grid-column:span 2}
 </style>
 </head>
 <body>
@@ -800,8 +802,7 @@ const BLOCOS=[
   {k:'docs',l:'4. Documentos Regulatórios',ic:'⚖️',fonte:'docs'},
   {k:'gmud',l:'5. Gestão de Mudanças (GMUD)',ic:'🔁',fonte:'gmud'},
   {k:'trein',l:'6. Treinamentos',ic:'🎓',fonte:'trein'},
-  {k:'jira',l:'7. Atividades da Qualidade',ic:'✅',fonte:'jira'},
-  {k:'add',l:'8. Riscos e Oportunidades',ic:'⚠️',fonte:'riscos'}
+  {k:'add',l:'7. Riscos e Oportunidades',ic:'⚠️',fonte:'riscos'}
 ];
 const CAD={d:'Diário',s:'Semanal',m:'Mensal',t:'Trimestral',a:'Anual'};
 const REF=P=>P.fim<HOJE?P.fim:HOJE;
@@ -907,7 +908,7 @@ IND.push(
   {id:'O6',b:'add',fonte:'riscos',n:'Riscos com análise vencida',u:'n',t:'',dado:'ok',cad:'t',agora:true,como:'Riscos e oportunidades já analisados cuja próxima análise (Next analysis date) já passou (situação de hoje).',
     f:()=>{const an=S.rk.filter(r=>r.an),v=an.filter(r=>r.venc).length;return {v,det:'de '+nf(an.length)+' analisados ('+(an.length?nf1(v/an.length*100):'0')+'%)'}}});
 Object.entries({R1:'min',A2:'min',T4:'min',T5:'max',J4:'min',O6:'min'}).forEach(([k,t])=>{const i=IND.find(x=>x.id===k);if(i)i.t=t});
-['R6','A5','D3','D5','G6','G7','A6','A7','C4','C5','G2','G3','G4','O1','O2','O4'].forEach(id=>{const k=IND.findIndex(x=>x.id===id);if(k>=0)IND.splice(k,1)});
+['J1','J2','J3','J4','R6','A5','D3','D5','G6','G7','A6','A7','C4','C5','G2','G3','G4','O1','O2','O4'].forEach(id=>{const k=IND.findIndex(x=>x.id===id);if(k>=0)IND.splice(k,1)});
 (function(){const nm={R1:'Total de RNCs abertas no período',R2:'RNCs encerradas dentro do prazo',A1:'Auditorias realizadas conforme o programa',A2:'Achados identificados',
   A3:'Achados tratados no prazo (planos de ação)',A6:'Status das certificações',C1:'Total de documentos ativos no SGI',C2:'Documentos dentro da validade de revisão',
   C3:'Documentos com revisão vencida',G1:'Total de mudanças registradas no período',T1:'Treinamentos realizados ÷ planejados',T3:'Eficácia dos treinamentos',J4:'Total de atividades em aberto'};
