@@ -740,7 +740,7 @@ function lerRiscos(d){
   const ab=d.abas||d, t=ab['Riscos']||{}, g=leitor(t), tp=ab['Planos de ação']||{}, gp=leitor(tp);
   const pl=new Map();(tp.rows||[]).forEach(r=>{const st=+str(gp(r,'Status'))||0;if(st===5||st===6)return;const k=str(gp(r,'Risk code'));pl.set(k,(pl.get(k)||0)+1)});
   S.rk=(t.rows||[]).map(r=>{const cod=str(g(r,'Código')),cur=norm(g(r,'Current criticality')),prox=pdata(g(r,'Next analysis date'));
-    return {cod,alta:cur==='alta'&&norm(g(r,'Type name'))!=='oportunidades',trat:(pl.get(cod)||0)>0||numv(g(r,'Pending actions'))>0,an:!!cur,venc:!!prox&&prox<HOJE}}).filter(o=>o.cod);
+    return {cod,crit:str(g(r,'Current criticality'))||'(sem análise)',tipo:str(g(r,'Type name')),prox,pend:numv(g(r,'Pending actions')),pl:pl.get(cod)||0,alta:cur==='alta'&&norm(g(r,'Type name'))!=='oportunidades',trat:(pl.get(cod)||0)>0||numv(g(r,'Pending actions'))>0,an:!!cur,venc:!!prox&&prox<HOJE}}).filter(o=>o.cod);
   return S.rk.length;
 }
 function lerJira(d){
@@ -763,7 +763,7 @@ const BLOCOS=[
   {k:'gmud',l:'5. Gestão de Mudanças (GMUD)',ic:'🔁',fonte:'gmud'},
   {k:'trein',l:'6. Treinamentos',ic:'🎓',fonte:'trein'},
   {k:'jira',l:'7. Atividades da Qualidade',ic:'✅',fonte:'jira'},
-  {k:'add',l:'Indicadores adicionais (ATA)',ic:'➕',fonte:''}
+  {k:'add',l:'8. Riscos e Oportunidades',ic:'⚠️',fonte:'riscos'}
 ];
 const CAD={d:'Diário',s:'Semanal',m:'Mensal',t:'Trimestral',a:'Anual'};
 const REF=P=>P.fim<HOJE?P.fim:HOJE;
@@ -863,7 +863,12 @@ const IND=[
   {id:'O4',b:'add',n:'Eficácia das ações de melhoria',u:'%',t:'max',dado:'sem',cad:'t',como:'Melhorias implementadas com resultado comprovado (exceto inerentes). Precisa do registro de verificação de eficácia.',f:()=>({v:null})}
 ];
 /* ---- "O menos é mais": só os indicadores do PPT do diretor (Mapeamento de Indicadores de B.I. para o SGI) ---- */
-['R6','A5','D3','D5','G6','G7'].forEach(id=>{const k=IND.findIndex(x=>x.id===id);if(k>=0)IND.splice(k,1)});
+IND.push(
+  {id:'O5',b:'add',fonte:'riscos',n:'Riscos e oportunidades mapeados',u:'n',t:'',dado:'ok',cad:'t',agora:true,como:'Riscos e oportunidades cadastrados no Qualiex Riscos (situação de hoje).',
+    f:()=>{const a=S.rk.filter(r=>r.alta).length,op=S.rk.filter(r=>norm(r.tipo)==='oportunidades').length;return {v:S.rk.length,det:nf(S.rk.length-op)+' riscos · '+nf(op)+' oportunidades · '+nf(a)+' riscos altos'}}},
+  {id:'O6',b:'add',fonte:'riscos',n:'Riscos com análise vencida',u:'n',t:'',dado:'ok',cad:'t',agora:true,como:'Riscos e oportunidades já analisados cuja próxima análise (Next analysis date) já passou (situação de hoje).',
+    f:()=>{const an=S.rk.filter(r=>r.an),v=an.filter(r=>r.venc).length;return {v,det:'de '+nf(an.length)+' analisados ('+(an.length?nf1(v/an.length*100):'0')+'%)'}}});
+['R6','A5','D3','D5','G6','G7','A6','A7','C4','C5','G2','G3','G4','O1','O2','O4'].forEach(id=>{const k=IND.findIndex(x=>x.id===id);if(k>=0)IND.splice(k,1)});
 (function(){const nm={R1:'Total de RNCs abertas no período',R2:'RNCs encerradas dentro do prazo',A1:'Auditorias realizadas conforme o programa',A2:'Achados identificados',
   A3:'Achados tratados no prazo (planos de ação)',A6:'Status das certificações',C1:'Total de documentos ativos no SGI',C2:'Documentos dentro da validade de revisão',
   C3:'Documentos com revisão vencida',G1:'Total de mudanças registradas no período',T1:'Treinamentos realizados ÷ planejados',T3:'Eficácia dos treinamentos',J4:'Total de atividades em aberto'};
@@ -902,7 +907,7 @@ function calc(){
     const o=Object.assign({},i,{v:r.v,det:r.det||''});o.st=na?'nd':status(i,o.v);
     if(!na&&i.dado!=='sem'&&!i.agora&&fonteOk(i))o.ser=M.map(m=>{try{const x=i.f(m);return x?x.v:null}catch(e){return null}});
     return o});
-  S.R={P,M,R};
+  S.R={P,M,R:R.filter(o=>o.dado!=='sem')};
 }
 function visiveis(){return S.R.R.filter(o=>bate(S.f.st,o.st))}
 
@@ -1109,7 +1114,9 @@ const COMP={
   J2:(P,o)=>par(o,'Vencidas','Dentro do prazo',CR(),CV()),
   J3:P=>({t:'Tempo de execução',it:faixasDias(S.jira.filter(o=>o.done&&o.resolv&&o.criado&&noPer(o.resolv,P)).map(o=>(o.resolv-o.criado)/DIA))}),
   J4:P=>{const d=REF(P);return {t:'Por responsável',it:topN(contar(S.jira.filter(o=>abJ(o,d)),o=>o.resp),6)}},
-  O3:(P,o)=>par(o,'Riscos altos com tratamento','Sem tratamento',CV(),CR())
+  O3:(P,o)=>par(o,'Riscos altos com tratamento','Sem tratamento',CV(),CR()),
+  O5:()=>({t:'Por criticidade atual',it:topN(contar(S.rk,r=>r.crit),6)}),
+  O6:()=>{const an=S.rk.filter(r=>r.an);return {t:'Próxima análise',it:[{l:'No prazo',v:an.filter(r=>!r.venc).length,c:CV()},{l:'Vencida',v:an.filter(r=>r.venc).length,c:CR()}]}}
 };
 function docsSit(P){const d=REF(P),l=S.pop;return {t:'Situação dos documentos',it:[{l:'Na validade',v:l.filter(x=>x.ref&&x.ref>=d&&(x.ref-d)/DIA>30).length,c:CV()},{l:'Vencem em 30 dias',v:l.filter(x=>x.ref&&x.ref>=d&&(x.ref-d)/DIA<=30).length,c:CA()},{l:'Vencidos',v:l.filter(x=>x.ref&&x.ref<d).length,c:CR()},{l:'Sem data',v:l.filter(x=>!x.ref).length,c:'#A9B4C6'}]}}
 function fornSit(P){const d=REF(P),l=S.docs.filter(x=>x.obr);return {t:'Documentos obrigatórios',it:[{l:'Vigentes',v:l.filter(x=>x.arq&&(!x.venc||x.venc>=d)).length,c:CV()},{l:'Vencidos',v:l.filter(x=>x.arq&&x.venc&&x.venc<d).length,c:CR()},{l:'Sem arquivo',v:l.filter(x=>!x.arq).length,c:'#3A4660'}]}}
@@ -1168,12 +1175,11 @@ function vGeral(){
   const R=S.R,L=visiveis(),c={verde:0,amarelo:0,vermelho:0,info:0,sem:0,nd:0};R.R.forEach(o=>c[o.st]=(c[o.st]||0)+1);
   const comMeta=R.R.filter(o=>o.t&&o.dado!=='sem'&&o.v!=null&&o.st!=='nd'),sc=comMeta.length?Math.round(comMeta.filter(o=>o.st==='verde').length/comMeta.length*100):null;
   let h='<div class="sec-t"><span class="sn">1</span><h2>Saúde do SGI · '+esc(R.P.txt)+'</h2><span>cada indicador comparado com a meta e o limite do PPT do diretor</span><span class="shb" data-t="kpis"><button class="shotb" data-a="shotc" data-t="kpis" data-n="Resumo executivo KPIs">📷 Copiar KPIs</button><button class="shotb" data-a="shotd" data-t="kpis" data-n="Resumo executivo KPIs">⬇ PNG</button></span></div>';
-  h+='<div class="grid g5" id="kpis">'
+  h+='<div class="grid g4" id="kpis">'
     +kpi(sc==null?'':sc>=80?'k-ok':sc>=60?'k-v30':'k-venc',sc==null?'—':sc+'%','Indicadores na meta',nf(c.verde)+' de '+nf(comMeta.length)+' que têm meta','st','verde')
     +kpi(c.amarelo?'k-v30':'k-ok',nf(c.amarelo),'Atenção','não bateu a meta, mas ainda não passou do limite','st','amarelo')
     +kpi(c.vermelho?'k-venc':'k-ok',nf(c.vermelho),'Fora da meta','passou do limite · precisa de plano de ação','st','vermelho')
     +kpi('k-acc',nf(c.info),'Só acompanhamento','quantidades, sem meta no PPT','st','')
-    +kpi('',nf(c.sem),'Sem dado no Qualiex','indicadores do PPT que ainda faltam','tab','metas')
     +'</div>';
   /* linha 1: velocímetro · pizza · evolução */
   const g=sc==null?'<div class="empty sm">Sem indicadores com meta neste período.</div>':gaugeSvg(sc,100,[[0,60,CR()],[60,80,CA()],[80,100,CV()]],sc+'%','0%','100%',80,sc>=80?CV():sc>=60?CA():CR(),'alvo 80%')
@@ -1395,6 +1401,8 @@ const MEMO={
   J2:P=>{const d=REF(P);return {tipo:'pct',okL:'vencidas',cols:['Atividade','Responsável','Criada','Data limite','Status','Vencida em '+dtx(d)+'?'],rows:S.jira.filter(o=>abJ(o,d)).map(o=>{const v=!!o.lim&&o.lim<d;return {in:true,ok:v,c:[o.key,o.resp,dtx(o.criado),dtx(o.lim),o.status,sn(v)]}})}},
   J3:P=>({tipo:'avg',nL:'dias',cols:['Atividade','Responsável','Criada','Concluída','Dias'],rows:S.jira.filter(o=>o.done&&o.resolv&&o.criado&&noPer(o.resolv,P)).map(o=>{const n=(o.resolv-o.criado)/DIA;return {in:true,n,c:[o.key,o.resp,dtx(o.criado),dtx(o.resolv),nf(Math.round(n))]}})}),
   J4:P=>{const d=REF(P);return {tipo:'cnt',cols:['Atividade','Responsável','Criada','Data limite','Status'],rows:S.jira.filter(o=>abJ(o,d)).map(o=>({in:true,c:[o.key,o.resp,dtx(o.criado),dtx(o.lim),o.status]}))}},
+  O5:()=>({tipo:'cnt',cols:['Código','Tipo','Criticidade atual','Próxima análise','Planos ativos','Ações pendentes'],rows:S.rk.map(r=>({in:true,c:[r.cod,r.tipo,r.crit,dtx(r.prox),nf(r.pl),nf(r.pend)]}))}),
+  O6:()=>({tipo:'cnt',cols:['Código','Tipo','Criticidade atual','Próxima análise','Situação'],rows:S.rk.filter(r=>r.an).map(r=>({in:r.venc,mot:'análise ainda no prazo',c:[r.cod,r.tipo,r.crit,dtx(r.prox),r.venc?'Análise vencida':'No prazo']}))}),
   O3:()=>({tipo:'pct',okL:'com tratamento ativo',cols:['Risco','Criticidade atual','Tem plano ou ação pendente?','Análise vencida?'],rows:S.rk.filter(r=>r.alta).map(r=>({in:true,ok:r.trat,c:[r.cod,'Alta',sn(r.trat),sn(r.venc)]}))})
 };
 function memoTempo(tp,P){
@@ -1486,14 +1494,13 @@ function vAta(){
       return '<tr><td class="nw"><span class="pill" style="background:'+(t==='Entrada'?'#E3ECFF':'#EEE7FF')+';color:'+(t==='Entrada'?'#17409E':'#4B2BA8')+'">'+t+'</span></td><td style="min-width:200px"><b>'+esc(n)+'</b><br><small class="mut">'+esc(d)+'</small></td><td style="white-space:normal">'
         +(l.length?l.map(o=>'<span class="ata-i" title="'+esc(o.como)+'">'+dot(o.st)+esc(o.n)+': <b>'+(valTxt(o))+'</b></span>').join(''):'<span class="mut">Sem indicador no BI · registrar manualmente na ATA</span>')+'</td><td>'+pSt(st)+'</td></tr>'}).join('')
     +'</tbody></table></div></div>';
-  h+='<div class="grid g4" style="margin-top:14px">'+['O1','O2','O3','O4'].map(id=>{const o=by(id);return '<div class="card"><div class="ct"><h2>'+esc(o.n)+'</h2><span class="ctr">'+pSt('sem')+shotBtns(o.id+' '+o.n)+'</span></div><p class="ic-c">'+esc(o.como)+'</p><div class="ic-m"><span>'+metaTxt(o)+'</span><span>'+CAD[o.cad]+'</span></div></div>'}).join('')+'</div>';
   return h;
 }
 function vMetas(){
   const R=S.R;
   let h=secT('4','Metas e regras','todos os indicadores do PPT · como calculamos · situação do dado');
-  const c={ok:0,est:0,sem:0};IND.forEach(i=>c[i.dado]++);
-  h+='<div class="grid g3">'+kpi('k-ok',nf(c.ok),'Calculados','com dado direto do Qualiex','x','')+kpi('k-v30',nf(c.est),'Estimados','calculados com o dado mais próximo','x','')+kpi('',nf(c.sem),'Sem dado no Qualiex','precisam de campo ou planilha nova','x','')+'</div>';
+  const c={ok:0,est:0,sem:0};S.R.R.forEach(i=>c[i.dado]++);
+  h+='<div class="grid g2b">'+kpi('k-ok',nf(c.ok),'Calculados','com dado direto do Qualiex','x','')+kpi('k-v30',nf(c.est),'Estimados','calculados com o dado mais próximo','x','')+'</div>';
   const ed=!!S.edm,podeGravar=!!biPortal()&&METAS_PODE;
   const origem=METAS_ORIGEM==='planilha'?'Metas da aba “Metas” da planilha do portal'+(METAS_PODE?'':' · só administradores podem editar'):METAS_ORIGEM==='arquivo'?'Metas do PPT gravadas no arquivo (abra pelo portal para usar as da planilha)':'Não consegui ler as metas do portal ('+METAS_ORIGEM.slice(6)+') · usando as do PPT gravadas no arquivo';
   h+='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px">'+(METAS_PODE||METAS_ORIGEM!=='planilha'?'<button class="btn" data-a="edmetas">'+(ed?'Cancelar edição':'✏️ Editar metas')+'</button>':'')+'<span style="font-size:12.5px;color:#DCE6F8">'+esc(origem)+'</span></div>';
@@ -1658,16 +1665,16 @@ function vTV(){
   const k1=kpi(sc==null?'':sc>=80?'k-ok':sc>=60?'k-v30':'k-venc',sc==null?'—':sc+'%','Indicadores na meta',nf(c.verde)+' de '+nf(cm.length)+' que têm meta','st','verde')
     +kpi(c.amarelo?'k-v30':'k-ok',nf(c.amarelo),'Atenção','não bateu, mas antes do limite','st','amarelo')
     +kpi(c.vermelho?'k-venc':'k-ok',nf(c.vermelho),'Fora da meta','passou do limite · precisa de ação','st','vermelho')
-    +kpi('',nf(c.sem),'Sem dado no Qualiex','indicadores a criar','tab','metas');
+    ;
   const V=visiveis().filter(o=>o.dado!=='sem'&&o.st!=='nd'&&o.id!=='C1'&&o.id!=='D4'), bl=k=>V.filter(o=>o.b===k).map(linhaInd).join('')||'<div class="empty">Sem indicadores.</div>', BL=k=>BLOCOS.find(b=>b.k===k);
-  let h='<div class="tvw">'+head+'<div class="tvk" style="grid-template-columns:minmax(0,1fr)">'+tvGrupo('SGI',k1,4)+'</div>';
+  let h='<div class="tvw">'+head+'<div class="tvk" style="grid-template-columns:minmax(0,1fr)">'+tvGrupo('SGI',k1,3)+'</div>';
   h+=tvRow('minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)',[
     tvCard(BL('rnc').ic+' '+BL('rnc').l,'',bl('rnc')),
     tvCard(BL('aud').ic+' '+BL('aud').l,'',bl('aud')),
     tvCard(BL('trein').ic+' '+BL('trein').l,'',bl('trein'))]);
   h+=tvRow('minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)',[
     tvCard('📄 Documentação · ⚖️ Regulatórios','',bl('ci')+bl('docs')),
-    tvCard('✅ Atividades · ➕ Indicadores adicionais','',bl('jira')+bl('add')),
+    tvCard('✅ Atividades · ⚠️ Riscos e Oportunidades','',bl('jira')+bl('add')),
     tvCard(BL('gmud').ic+' '+BL('gmud').l,'',bl('gmud'))]);
   return h+'</div>';
 }
