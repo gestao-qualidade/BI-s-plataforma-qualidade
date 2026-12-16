@@ -467,6 +467,14 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
 #shotStage{position:fixed;left:0;top:0;width:880px;z-index:-50;pointer-events:none}
 @media (max-width:1100px){.g-ex,.rs{grid-template-columns:minmax(0,1fr)}.ic-top{grid-template-columns:minmax(0,1fr)}.ic-st{grid-template-columns:repeat(2,minmax(0,1fr))}.ic-comp{grid-template-columns:minmax(0,1fr)}
   .bul-r{grid-template-columns:minmax(0,1fr) 88px 32px}.bul-r>:nth-child(2),.bul-r>:nth-child(4),.bul-r>:nth-child(5){display:none}}
+
+.card.fillc{display:flex;flex-direction:column}
+.card.fillc>.hb.fill{flex:1;align-content:space-evenly;gap:10px;min-height:0}
+.hb.fill .hb-r{grid-template-columns:215px minmax(0,1fr) 96px;font-size:13.5px}
+.hb.fill .hb-t{height:clamp(22px,3.2vh,34px);border-radius:6px}
+.hb.fill .hb-t i{font-size:12px}
+.hb.fill .hb-v{font-size:14.5px}
+.card.fillc>.leg{margin-top:12px}
 </style>
 </head>
 <body>
@@ -918,7 +926,7 @@ function hbars(rows,opt){opt=opt||{};
 function stack(rows,keys,opt){opt=opt||{};
   if(!rows.length)return '<div class="empty sm">Sem dados no período.</div>';
   const tot=r=>keys.reduce((s,k)=>s+(r[k.k]||0),0),mx=Math.max(...rows.map(tot),1);
-  return '<div class="hb">'+rows.map(r=>{const t=tot(r),base=opt.pct?(t||1):mx;
+  return '<div class="hb'+(opt.fill?' fill':'')+'">'+rows.map(r=>{const t=tot(r),base=opt.pct?(t||1):mx;
     return '<div class="hb-r"><span class="hb-l" title="'+esc(r.l)+'">'+esc(r.l)+'</span><span class="hb-t">'+keys.map(k=>r[k.k]?'<i style="width:'+(r[k.k]/base*100).toFixed(2)+'%;background:'+k.c+'" title="'+esc(r.l+' · '+k.l+': '+nf(r[k.k]))+'">'+(r[k.k]/base>=.06?nf(r[k.k]):'')+'</i>':'').join('')+'</span><b class="hb-v">'+(r.txt!=null?r.txt:nf(t))+'</b></div>'}).join('')+'</div>'
     +'<div class="leg">'+keys.map(k=>'<span><i style="background:'+k.c+'"></i>'+esc(k.l)+'</span>').join('')+(opt.leg?'<span>'+opt.leg+'</span>':'')+'</div>';
 }
@@ -1122,7 +1130,7 @@ function vGeral(){
   /* linha 2: por painel · resumo para a ATA */
   const por=BLOCOS.map(b=>{const l=R.R.filter(o=>o.b===b.k),x={l:b.ic+' '+b.l.replace(/^\d+\.\s*/,'')};['vermelho','amarelo','verde','info','sem','nd'].forEach(k=>x[k]=l.filter(o=>o.st===k).length);const cm=x.verde+x.amarelo+x.vermelho;x.txt=cm?Math.round(x.verde/cm*100)+'% na meta':'—';return x}).filter(x=>x.vermelho+x.amarelo+x.verde+x.info+x.sem+x.nd);
   const keys=[{k:'vermelho',l:'Fora da meta',c:CR()},{k:'amarelo',l:'Atenção',c:CA()},{k:'verde',l:'Na meta',c:CV()},{k:'info',l:'Só acompanhamento',c:STC.info.c},{k:'sem',l:'Sem dado',c:STC.sem.c},{k:'nd',l:'Não se aplica',c:'#DCE2EB'}];
-  h+='<div class="grid g11">'+cardP('Situação por painel','quantidade de indicadores',stack(por,keys),'Situacao por painel')+cardP('Resumo para a ATA de Análise Crítica','texto pronto · '+esc(R.P.txt),resumoAta(R,c,comMeta.length,sc),'Resumo para a ATA')+'</div>';
+  h+='<div class="grid g11">'+cardP('Situação por painel','quantidade de indicadores',stack(por,keys,{fill:true}),'Situacao por painel','fillc')+cardP('Resumo para a ATA de Análise Crítica','texto pronto · '+esc(R.P.txt),resumoAta(R,c,comMeta.length,sc),'Resumo para a ATA')+'</div>';
   h+='<p class="note">Período: '+esc(R.P.txt)+'. Todos os indicadores seguem Ano e Mês: os de situação (documentos, treinamentos, backlog) são calculados na data do fim do período. O filtro de CD vale para RNC, Auditorias e documentos regulatórios dos galpões; nas demais fontes aparece “não se aplica”, porque elas não têm galpão. “Estimado” = calculado com o melhor dado disponível no Qualiex (veja a aba Metas e regras). As metas vêm do PPT “Mapeamento de Indicadores de B.I. para o SGI” e são editadas pelo botão “Editar metas” do Painel da Equipe (aba “Metas” da planilha do portal). Os prints saem com o período, o filtro de CD e a data de emissão no rodapé.</p>';
   return h;
 }
