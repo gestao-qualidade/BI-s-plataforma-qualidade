@@ -475,6 +475,24 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
 .hb.fill .hb-t i{font-size:12px}
 .hb.fill .hb-v{font-size:14.5px}
 .card.fillc>.leg{margin-top:12px}
+
+.icg>.card.ic{display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+.icg>.card.ic>*{margin-top:0;margin-bottom:0}
+.icg>.card.ic:last-child:nth-child(odd){grid-column:1/-1}
+.ic-ch .ic-h{margin-top:0}
+
+.icg .ic-comp{grid-template-columns:minmax(0,1fr);gap:8px}
+.icg .dn{flex-wrap:nowrap}
+.icg .dleg{min-width:0}
+.ic-st b{white-space:nowrap;font-size:15px}
+.ic-st div{white-space:nowrap;overflow:hidden}
+.icg>.card.ic:last-child:nth-child(odd){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);column-gap:26px;row-gap:12px;align-content:space-between}
+.icg>.card.ic:last-child:nth-child(odd)>.ic-hd{grid-column:1/-1}
+.icg>.card.ic:last-child:nth-child(odd)>.ic-ch{grid-column:2;grid-row:2/span 3;align-self:center}
+.icg>.card.ic:last-child:nth-child(odd)>:not(.ic-hd):not(.ic-ch){grid-column:1}
+.icg>.card.ic:last-child:nth-child(odd):not(:has(.ic-ch))>.ic-top{grid-column:1;grid-row:2}
+.icg>.card.ic:last-child:nth-child(odd):not(:has(.ic-ch))>:not(.ic-hd):not(.ic-top){grid-column:2;grid-row:2}
+@media (max-width:1100px){.icg>.card.ic:last-child:nth-child(odd){display:flex}}
 </style>
 </head>
 <body>
@@ -1064,15 +1082,15 @@ function shotBtns(n){return '<span class="shb"><button class="shotb" data-a="sho
 function cardP(t,s,b,n,cls,st){return '<div class="card'+(cls?' '+cls:'')+'"'+(st?' style="'+st+'"':'')+'><div class="ct"><h2>'+t+'</h2><span class="ctr">'+(s?'<span class="cts">'+s+'</span>':'')+shotBtns(n||String(t).replace(/<[^>]+>/g,''))+'</span></div>'+b+'</div>'}
 function fichaInd(o){
   const b=BLOCOS.find(x=>x.k===o.b),cor=o.st==='info'||o.st==='sem'||o.st==='nd'?'var(--navy)':STC[o.st].c;
-  let h='<div class="card ic" data-ind="'+o.id+'"><div class="ct"><h2>'+dot(o.st)+esc(o.n)+'</h2><span class="ctr">'+pSt(o.st)+shotBtns(o.id+' '+o.n)+'</span></div>';
-  h+='<div class="ic-sub">'+b.ic+' '+esc(b.l)+' · '+esc(S.R.P.txt)+'</div>';
+  let h='<div class="card ic" data-ind="'+o.id+'"><div class="ic-hd"><div class="ct"><h2>'+dot(o.st)+esc(o.n)+'</h2><span class="ctr">'+pSt(o.st)+shotBtns(o.id+' '+o.n)+'</span></div>';
+  h+='<div class="ic-sub">'+b.ic+' '+esc(b.l)+' · '+esc(S.R.P.txt)+'</div></div>';
   const g=gaugeInd(o);
   h+='<div class="ic-top"><div><div class="ic-v"><b style="color:'+cor+'">'+valTxt(o)+'</b></div><div class="ic-d">'+esc(o.det||'')+'</div>'
     +'<div class="ic-m">'+(metaTxt(o)?'<span>'+metaTxt(o)+'</span>':'<span class="mut">informativo · sem meta</span>')+'<span class="tg-'+o.dado+'">'+DADO[o.dado]+'</span><span>'+CAD[o.cad]+'</span>'+(o.agora?'<span>situação de hoje</span>':'')+'</div></div>'
     +(g?'<div>'+g+'</div>':'')+'</div>';
   if(o.dado==='sem'){h+='<div class="empty sm">Este indicador do PPT ainda não tem dado no Qualiex. Para a ATA, registre o resultado manualmente.</div><p class="ic-c"><b>O que falta:</b> '+esc(o.como)+'</p></div>';return h}
   h+=estat(o);
-  if(o.ser)h+='<h4 class="ic-h">Evolução mensal · últimos 12 meses</h4>'+colInd(o);
+  if(o.ser)h+='<div class="ic-ch"><h4 class="ic-h">Evolução mensal · últimos 12 meses</h4>'+colInd(o)+'</div>';
   const c=compDe(o);
   h+=c&&c.it&&c.it.some(x=>x.v>0)?'<div class="ic-comp"><div><h4 class="ic-h">'+esc(c.t)+' · '+esc(S.R.P.txt)+'</h4>'+donut(c.it)+'</div><p class="ic-c"><b>Como calculamos:</b> '+esc(o.como)+'</p></div>'
     :'<p class="ic-c" style="margin-top:10px"><b>Como calculamos:</b> '+esc(o.como)+'</p>';
@@ -1227,8 +1245,12 @@ function vPainel(){
   const c={};all.forEach(o=>c[o.st]=(c[o.st]||0)+1);
   const dn=donut([{l:'Na meta',v:c.verde||0,c:CV()},{l:'Atenção',v:c.amarelo||0,c:CA()},{l:'Fora da meta',v:c.vermelho||0,c:CR()},{l:'Só acompanhamento',v:c.info||0,c:STC.info.c},{l:'Sem dado no Qualiex',v:c.sem||0,c:STC.sem.c},{l:'Não se aplica ao filtro',v:c.nd||0,c:'#DCE2EB'}],{s:'indicadores'});
   h+=cardP(b.ic+' '+esc(b.l)+' · visão geral do painel',esc(R.P.txt),'<div class="rs"><div>'+dn+'</div><div>'+bulletTab(all.filter(o=>o.t&&o.dado!=='sem'&&o.v!=null&&o.st!=='nd'))+'</div></div>','Painel '+b.l+' visao geral','','margin-bottom:14px');
-  h+=L.length?'<div class="grid g2b">'+L.map(fichaInd).join('')+'</div>':'<div class="empty">Nenhum indicador deste painel com a situação escolhida no filtro.</div>';
-  h+=quebra(b.k);
+  const com=L.filter(o=>o.dado!=='sem'&&o.st!=='nd'),sem=L.filter(o=>o.dado==='sem'||o.st==='nd'),hist=o=>!!(o.ser&&o.ser.some(v=>v!=null));
+  const ord=com.filter(hist).concat(com.filter(o=>!hist(o)));
+  if(!L.length)h+='<div class="empty">Nenhum indicador deste painel com a situação escolhida no filtro.</div>';
+  if(ord.length)h+='<div class="grid g2b icg">'+ord.map(fichaInd).join('')+'</div>';
+  if(sem.length)h+=cardP('Indicadores sem resultado neste período','sem dado no Qualiex ou não se aplicam ao filtro · registrar manualmente na ATA',
+    '<div class="tw"><table><thead><tr><th>Indicador</th><th>Meta</th><th>Motivo</th><th></th></tr></thead><tbody>'+sem.map(o=>'<tr><td><span class="bul-n">'+dot(o.st)+'<b>'+esc(o.n)+'</b></span></td><td class="nw">'+(metaTxt(o)||'<span class="mut">sem meta</span>')+'</td><td class="mut" style="white-space:normal">'+esc(o.dado==='sem'?'Sem dado no Qualiex · '+o.como:(o.det||'não se aplica ao filtro'))+'</td><td style="width:36px"><button class="shotb sq" data-a="shotind" data-v="'+o.id+'" title="Copiar a ficha deste indicador para colar na ATA">📷</button></td></tr>').join('')+'</tbody></table></div>','Indicadores sem resultado '+b.l);
   return h;
 }
 
