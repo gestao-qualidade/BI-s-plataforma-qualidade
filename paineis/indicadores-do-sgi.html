@@ -531,6 +531,45 @@ body.memo-on{overflow:hidden}
 .memo-tb tr.fora td{color:#8A97AD;background:#FAFBFD!important}
 .memo-s{color:#0A5E55}.memo-n{color:#A3243F}
 @media (max-width:900px){.memo-k{grid-template-columns:1fr}.memo-t input[type=search]{min-width:0;flex:1}}
+
+/* ===== Modo TV v2 (gráficos) ===== */
+.tvw.tv2{grid-template-rows:72px minmax(0,.92fr) minmax(0,1.08fr);gap:14px}
+.tv-r1{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.3fr) minmax(0,1fr);gap:14px;min-height:0}
+.tv-r2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:12px;min-height:0}
+.tv2 .tvcb{display:flex;flex-direction:column;min-height:0}
+.tv-sd{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:12px;align-items:center;height:100%}
+.tv-g .gauge{max-width:280px}
+.tv-g .gx{font-size:13px}
+.tv-d .dn{flex-wrap:nowrap;gap:12px}.tv-d .dn-g{width:150px}.tv-d .dleg{min-width:0;font-size:12.5px}
+.tv-d .dleg div{grid-template-columns:12px minmax(0,1fr) auto 44px}
+.tv-ch{flex:1;min-height:0;display:flex;flex-direction:column}
+.tv-ch svg{flex:1;min-height:0;height:100%;max-height:none!important}
+.tv-ch .leg{margin-top:4px}
+.tv2 .tvcb>.hb.fill{flex:1;align-content:space-evenly;gap:6px}
+.tv2 .hb.fill .hb-r{grid-template-columns:200px minmax(0,1fr) 56px;font-size:13px}
+.tv2 .hb.fill .hb-t{height:24px}
+.tv2 .tvcb>.leg{margin-top:6px}
+.tvt2{padding:10px 12px!important;display:flex;flex-direction:column;min-height:0}
+.tvt2 .ct{margin-bottom:4px}.tvt2 .ct h2{font-size:14px}
+.tvr2{display:flex;gap:4px}.tvr2 i{font-style:normal;color:#fff;font-weight:700;font-size:11.5px;border-radius:99px;padding:1px 8px;line-height:1.5}
+.tvt2-l{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly}
+.tvi{display:grid;grid-template-columns:minmax(0,1fr) 92px 74px;gap:8px;align-items:center;padding:3px 0;border-bottom:1px solid #E6ECF7}
+.tvi:last-child{border-bottom:0}
+.tvi-n{display:flex;align-items:flex-start;min-width:0}.tvi-n .sdot{margin-top:5px}
+.tvi-n>span{min-width:0}
+.tvi-n b{display:block;font-size:12.5px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tvi-n small{display:block;font-size:10.5px;color:var(--mute)}
+.tvi-b svg{width:92px;display:block}
+.tvi-v{font-family:var(--num);font-size:19px;text-align:right;white-space:nowrap}
+
+.tv-sd{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)!important;gap:18px!important}
+.tv-g .gauge{max-width:250px}
+.tv-d .dn{flex-direction:column;align-items:center;gap:10px}
+.tv-d .dn-g{width:140px}
+.tv-d .dleg{width:100%;max-width:300px;font-size:13px}
+.tv-d .dleg div{grid-template-columns:12px minmax(0,1fr) 34px 48px}
+.tv-d .dleg span{white-space:nowrap}
+.tv2 .hb.fill .hb-r{grid-template-columns:230px minmax(0,1fr) 50px!important}
 </style>
 </head>
 <body>
@@ -549,8 +588,7 @@ body.memo-on{overflow:hidden}
   <nav role="tablist" aria-label="Seções">
     <button role="tab" data-a="tab" data-v="geral" aria-selected="true">1 · Visão executiva</button>
     <button role="tab" data-a="tab" data-v="painel" aria-selected="false">2 · Indicadores por painel</button>
-    <button role="tab" data-a="tab" data-v="ata" aria-selected="false">3 · ATA de Análise Crítica</button>
-    <button role="tab" data-a="tab" data-v="metas" aria-selected="false">4 · Metas e regras</button>
+    <button role="tab" data-a="tab" data-v="metas" aria-selected="false">3 · Metas e regras</button>
   </nav>
   <div class="farol" id="farol" aria-hidden="true"></div>
 </header>
@@ -1499,7 +1537,7 @@ function vAta(){
 }
 function vMetas(){
   const R=S.R;
-  let h=secT('4','Metas e regras','todos os indicadores do PPT · como calculamos · situação do dado');
+  let h=secT('3','Metas e regras','todos os indicadores do PPT · como calculamos · situação do dado');
   const c={ok:0,est:0,sem:0};S.R.R.forEach(i=>c[i.dado]++);
   h+='<div class="grid g2b">'+kpi('k-ok',nf(c.ok),'Calculados','com dado direto do Qualiex','x','')+kpi('k-v30',nf(c.est),'Estimados','calculados com o dado mais próximo','x','')+'</div>';
   const ed=!!S.edm,podeGravar=!!biPortal()&&METAS_PODE;
@@ -1525,7 +1563,7 @@ function render(){
   $('farol').innerHTML=t?['vermelho','amarelo','verde'].map(k=>c[k]?'<i title="'+STC[k].l+': '+c[k]+'" style="width:'+c[k]/t*100+'%;background:'+STC[k].c+'"></i>':'').join(''):'';
   let h=S.erro?'<div class="err">'+esc(S.erro)+'</div>':'';
   if(S.mode==='demo') h+='<div class="demo-b"><b>Dados de exemplo.</b> As fontes não puderam ser lidas, então o painel mostra dados fictícios só para exibir o layout. Confira os endereços em CONFIG.FONTES.</div>';
-  h+= S.tab==='painel'? vPainel() : S.tab==='ata'? vAta() : S.tab==='metas'? vMetas() : vGeral();
+  h+= S.tab==='painel'? vPainel() :  S.tab==='metas'? vMetas() : vGeral();
   $('main').innerHTML=h;
 }
 function montarFiltros(){
@@ -1660,24 +1698,31 @@ if(CONFIG.REFRESH_MIN>0) setInterval(()=>{if(S.mode==='api'&&!S.busy&&!document.
 
 function tvFiltros(){const f=S.f;return !!(f.mes||f.cd||f.st||String(f.ano)!==String(new Date().getFullYear()))}
 function vTV(){
-  const head=tvHead('Saúde do SGI · '+(S.R?S.R.P.txt:'')+' · <span style="color:#7FE0C9">● na meta</span> · <span style="color:#FFD36B">● atenção</span> · <span style="color:#FF9DB0">● fora da meta</span> · <span style="color:#9EC1FF">● sem meta</span>',tvFiltros());
-  if(!S.R) return '<div class="tvw">'+head+'<div class="tvvazio">Lendo as fontes de dados…</div></div>';
-  const R=S.R, c={verde:0,amarelo:0,vermelho:0,info:0,sem:0};R.R.forEach(o=>c[o.st]++);
-  const cm=R.R.filter(o=>o.t&&metaDe(o)&&o.dado!=='sem'&&o.v!=null), sc=cm.length?Math.round(c.verde/cm.length*100):null;
-  const k1=kpi(sc==null?'':sc>=80?'k-ok':sc>=60?'k-v30':'k-venc',sc==null?'—':sc+'%','Indicadores na meta',nf(c.verde)+' de '+nf(cm.length)+' que têm meta','st','verde')
-    +kpi(c.amarelo?'k-v30':'k-ok',nf(c.amarelo),'Atenção','não bateu, mas antes do limite','st','amarelo')
-    +kpi(c.vermelho?'k-venc':'k-ok',nf(c.vermelho),'Fora da meta','passou do limite · precisa de ação','st','vermelho')
-    ;
-  const V=visiveis().filter(o=>o.dado!=='sem'&&o.st!=='nd'&&o.id!=='C1'&&o.id!=='D4'), bl=k=>V.filter(o=>o.b===k).map(linhaInd).join('')||'<div class="empty">Sem indicadores.</div>', BL=k=>BLOCOS.find(b=>b.k===k);
-  let h='<div class="tvw">'+head+'<div class="tvk" style="grid-template-columns:minmax(0,1fr)">'+tvGrupo('SGI',k1,3)+'</div>';
-  h+=tvRow('minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)',[
-    tvCard(BL('rnc').ic+' '+BL('rnc').l,'',bl('rnc')),
-    tvCard(BL('aud').ic+' '+BL('aud').l,'',bl('aud')),
-    tvCard(BL('trein').ic+' '+BL('trein').l,'',bl('trein'))]);
-  h+=tvRow('minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)',[
-    tvCard('📄 Documentação · ⚖️ Regulatórios','',bl('ci')+bl('docs')),
-    tvCard('✅ Atividades · ⚠️ Riscos e Oportunidades','',bl('jira')+bl('add')),
-    tvCard(BL('gmud').ic+' '+BL('gmud').l,'',bl('gmud'))]);
+  const head=tvHead('Saúde do SGI · '+(S.R?S.R.P.txt:'')+' · <span style="color:#7FE0C9">● na meta</span> · <span style="color:#FFD36B">● atenção</span> · <span style="color:#FF9DB0">● fora da meta</span> · <span style="color:#9EC1FF">● só acompanhamento</span>',tvFiltros());
+  if(!S.R) return '<div class="tvw tv2">'+head+'<div class="tvvazio">Lendo as fontes de dados…</div></div>';
+  const R=S.R,c={verde:0,amarelo:0,vermelho:0,info:0,sem:0,nd:0};R.R.forEach(o=>c[o.st]=(c[o.st]||0)+1);
+  const cm=R.R.filter(o=>o.t&&metaDe(o)&&o.dado!=='sem'&&o.v!=null&&o.st!=='nd'),sc=cm.length?Math.round(c.verde/cm.length*100):null;
+  /* 1 · saúde: velocímetro + pizza */
+  const g=sc==null?'<div class="empty sm">Sem indicadores com meta.</div>':gaugeSvg(sc,100,[[0,60,CR()],[60,80,CA()],[80,100,CV()]],sc+'%','0%','100%',80,sc>=80?CV():sc>=60?CA():CR(),'alvo 80%');
+  const dn=donut([{l:'Na meta',v:c.verde,c:CV()},{l:'Atenção',v:c.amarelo,c:CA()},{l:'Fora da meta',v:c.vermelho,c:CR()},{l:'Só acompanhamento',v:c.info,c:STC.info.c},{l:'Não se aplica',v:c.nd,c:'#DCE2EB'}],{s:'indicadores'});
+  const saude='<div class="tv-sd"><div class="tv-g">'+g+'<div class="gx">'+nf(c.verde)+' de '+nf(cm.length)+' com meta estão na meta</div></div><div class="tv-d">'+dn+'</div></div>';
+  /* 2 · evolução mensal */
+  const M=R.M,ev={verde:[],amarelo:[],vermelho:[]},top=[];
+  M.forEach((m,i)=>{let n=0;['verde','amarelo','vermelho'].forEach(k=>ev[k][i]=0);R.R.forEach(o=>{if(!o.t||!metaDe(o)||!o.ser||o.ser[i]==null)return;const s2=status(o,o.ser[i]);if(ev[s2]){ev[s2][i]++;n++}});top.push(n?Math.round(ev.verde[i]/n*100)+'%':'')});
+  const evo=colsG(M.map(m=>lab(m.k)),[{n:'Na meta',c:CV(),v:ev.verde},{n:'Atenção',c:CA(),v:ev.amarelo},{n:'Fora da meta',c:CR(),v:ev.vermelho}],{stack:true,top,W:720,H:330,leg:'topo = % na meta'});
+  /* 3 · situação por painel */
+  const por=BLOCOS.map(b=>{const l=R.R.filter(o=>o.b===b.k),x={l:b.ic+' '+b.l.replace(/^\d+\.\s*/,'').replace('Gestão de Mudanças (GMUD)','Mudanças (GMUD)')};['vermelho','amarelo','verde','info','nd'].forEach(k=>x[k]=l.filter(o=>o.st===k).length);const t=x.verde+x.amarelo+x.vermelho;x.txt=t?Math.round(x.verde/t*100)+'%':'—';return x}).filter(x=>x.vermelho+x.amarelo+x.verde+x.info+x.nd);
+  const sit=stack(por,[{k:'vermelho',l:'Fora',c:CR()},{k:'amarelo',l:'Atenção',c:CA()},{k:'verde',l:'Na meta',c:CV()},{k:'info',l:'Acompanhamento',c:STC.info.c},{k:'nd',l:'Não se aplica',c:'#DCE2EB'}],{fill:true,leg:'à direita: % na meta'});
+  /* 4 · os 8 painéis */
+  const V=visiveis().filter(o=>o.dado!=='sem'&&o.st!=='nd');
+  const lin=o=>{const tm=!!(o.t&&metaDe(o)&&o.v!=null),m=metaDe(o),cor=o.st==='info'?'#0A1F6B':STC[o.st].c;
+    return '<div class="tvi"><span class="tvi-n">'+dot(o.st)+'<span><b>'+esc(o.n)+'</b><small>'+(tm?'meta '+(o.t==='max'?'≥ ':'≤ ')+fmtV(o,m[0]):'acompanhamento')+'</small></span></span><span class="tvi-b">'+(tm?bulletSvg(o):spark(o))+'</span><b class="tvi-v" style="color:'+cor+'">'+fmtV(o,o.v)+'</b></div>'};
+  const tile=b=>{const l=V.filter(o=>o.b===b.k),cc={verde:0,amarelo:0,vermelho:0};l.forEach(o=>{if(cc[o.st]!=null)cc[o.st]++});
+    const res=['vermelho','amarelo','verde'].map(k=>cc[k]?'<i style="background:'+STC[k].c+'">'+cc[k]+'</i>':'').join('');
+    return '<div class="card tvt2"><div class="ct"><h2>'+b.ic+' '+esc(b.l.replace(/^\d+\.\s*/,''))+'</h2><span class="tvr2">'+res+'</span></div><div class="tvt2-l">'+(l.map(lin).join('')||'<div class="empty sm">Sem indicadores neste filtro.</div>')+'</div></div>'};
+  let h='<div class="tvw tv2">'+head;
+  h+='<div class="tv-r1">'+tvCard('Índice de atendimento às metas','',saude)+tvCard('Evolução mensal da situação','últimos 12 meses','<div class="tv-ch">'+evo+'</div>')+tvCard('Situação por painel','indicadores',sit)+'</div>';
+  h+='<div class="tv-r2">'+BLOCOS.map(tile).join('')+'</div>';
   return h+'</div>';
 }
 
