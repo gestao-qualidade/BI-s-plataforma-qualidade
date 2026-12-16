@@ -1113,7 +1113,7 @@ function vGeral(){
     +'</div>';
   /* linha 1: velocímetro · pizza · evolução */
   const g=sc==null?'<div class="empty sm">Sem indicadores com meta neste período.</div>':gaugeSvg(sc,100,[[0,60,CR()],[60,80,CA()],[80,100,CV()]],sc+'%','0%','100%',80,sc>=80?CV():sc>=60?CA():CR(),'alvo 80%')
-    +'<div class="gx">'+nf(c.verde)+' de '+nf(comMeta.length)+' indicadores com meta estão na meta</div>';
+    +'<div class="gx">'+nf(c.verde)+' de '+nf(comMeta.length)+' indicadores que estão na meta</div>';
   const dist=donut([{l:'Na meta',v:c.verde,c:CV()},{l:'Atenção',v:c.amarelo,c:CA()},{l:'Fora da meta',v:c.vermelho,c:CR()},{l:'Só acompanhamento',v:c.info,c:STC.info.c},{l:'Sem dado no Qualiex',v:c.sem,c:STC.sem.c},{l:'Não se aplica ao filtro',v:c.nd,c:'#DCE2EB'}],{s:'indicadores'});
   const M=R.M,ev={verde:[],amarelo:[],vermelho:[]},top=[];
   M.forEach((m,i)=>{let n=0;['verde','amarelo','vermelho'].forEach(k=>ev[k][i]=0);R.R.forEach(o=>{if(!o.t||!o.ser||o.ser[i]==null)return;const s=status(o,o.ser[i]);if(ev[s]){ev[s][i]++;n++}});top.push(n?Math.round(ev.verde[i]/n*100)+'%':'')});
