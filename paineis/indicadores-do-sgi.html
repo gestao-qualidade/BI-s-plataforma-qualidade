@@ -1113,7 +1113,7 @@ function vGeral(){
     +'</div>';
   /* linha 1: velocímetro · pizza · evolução */
   const g=sc==null?'<div class="empty sm">Sem indicadores com meta neste período.</div>':gaugeSvg(sc,100,[[0,60,CR()],[60,80,CA()],[80,100,CV()]],sc+'%','0%','100%',80,sc>=80?CV():sc>=60?CA():CR(),'alvo 80%')
-    +'<div class="gx">'+nf(c.verde)+' de '+nf(comMeta.length)+' indicadores que estão na meta</div>';
+    +'<div class="gx">'+nf(c.verde)+' de '+nf(comMeta.length)+' indicadores com meta estão na meta</div>';
   const dist=donut([{l:'Na meta',v:c.verde,c:CV()},{l:'Atenção',v:c.amarelo,c:CA()},{l:'Fora da meta',v:c.vermelho,c:CR()},{l:'Só acompanhamento',v:c.info,c:STC.info.c},{l:'Sem dado no Qualiex',v:c.sem,c:STC.sem.c},{l:'Não se aplica ao filtro',v:c.nd,c:'#DCE2EB'}],{s:'indicadores'});
   const M=R.M,ev={verde:[],amarelo:[],vermelho:[]},top=[];
   M.forEach((m,i)=>{let n=0;['verde','amarelo','vermelho'].forEach(k=>ev[k][i]=0);R.R.forEach(o=>{if(!o.t||!o.ser||o.ser[i]==null)return;const s=status(o,o.ser[i]);if(ev[s]){ev[s][i]++;n++}});top.push(n?Math.round(ev.verde[i]/n*100)+'%':'')});
@@ -1123,11 +1123,6 @@ function vGeral(){
   const por=BLOCOS.map(b=>{const l=R.R.filter(o=>o.b===b.k),x={l:b.ic+' '+b.l.replace(/^\d+\.\s*/,'')};['vermelho','amarelo','verde','info','sem','nd'].forEach(k=>x[k]=l.filter(o=>o.st===k).length);const cm=x.verde+x.amarelo+x.vermelho;x.txt=cm?Math.round(x.verde/cm*100)+'% na meta':'—';return x}).filter(x=>x.vermelho+x.amarelo+x.verde+x.info+x.sem+x.nd);
   const keys=[{k:'vermelho',l:'Fora da meta',c:CR()},{k:'amarelo',l:'Atenção',c:CA()},{k:'verde',l:'Na meta',c:CV()},{k:'info',l:'Só acompanhamento',c:STC.info.c},{k:'sem',l:'Sem dado',c:STC.sem.c},{k:'nd',l:'Não se aplica',c:'#DCE2EB'}];
   h+='<div class="grid g11">'+cardP('Situação por painel','quantidade de indicadores',stack(por,keys),'Situacao por painel')+cardP('Resumo para a ATA de Análise Crítica','texto pronto · '+esc(R.P.txt),resumoAta(R,c,comMeta.length,sc),'Resumo para a ATA')+'</div>';
-  /* linha 3: desempenho × meta */
-  h+=cardP('Desempenho × meta · todos os indicadores com meta','do pior para o melhor · 📷 em cada linha copia a ficha completa do indicador',bulletTab(comMeta.filter(o=>bate(S.f.st,o.st)),true),'Desempenho x meta');
-  h+='<div class="sec-t"><span class="sn">2</span><h2>Os 7 painéis do BI Qualidade</h2><span>indicadores do PPT com metas · passe o mouse para ver como cada um é calculado</span></div>';
-  h+=legendaSGI();
-  h+='<div class="grid g2b">'+BLOCOS.map(b=>{const l=L.filter(o=>o.b===b.k);return l.length?blocoCard(b,l):''}).join('')+'</div>';
   h+='<p class="note">Período: '+esc(R.P.txt)+'. Todos os indicadores seguem Ano e Mês: os de situação (documentos, treinamentos, backlog) são calculados na data do fim do período. O filtro de CD vale para RNC, Auditorias e documentos regulatórios dos galpões; nas demais fontes aparece “não se aplica”, porque elas não têm galpão. “Estimado” = calculado com o melhor dado disponível no Qualiex (veja a aba Metas e regras). As metas vêm do PPT “Mapeamento de Indicadores de B.I. para o SGI” e são editadas pelo botão “Editar metas” do Painel da Equipe (aba “Metas” da planilha do portal). Os prints saem com o período, o filtro de CD e a data de emissão no rodapé.</p>';
   return h;
 }
