@@ -1376,5 +1376,103 @@ window.CBX_ESTADO={fAno:()=>S.f.ano,fMes:()=>S.f.mesNum,fTipo:()=>S.f.tipo,fClie
  const some=()=>{ult=null;tip.classList.remove('on')};addEventListener('scroll',some,true);addEventListener('mousedown',some,true);document.addEventListener('mouseleave',some);
 })();
 </script>
+<style>
+/* ===== MODO TV 32": telas grandes com rodízio ===== */
+.tvw{grid-template-rows:96px minmax(0,1fr) 64px;gap:16px}
+.tvt h1{font-size:40px}.tvt .sub{font-size:22px}
+.tvclk{font-size:52px}.tvclk small{font-size:20px}.tvinfo{display:none}
+.tvh .btn{font-size:18px}
+.tvpg{display:grid;gap:18px;min-height:0;min-width:0}
+.tvpg>*{min-height:0;min-width:0}
+.tvw .card{padding:22px 28px}
+.tvw .card .ct h2{font-size:36px}.tvw .card .ct span{font-size:24px}
+.tvw .tvcb{display:flex;flex-direction:column}
+.tvw .tvcb>svg{flex:1;min-height:0;width:100%;height:100%}
+.tvw .tvcb svg{overflow:visible}.tvw .tvcb svg text{font-size:14px!important}.tvw .tvcb svg text[fill="#6B7A93"][text-anchor="middle"]{transform:translateY(4px)}.tvw .tvcb>.ks3+svg{box-sizing:border-box;padding:0 0 24px 60px}.tvw .dn>svg text{font-size:24px!important}.tvw .dn>svg text+text{font-size:12px!important;transform:translateY(4px)}
+.tvw .leg{font-size:26px;gap:30px}.tvw .leg i{width:22px!important;height:22px!important}
+.tvw .ks3{font-size:28px;margin:0 0 12px}
+.tvpg .tvg{grid-template-columns:70px minmax(0,1fr);gap:16px}
+.tvpg .tvl{font-size:30px}
+.tvpg .tvkk{gap:18px}
+.tvpg .tvkk .kpi{padding:20px 24px;display:flex;flex-direction:column;justify-content:center;text-align:center;align-items:center}
+.tvpg .tvkk .kpi .kv{font-size:130px!important}
+.tvpg .tvkk .kpi .kl{font-size:36px;margin-top:14px}
+.tvpg .tvkk .kpi .ks{font-size:24px;margin-top:8px;-webkit-line-clamp:2}
+.tvw .dn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px;height:100%}
+.tvw .dn>svg{width:380px;height:380px}
+.tvw .dn .dl{width:100%}
+.tvw .sr{font-size:28px;padding:10px}.tvw .sr b{font-size:44px}.tvw .sr .pc{font-size:26px}.tvw .mb{height:10px}
+.tvw .bl{flex:1;min-height:0;grid-template-columns:330px minmax(0,1fr) 90px!important;gap:16px;align-items:center}
+.tvw .bn{font-size:28px}.tvw .bv{font-size:36px}.tvw .bt{height:32px!important}
+.tvw table{font-size:30px;height:100%}
+.tvw td{padding:6px 14px}.tvw th{font-size:26px;padding:10px 14px}
+.tvw .trunc{max-width:620px!important}
+.tvw .empty{font-size:30px}
+.tvnav{display:flex;justify-content:center;gap:14px;align-items:center}
+.tvnav button{font:600 24px 'IBM Plex Sans',Arial,sans-serif;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);border-radius:99px;padding:10px 26px;cursor:pointer}
+.tvnav button[aria-current=true]{background:#fff;color:#0A1F6B}
+</style>
+<script>
+/* ===== MODO TV 32": rodízio de telas ===== */
+const TV_SEG=20; /* segundos em cada tela */
+const TV_NOMES=['Indicadores','Mês e tipo','Pareto','Clientes e responsáveis','Atrasados'];
+let tvPag=0,tvPausa=false,tvT=0;
+vTV=function(){
+  const head=tvHead('Não conformidade interna e reclamação do cliente',tvFiltros());
+  if(!S.rnc.length) return '<div class="tvw">'+head+'<div class="tvvazio">Nenhuma RNC para exibir.</div></div>';
+  const rows=filtrar(S.rnc), base=filtrar(S.rnc,{semMes:true});
+  const nci=rows.filter(r=>r.tipo==='nci').length, rc=rows.length-nci;
+  const abertas=rows.filter(r=>norm(r.status)==='aberta').length;
+  const pls=rows.flatMap(r=>r.planos.filter(planoOk)), atr=pls.filter(p=>p.atrasado), feitos=pls.filter(p=>p.done).length;
+  const andam=pls.filter(p=>!p.done&&!p.inativo).length, semPl=rows.filter(r=>!r.nPl).length;
+  const pg=(cols,lin,c)=>'<div class="tvpg" style="grid-template-columns:'+cols+';grid-template-rows:'+lin+'">'+c+'</div>';
+  let corpo;
+  if(tvPag===0){
+    const k1=kpi('k-acc',nf(rows.length),'RNCs no escopo',tiposTxt(),'x')
+      +kpi('',nf(nci),'Interna',pct(nci,rows.length)+'% do total','tipo','nci')
+      +kpi('k-v30',nf(rc),'Reclamação do cliente',pct(rc,rows.length)+'% do total','tipo','rc')
+      +kpi('',nf(abertas),'RNCs abertas',pct(abertas,rows.length)+'% do total','x');
+    const k2=kpi('k-acc',nf(pls.length),'Planos vinculados','a '+nf(rows.length-semPl)+' RNCs','tab','planos')
+      +kpi('k-ok',nf(feitos),'Concluídos',pct(feitos,pls.length)+'% dos planos','tab','planos')
+      +kpi('k-v30',nf(andam),'Em andamento','sem suspensos e cancelados','tab','planos')
+      +kpi('k-venc',nf(atr.length),'Atrasados',pct(atr.length,andam)+'% dos em andamento','tab','planos')
+      +kpi('',nf(semPl),'RNCs sem plano',pct(semPl,rows.length)+'% das RNCs','tab','planos');
+    corpo=pg('minmax(0,1fr)','minmax(0,1fr) minmax(0,1fr)',tvGrupo('RNCs',k1,4)+tvGrupo('Planos',k2,5));
+  }else if(tvPag===1){
+    const meses=mesesDe(base,12);
+    corpo=pg('minmax(0,2.3fr) minmax(0,1fr)','minmax(0,1fr)',
+      tvCard('RNCs mês a mês','últimos 12 meses',colunas(meses,TIPOS,(m,t)=>base.filter(r=>mesKey(dt(r))===m&&r.tipo===t.k).length,nf)+legTipos())
+      +tvCard('Por tipo de ocorrência','',donut(rows)));
+  }else if(tvPag===2){
+    const pr=pareto(S.par.dim==='ocorr'?filtrar(S.rnc,{semOcorr:true}):rows);
+    const dn=DIMS.find(d=>d[0]===S.par.dim)[1].toLowerCase();
+    const b=typeof pr==='string'?pr:'<p class="ks3"><b>'+pr.n80+' de '+pr.itens+'</b> '+dn+(pr.itens>1?'s':'')+' concentram 80%. Maior ofensor: <b>'+esc(pr.top.k)+'</b> ('+Math.round(pr.top.v/pr.total*100)+'%).</p>'+pr.svg;
+    corpo=pg('minmax(0,1fr)','minmax(0,1fr)',tvCard('Pareto das não conformidades','por '+dn,b));
+  }else if(tvPag===3){
+    const cli=topN(agrupar(rows,'cliente',TIPOS,(r,t)=>r.tipo===t.k?1:0),8,TIPOS);
+    const SCa=[{k:'atr',l:'Atrasado',cor:'#C0304F'}];
+    const resp=topN(agrupar(atr,'resp',SCa,()=>1),8,SCa).filter(x=>x.total>0);
+    corpo=pg('minmax(0,1fr) minmax(0,1fr)','minmax(0,1fr)',
+      tvCard('RNCs por cliente','8 maiores',barrasStack(cli,TIPOS,nf,'cliente')+legTipos())
+      +tvCard('Planos atrasados por responsável','8 maiores',resp.length?barrasStack(resp,SCa,nf,'x'):'<div class="empty">Nenhum plano atrasado.</div>'));
+  }else{
+    const l=atr.slice().sort((a,b)=>b.diasAtraso-a.diasAtraso).slice(0,8);
+    const tab=l.length?'<table><thead><tr><th>RNC</th><th>Plano de ação</th><th>Responsável</th><th class="num">Atraso</th></tr></thead><tbody>'
+      +l.map(p=>'<tr><td class="nw">'+esc(p.occ)+'</td><td><div class="trunc">'+esc(p.nome)+'</div></td><td><div class="trunc" style="max-width:420px!important">'+esc(p.resp)+'</div></td><td class="num nw" style="color:var(--venc);font-weight:600">'+nf(p.diasAtraso)+' dias</td></tr>').join('')+'</tbody></table>'
+      :'<div class="empty">Nenhum plano de ação atrasado.</div>';
+    corpo=pg('minmax(0,1fr)','minmax(0,1fr)',tvCard('Planos de ação mais atrasados','8 mais antigos',tab));
+  }
+  return '<div class="tvw">'+head+corpo+'<div class="tvnav">'
+    +TV_NOMES.map((n,i)=>'<button data-tv="'+i+'" aria-current="'+(i===tvPag)+'">'+n+'</button>').join('')
+    +'<button data-tv="pausa">'+(tvPausa?'Continuar':'Pausar')+'</button></div></div>';
+};
+function tvIr(i){tvPag=(i+TV_NOMES.length)%TV_NOMES.length;tvT=0;tvRender()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tv]');if(!b)return;
+  if(b.dataset.tv==='pausa'){tvPausa=!tvPausa;tvRender()}else tvIr(+b.dataset.tv)});
+document.addEventListener('keydown',e=>{if(S.modo!=='tv')return;
+  if(e.key==='ArrowRight')tvIr(tvPag+1);else if(e.key==='ArrowLeft')tvIr(tvPag-1)});
+setInterval(()=>{if(S.modo==='tv'&&!tvPausa&&!document.hidden&&++tvT>=TV_SEG)tvIr(tvPag+1)},1000);
+if(S.modo==='tv')tvRender();
+</script>
 </body>
 </html>
