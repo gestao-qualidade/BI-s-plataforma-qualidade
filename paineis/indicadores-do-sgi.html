@@ -572,6 +572,28 @@ body.memo-on{overflow:hidden}
 .tv2 .hb.fill .hb-r{grid-template-columns:230px minmax(0,1fr) 50px!important}
 
 .tv-r2>.tvt2:nth-child(7):last-child{grid-column:span 2}
+
+/* ===== aba ATA de Análise Crítica ===== */
+.ata-per{align-items:center;gap:8px;margin-bottom:12px}
+.ata-per b{color:#fff;font-size:13px}.ata-per .mut{color:#C9D6F5;font-size:12px}
+.ata-g{display:grid;gap:14px}
+.ata-c .ct h2{font-size:17px}
+.ata-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1.3fr);gap:10px;margin:4px 0 6px}
+.ata-k{border:1px solid #E1E9F8;background:#F6F9FF;border-radius:12px;padding:10px 14px}
+.ata-k small{display:block;font-size:10.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.35px;margin-bottom:2px}
+.ata-k>b{display:block;font-family:var(--num);font-size:30px;line-height:1.15;color:var(--navy)}
+.ata-k>span{font-size:12px;color:var(--ink2)}
+.ata-k.res>b{font-size:36px}
+.ata-k.ant{background:#FBFCFE;border-style:dashed}.ata-k.ant>b{font-size:24px;color:#4A5B7A}
+.ata-mid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:22px;align-items:center;margin-top:6px}
+.ata-mid.so{grid-template-columns:minmax(0,1fr)}
+.ata-ft{width:100%;border-collapse:collapse;margin-top:12px;font-size:12.5px}
+.ata-ft th,.ata-ft td{border:1px solid #D6DFEE;padding:6px 10px;text-align:left;vertical-align:top}
+.ata-ft th{background:#EEF3FC;color:var(--navy);font-weight:600;width:130px;white-space:nowrap}
+.ata-obs{line-height:1.5;outline:none}.ata-obs:focus{background:#FFFBEA;box-shadow:inset 0 0 0 2px #E3A008}
+.shot-mode .ata-obs{background:none!important;box-shadow:none!important}
+.ata-res td,.ata-res th{font-size:13px}
+@media (max-width:1100px){.ata-top,.ata-mid{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -588,9 +610,10 @@ body.memo-on{overflow:hidden}
     </div>
   </div>
   <nav role="tablist" aria-label="Seções">
-    <button role="tab" data-a="tab" data-v="geral" aria-selected="true">1 · Visão executiva</button>
-    <button role="tab" data-a="tab" data-v="painel" aria-selected="false">2 · Indicadores por painel</button>
-    <button role="tab" data-a="tab" data-v="metas" aria-selected="false">3 · Metas e regras</button>
+    <button role="tab" data-a="tab" data-v="ata" aria-selected="true">1 · ATA de Análise Crítica</button>
+    <button role="tab" data-a="tab" data-v="geral" aria-selected="false">2 · Visão executiva</button>
+    <button role="tab" data-a="tab" data-v="painel" aria-selected="false">3 · Indicadores por painel</button>
+    <button role="tab" data-a="tab" data-v="metas" aria-selected="false">4 · Metas e regras</button>
   </nav>
   <div class="farol" id="farol" aria-hidden="true"></div>
 </header>
@@ -686,7 +709,7 @@ function bate(fv,v){if(fv==null||fv==='')return true;const l=lista(fv);return l?
 const media=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
 
 /* ============================ ESTADO ============================ */
-const S={tab:'geral',bloco:'rnc',f:{ano:String(new Date().getFullYear()),mes:'',cd:'',st:''},mode:'',erro:'',busy:false,
+const S={tab:'ata',bloco:'rnc',f:{ano:String(new Date().getFullYear()),mes:'',cd:'',st:''},mode:'',erro:'',busy:false,
   fontes:{},rk:[],galp:[],rnc:[],rpl:[],aud:[],apl:[],pop:[],docs:[],docsInfo:'',tr:[],ef:[],gm:[],gpl:[],jira:[],R:null};
 Object.keys(CONFIG.FONTES).forEach(k=>S.fontes[k]={st:'',n:0,info:'',msg:''});
 
@@ -931,7 +954,7 @@ function periodo(){
   let A=vals('ano');if(!A.length)A=[HOJE.getFullYear()];A.sort((a,b)=>a-b);const M=vals('mes').sort((a,b)=>a-b);
   const y=A[A.length-1],m=M.length?M[M.length-1]:0,As=new Set(A),Ms=new Set(M);
   const ini=new Date(A[0],M.length?M[0]-1:0,1),fim=M.length?new Date(y,m,0):new Date(y,11,31);
-  const txt=(M.length?(M.length===1?MESL[M[0]-1]:M.map(x=>MESN[x-1]).join(', '))+' de ':'')+(A.length>2?A[0]+' a '+y:A.join(' e '))+(!M.length&&A.length===1&&y===HOJE.getFullYear()?' (até hoje)':'');
+  const sem=M.join()==='1,2,3,4,5,6'?'1º semestre':M.join()==='7,8,9,10,11,12'?'2º semestre':'';const txt=(M.length?(sem||(M.length===1?MESL[M[0]-1]:M.map(x=>MESN[x-1]).join(', ')))+' de ':'')+(A.length>2?A[0]+' a '+y:A.join(' e '))+(!M.length&&A.length===1&&y===HOJE.getFullYear()?' (até hoje)':'');
   return {ini,fim,txt,y,m,ok:d=>As.has(d.getFullYear())&&(!M.length||Ms.has(d.getMonth()+1))};
 }
 function meses12(P){const o=[],ref=P.m?new Date(P.y,P.m-1,1):new Date(Math.min(new Date(P.y,11,1).getTime(),new Date(HOJE.getFullYear(),HOJE.getMonth(),1).getTime()));for(let i=11;i>=0;i--){const d=new Date(ref.getFullYear(),ref.getMonth()-i,1);o.push({k:mkD(d),ini:d,fim:new Date(d.getFullYear(),d.getMonth()+1,0)})}return o}
@@ -948,6 +971,7 @@ function calc(){
     if(!na&&i.dado!=='sem'&&!i.agora&&fonteOk(i))o.ser=M.map(m=>{try{const x=i.f(m);return x?x.v:null}catch(e){return null}});
     return o});
   S.R={P,M,R:R.filter(o=>o.dado!=='sem')};
+  calcAta();
 }
 function visiveis(){return S.R.R.filter(o=>bate(S.f.st,o.st))}
 
@@ -1074,7 +1098,7 @@ function colInd(o){
   const M=S.R.M,vs=o.ser,ok=vs.filter(v=>v!=null);if(!ok.length)return '<div class="empty sm">Sem histórico nos últimos 12 meses.</div>';
   const m=metaDe(o),temM=!!(m&&o.t),W=680,H=228,pl=44,pr=temM?70:12,pt=22,pb=26,n=M.length;
   let mx=Math.max(...ok,temM?Math.max(m[0],m[1]):0);
-  mx=o.u==='%'?Math.min(100,Math.max(10,Math.ceil(mx*1.12/10)*10)):niceMax(Math.max(1,mx*1.15));
+  mx=o.u==='%'?Math.min(100,Math.max(20,Math.ceil(mx*1.12/20)*20)):niceMax(Math.max(1,mx*1.15));
   const gw=(W-pl-pr)/n,Y=v=>H-pb-(H-pb-pt)*Math.min(v,mx)/mx;let g='';
   for(let i=0;i<=4;i++){const v=mx*i/4,y=Y(v);g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="#E3EAF7"/><text x="'+(pl-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="10" fill="#6B7A93">'+fmtS(o,v)+'</text>'}
   vs.forEach((v,i)=>{const x0=pl+i*gw,bw=gw*.62,x=x0+(gw-bw)/2,ult=i===n-1;
@@ -1214,7 +1238,7 @@ function resumoAta(R,c,cm,sc){
 function vGeral(){
   const R=S.R,L=visiveis(),c={verde:0,amarelo:0,vermelho:0,info:0,sem:0,nd:0};R.R.forEach(o=>c[o.st]=(c[o.st]||0)+1);
   const comMeta=R.R.filter(o=>o.t&&metaDe(o)&&o.dado!=='sem'&&o.v!=null&&o.st!=='nd'),sc=comMeta.length?Math.round(comMeta.filter(o=>o.st==='verde').length/comMeta.length*100):null;
-  let h='<div class="sec-t"><span class="sn">1</span><h2>Saúde do SGI · '+esc(R.P.txt)+'</h2><span>cada indicador comparado com a meta e o limite do PPT do diretor</span><span class="shb" data-t="kpis"><button class="shotb" data-a="shotc" data-t="kpis" data-n="Resumo executivo KPIs">📷 Copiar KPIs</button><button class="shotb" data-a="shotd" data-t="kpis" data-n="Resumo executivo KPIs">⬇ PNG</button></span></div>';
+  let h='<div class="sec-t"><span class="sn">2</span><h2>Saúde do SGI · '+esc(R.P.txt)+'</h2><span>cada indicador comparado com a meta e o limite do PPT do diretor</span><span class="shb" data-t="kpis"><button class="shotb" data-a="shotc" data-t="kpis" data-n="Resumo executivo KPIs">📷 Copiar KPIs</button><button class="shotb" data-a="shotd" data-t="kpis" data-n="Resumo executivo KPIs">⬇ PNG</button></span></div>';
   h+='<div class="grid g4" id="kpis">'
     +kpi(sc==null?'':sc>=80?'k-ok':sc>=60?'k-v30':'k-venc',sc==null?'—':sc+'%','Indicadores na meta',nf(c.verde)+' de '+nf(comMeta.length)+' que têm meta','st','verde')
     +kpi(c.amarelo?'k-v30':'k-ok',nf(c.amarelo),'Atenção','não bateu a meta, mas ainda não passou do limite','st','amarelo')
@@ -1324,7 +1348,7 @@ function quebra(b){
 function vPainel(){
   const R=S.R;if(!BLOCOS.some(b=>b.k===S.bloco))S.bloco='rnc';
   const b=BLOCOS.find(x=>x.k===S.bloco),all=R.R.filter(o=>o.b===b.k),L=visiveis().filter(o=>o.b===b.k);
-  let h=secT('2','Indicadores por painel','nível tático · escolha o painel · cada quadro tem 📷 Copiar (cola direto na ATA) e ⬇ PNG');
+  let h=secT('3','Indicadores por painel','nível tático · escolha o painel · cada quadro tem 📷 Copiar (cola direto na ATA) e ⬇ PNG');
   h+='<div class="sc">'+BLOCOS.map(x=>{const l=R.R.filter(o=>o.b===x.k),v=l.filter(o=>o.st==='vermelho').length;return '<button data-a="bloco" data-v="'+x.k+'" aria-pressed="'+(x.k===b.k)+'">'+x.ic+' '+esc(x.l)+(v?' <b style="color:var(--venc)">'+v+'</b>':'')+'</button>'}).join('')+'</div>';
   const c={};all.forEach(o=>c[o.st]=(c[o.st]||0)+1);
   const dn=donut([{l:'Na meta',v:c.verde||0,c:CV()},{l:'Atenção',v:c.amarelo||0,c:CA()},{l:'Fora da meta',v:c.vermelho||0,c:CR()},{l:'Só acompanhamento',v:c.info||0,c:STC.info.c},{l:'Sem dado no Qualiex',v:c.sem||0,c:STC.sem.c},{l:'Não se aplica ao filtro',v:c.nd||0,c:'#DCE2EB'}],{s:'indicadores'});
@@ -1463,7 +1487,7 @@ function memoRecalc(m){
 }
 let MEMO_CUR=null;
 function abrirMemo(id){
-  const o=S.R&&S.R.R.find(x=>x.id===id);if(!o)return;
+  const o=S.R&&(S.R.R.find(x=>x.id===id)||(S.A||[]).find(x=>x.id===id));if(!o)return;
   const f=MEMO[id];
   if(!f||o.dado==='sem'||o.st==='nd'||!fonteOk(o)){toast('Este indicador não tem lista de registros para conferir'+(o.det?' ('+o.det+')':'')+'.',5000);return}
   let m;try{m=f(S.R.P)}catch(e){toast('Não consegui montar a lista: '+e.message,6000);return}
@@ -1515,6 +1539,112 @@ document.addEventListener('click',e=>{
 });
 addEventListener('keydown',e=>{if(e.key==='Escape'&&MEMO_CUR)fecharMemo()});
 
+
+/* ============================ ATA DE ANÁLISE CRÍTICA · metas da RAC_GQ_001 ============================ */
+const ATA_DOC='RAC_GQ_001 rev. 08';
+const ehExt=r=>norm(r.ocorr).indexOf('extravio')>=0;
+function rncPz(L){let ok=0,tot=0;L.forEach(r=>{if(!r.prazo)return;if(!r.aberta&&r.encerr){tot++;if(r.encerr<=r.prazo)ok++}else if(r.aberta&&HOJE>r.prazo)tot++});return {ok,tot}}
+function stResumo(L,fn){const m=contar(L,fn);return [...m.entries()].sort((a,b)=>b[1]-a[1]).map(([k,v])=>nf(v)+' '+String(k).toLowerCase()).join(', ')}
+function rncAta(P,ext){
+  const L=S.rnc.filter(r=>cdOk(r.cd)&&noPer(r.emissao,P)&&ehExt(r)===ext),z=rncPz(L);
+  if(!L.length)return {v:null,det:ext?'nenhuma RNC com ocorrência “extravio” no período':'nenhuma RNC no período'};
+  return {v:z.tot?z.ok/z.tot*100:null,det:nf(z.ok)+' de '+nf(z.tot)+' tratadas no prazo',
+    txt:'Total de '+(ext?'extravios':'RNCs')+' no período: '+nf(L.length)+' ('+stResumo(L,r=>r.status||'(sem status)')+'). Das que já foram encerradas ou passaram do prazo, '+nf(z.ok)+' de '+nf(z.tot)+' foram tratadas dentro do prazo (reclamação do cliente: 30 dias · não conformidade interna: 90 dias).'};
+}
+function gmudBase(P){const d=REF(P);return S.gpl.filter(p=>!p.ina&&p.fim&&p.fim<=d&&(p.fim>=P.ini||!p.done))}
+const okPl=p=>p.done&&(!p.concl||p.concl.getTime()<=p.fim.getTime()+DIA-1);
+function gmudLista(P){return S.gz&&S.gz.length?S.gz.filter(o=>o.emi&&noPer(o.emi,P)).map(o=>({cod:o.cod,st:o.ab?'Aberta':o.conc?'Concluída':'Outra'})):S.gm.filter(o=>o.ini&&noPer(o.ini,P)).map(o=>({cod:o.cod,st:o.st||'(sem status)'}))}
+function fornAta(P){const d=REF(P),m=new Map();S.docs.forEach(x=>{const o=m.get(x.forn)||{forn:x.forn,seg:x.seg,ok:true,n:0,pend:0};o.n++;if(x.obr&&!(x.arq&&(!x.venc||x.venc>=d))){o.ok=false;o.pend++}m.set(x.forn,o)});return [...m.values()]}
+const ATA_IND=[
+  {id:'K1',b:'trein',fonte:'trein',dep:'T&D (Treinamento e Desenvolvimento)',n:'TRE – PAT (NRs, POPs e treinamentos técnicos)',u:'%',t:'max',meta:100,
+    antV:'100%',antD:'156 treinamentos: 102 finalizados, 48 agendados, 6 cancelados · 326h',
+    como:'Treinamentos da matriz (colaboradores ativos, ciclo atual) realizados até o fim do período ÷ treinamentos planejados.',
+    f:P=>{const d=REF(P),l=S.tr.filter(t=>t.ativo&&!t.ant);if(!l.length)return null;const ok=l.filter(t=>t.trein&&(!t.conc||t.conc<=d)).length,ve=l.filter(t=>t.sit==='venc').length,h=S.tr.filter(t=>t.conc&&noPer(t.conc,P)).reduce((s,t)=>s+(t.ch||0),0);
+      return {v:ok/l.length*100,det:nf(ok)+' de '+nf(l.length)+' realizados',txt:'Total de treinamentos do plano: '+nf(l.length)+', sendo '+nf(ok)+' realizados e '+nf(l.length-ok)+' pendentes ('+nf(ve)+' vencidos hoje). Carga horária concluída no período: '+nf1(h)+' h.'}}},
+  {id:'K2',b:'docs',fonte:'docs',dep:'Qualidade',n:'Qualificação de Fornecedores',u:'%',t:'max',meta:70,
+    antV:'92,94%',antD:'1.318 fornecedores: 1.225 qualificados e 93 com documentação pendente',
+    como:'Fornecedores ativos com todos os documentos obrigatórios com arquivo e dentro da validade no fim do período ÷ total de fornecedores ativos (Documentos Regulatórios).',
+    f:P=>{const L=fornAta(P);if(!L.length)return null;const q=L.filter(o=>o.ok).length;
+      return {v:q/L.length*100,det:nf(q)+' de '+nf(L.length)+' qualificados',txt:'Total de fornecedores ativos: '+nf(L.length)+', sendo '+nf(q)+' qualificados (documentação obrigatória regular) e '+nf(L.length-q)+' com documentação pendente ou vencida.'}}},
+  {id:'K3',b:'rnc',fonte:'rnc',cd:true,dep:'Qualidade',n:'RNC (processos internos)',u:'%',t:'max',meta:100,
+    antV:'100',antD:'77 RNCs: 33 finalizadas, 9 em eficácia, 4 canceladas, 30 em análise',
+    como:'RNCs emitidas no período (sem extravios): tratadas até o prazo ÷ (encerradas + abertas com prazo vencido). Prazo: reclamação do cliente 30 dias · não conformidade interna 90 dias.',
+    f:P=>rncAta(P,false)},
+  {id:'K4',b:'rnc',fonte:'rnc',cd:true,dep:'Qualidade',n:'RNC – Extravio Transportadora',u:'%',t:'max',meta:100,
+    antV:'100',antD:'77 extravios: 51 finalizados, 23 aguardando pagamento · R$ 64.153,36',
+    como:'RNCs com “extravio” na ocorrência emitidas no período: tratadas até o prazo ÷ (encerradas + abertas com prazo vencido).',
+    f:P=>rncAta(P,true)},
+  {id:'K5',b:'gmud',fonte:'gmud',dep:'Qualidade',n:'GMUD (Gestão de Mudança e melhoria contínua)',u:'%',t:'max',meta:100,
+    antV:'100',antD:'19 GMUDs em desenvolvimento',
+    como:'Planos de ação das GMUDs com prazo até o fim do período (os do período e os atrasados de antes): concluídos até o prazo ÷ total.',
+    f:P=>{const L=gmudBase(P),G=gmudLista(P);if(!L.length&&!G.length)return null;const ok=L.filter(okPl).length;
+      return {v:L.length?ok/L.length*100:null,det:L.length?nf(ok)+' de '+nf(L.length)+' planos no prazo':'nenhum plano com prazo no período',
+        txt:'GMUDs registradas no período: '+nf(G.length)+(G.length?' ('+stResumo(G,o=>o.st)+')':'')+'. Planos de ação com prazo até o fim do período: '+nf(L.length)+', sendo '+nf(ok)+' concluídos dentro do prazo e '+nf(L.length-ok)+' atrasados ou concluídos fora do prazo.'}}}
+];
+ATA_IND.forEach(i=>{METAS[i.id]=[i.meta,i.meta]});
+const ATA_FORA=[
+  ['NAC','SLA de Pedidos – Entrega','95%','98,6%'],['NAC','Relatório de Performance','80%','92%'],['NAC','Retorno da Pesquisa de Satisfação','80%','92%'],
+  ['Operacional','Handling Time (manuseio em 48h)','100%','99% CDCO · 99% CDVG'],['Operacional','Inbound Time (recebimento em 24h)','100%','100% CDCO · 99% CDVG'],
+  ['Operacional','Stock Accuracy (inventário)','99%','100% CDCO · 99,5% CDVG'],['Operacional','Armazenagem – ocupação','80%','73% CDCO · 53% CDVG'],
+  ['Bases e Coligadas','SLA Bases – Manuseio','95%','98,01%'],['Bases e Coligadas','SLA Bases – Recebimento','95%','98,18%'],['TI','SLA – Sistema Gestor','99%','99,98%'],
+  ['RH','Diversidade (etnia e sexo)','100','100'],['RH','Absenteísmo','até 3%','0,84%'],['RH','Denúncia zero (trabalho infantil, escravo, assédio)','zero','21 manifestações (12 assédio moral)'],
+  ['RH','Pesquisa de Clima','5','não realizada no 1º sem'],['RH','Turnover','abaixo de 5','4,72'],['Qualidade','Gestão de Resíduos (sustentabilidade)','100','100 · 20.560 kg'],
+  ['Financeiro','SLA de pedidos de insumos críticos','97%','100%'],['Logística','OTD – On Time Delivery','97%','99,05%']];
+function calcAta(){
+  const P=S.R.P,M=S.R.M,cdF=!!S.f.cd&&!!(lista(S.f.cd)||[S.f.cd]).length;
+  S.A=ATA_IND.map(i=>{const fok=fonteOk(i),na=cdF&&!i.cd?'esta fonte não separa por CD (galpão)':'';let r=null;
+    if(!na&&fok){try{r=i.f(P)}catch(e){r={v:null,det:'erro: '+e.message}}}
+    const o=Object.assign({dado:'ok'},i,r||{v:null,det:na||(fok?'sem registros no período':'fonte não conectada')});
+    o.st=na?'nd':status(i,o.v);if(!na&&fok)o.ser=M.map(m=>{try{const x=i.f(m);return x?x.v:null}catch(e){return null}});return o});
+}
+/* memória de cálculo e pizzas dos indicadores da ata */
+Object.assign(MEMO,{
+  K1:P=>MEMO.T1(P),
+  K2:P=>({tipo:'pct',okL:'qualificados',cols:['Fornecedor','Segmento','Documentos','Obrigatórios pendentes ou vencidos','Qualificado?'],rows:fornAta(P).map(o=>({in:true,ok:o.ok,c:[o.forn,o.seg,nf(o.n),nf(o.pend),sn(o.ok)]}))}),
+  K3:P=>memoRncAta(P,false),K4:P=>memoRncAta(P,true),
+  K5:P=>({tipo:'pct',okL:'concluídos até o prazo',cols:['Plano','GMUD','Prazo','Concluído em','Situação'],rows:gmudBase(P).map(p=>{const k=okPl(p);return {in:true,ok:k,c:[p.cod,p.occ,dtx(p.fim),dtx(p.concl),k?'Concluído no prazo':p.done?'Concluído fora do prazo':'Atrasado (em aberto)']}})})
+});
+function memoRncAta(P,ext){const m=MEMO.R2(P);m.rows=m.rows.filter((r,i)=>true);
+  const L=S.rnc.filter(r=>cdOk(r.cd)&&noPer(r.emissao,P)&&r.prazo&&ehExt(r)===ext),set=new Set(L.map(r=>r.cod));m.rows=m.rows.filter(r=>set.has(r.c[0]));
+  m.cols=m.cols.concat(['Ocorrência']);const oc=new Map(L.map(r=>[r.cod,r.ocorr]));m.rows.forEach(r=>r.c.push(oc.get(r.c[0])||''));m.okL='tratadas no prazo';return m}
+Object.assign(COMP,{
+  K1:P=>COMP.T1(P),
+  K2:P=>{const L=fornAta(P);return {t:'Fornecedores ativos',it:[{l:'Qualificados',v:L.filter(o=>o.ok).length,c:CV()},{l:'Documentação pendente ou vencida',v:L.filter(o=>!o.ok).length,c:CR()}]}},
+  K3:P=>({t:'Por status no Qualiex',it:topN(contar(S.rnc.filter(r=>cdOk(r.cd)&&noPer(r.emissao,P)&&!ehExt(r)),r=>r.status||'(sem status)'),6)}),
+  K4:P=>({t:'Por status no Qualiex',it:topN(contar(S.rnc.filter(r=>cdOk(r.cd)&&noPer(r.emissao,P)&&ehExt(r)),r=>r.status||'(sem status)'),6)}),
+  K5:P=>({t:'GMUDs do período por status',it:topN(contar(gmudLista(P),o=>o.st),6)})
+});
+function fichaAta(o){
+  const temV=o.v!=null&&o.st!=='nd',ok=o.st==='verde',cor=!temV?'#6B7A93':ok?CV():CR(),gp=temV?gapTxt(o):null,comp=temV?compDe(o):null;
+  const pill=!temV?pSt(o.st==='nd'?'nd':'sem'):'<span class="pill" style="background:'+(ok?STC.verde.bg:STC.vermelho.bg)+';color:'+(ok?STC.verde.tx:STC.vermelho.tx)+'">'+(ok?'✔ Meta atingida':'✖ Meta não atingida')+'</span>';
+  let h='<div class="card ata-c" data-ind="'+o.id+'"><div class="ct"><h2>'+esc(o.n)+'</h2><span class="ctr">'+pill+(MEMO[o.id]&&temV?'<button class="shotb memo-bt" data-a="memo" data-v="'+o.id+'" title="Ver os registros usados no cálculo">🔎 Conferir dados</button>':'')+shotBtns('ATA '+o.id+' '+o.n)+'</span></div>';
+  h+='<div class="ata-top"><div class="ata-k res"><small>Meta alcançada · '+esc(S.R.P.txt)+'</small><b style="color:'+cor+'">'+(temV?fmtV(o,o.v):'—')+'</b><span>'+esc(o.det||'')+'</span></div>'
+    +'<div class="ata-k"><small>Meta da ata</small><b>'+(o.t==='max'?'≥ ':'≤ ')+fmtV(o,o.meta)+'</b><span>'+(gp?'desvio <b style="color:'+gp.c+'">'+gp.t+'</b>':'&nbsp;')+'</span></div>'
+    +'<div class="ata-k ant"><small>Última ata · 1º semestre de 2025</small><b>'+esc(o.antV)+'</b><span>'+esc(o.antD)+'</span></div></div>';
+  if(o.ser&&o.ser.some(v=>v!=null))h+='<div class="ata-mid'+(comp&&comp.it.some(x=>x.v>0)?'':' so')+'"><div><h4 class="ic-h">Evolução mensal · últimos 12 meses</h4>'+colInd(o)+'</div>'+(comp&&comp.it.some(x=>x.v>0)?'<div><h4 class="ic-h">'+esc(comp.t)+' · '+esc(S.R.P.txt)+'</h4>'+donut(comp.it)+'</div>':'')+'</div>';
+  h+='<table class="ata-ft"><tr><th>Descrição KPI</th><td>'+esc(o.n)+'</td><th>Departamento</th><td>'+esc(o.dep)+'</td></tr>'
+    +'<tr><th>Meta</th><td>'+fmtV(o,o.meta)+'</td><th>Meta alcançada</th><td><b style="color:'+cor+'">'+(temV?fmtV(o,o.v):'—')+'</b></td></tr>'
+    +'<tr><th>Obs. resposta</th><td colspan="3" class="ata-obs" contenteditable="true" spellcheck="true" title="Clique para completar ou ajustar o texto antes de copiar">'+esc(o.txt||o.det||'')+'</td></tr>'
+    +'<tr><th>Período</th><td>'+esc(S.R.P.txt)+'</td><th>Como medimos</th><td class="mut">'+esc(o.como)+'</td></tr></table></div>';
+  return h;
+}
+function vAtaRAC(){
+  const R=S.R,A=S.A||[],cm=A.filter(o=>o.v!=null&&o.st!=='nd'),ok=cm.filter(o=>o.st==='verde').length,mes=S.f.mes||'';
+  const s1=JSON.stringify(['1','2','3','4','5','6']),s2=JSON.stringify(['7','8','9','10','11','12']);
+  let h=secT('1','ATA de Análise Crítica · '+esc(R.P.txt),'indicadores da ata '+ATA_DOC+' que saem do Qualiex · metas da própria ata');
+  h+='<div class="sc ata-per"><b>Período da ata:</b>'+[[s1,'1º semestre'],[s2,'2º semestre'],['','Ano inteiro']].map(([v,l])=>'<button data-a="ataper" data-v="'+esc(v)+'" aria-pressed="'+(mes===v)+'">'+l+'</button>').join('')+'<span class="mut">o ano é o do filtro Ano lá em cima</span></div>';
+  h+='<div class="grid g4" id="atakpis">'+kpi(ok===cm.length&&cm.length?'k-ok':'k-venc',nf(ok)+' de '+nf(cm.length),'Metas atingidas','indicadores da ata calculados pelo Qualiex','x','')
+    +A.slice(0,3).map(o=>kpi(o.v==null?'':o.st==='verde'?'k-ok':'k-venc',o.v==null?'—':fmtV(o,o.v),esc(o.n),'meta '+fmtV(o,o.meta),'x','')).join('')+'</div>';
+  h+=cardP('Resumo dos indicadores da ata',esc(R.P.txt),'<div class="tw"><table class="ata-res"><thead><tr><th>Departamento</th><th>Indicador</th><th class="num">Meta</th><th class="num">Meta alcançada</th><th>Situação</th><th>Última ata (1º sem/2025)</th></tr></thead><tbody>'
+    +A.map(o=>{const t=o.v!=null&&o.st!=='nd';return '<tr><td>'+esc(o.dep)+'</td><td><b class="memo-lk" data-a="memo" data-v="'+o.id+'">'+esc(o.n)+'</b></td><td class="num">'+(o.t==='max'?'≥ ':'≤ ')+fmtV(o,o.meta)+'</td><td class="num" style="font-weight:700;color:'+(!t?'#6B7A93':o.st==='verde'?CV():CR())+'">'+(t?fmtV(o,o.v):'—')+'</td><td>'+(!t?'<span class="mut">'+esc(o.det||'sem dado')+'</span>':o.st==='verde'?'<b style="color:'+CV()+'">✔ Atingida</b>':'<b style="color:'+CR()+'">✖ Não atingida</b>')+'</td><td class="mut">'+esc(o.antV)+'</td></tr>'}).join('')+'</tbody></table></div>','Resumo dos indicadores da ata','','margin:14px 0');
+  h+='<div class="ata-g">'+A.map(fichaAta).join('')+'</div>';
+  h+=cardP('Indicadores da ata que não vêm do Qualiex','resultado registrado na última ata · cada área traz o número do semestre',
+    '<div class="tw"><table><thead><tr><th>Departamento</th><th>Indicador</th><th class="num">Meta da ata</th><th class="num">Última ata (1º sem/2025)</th></tr></thead><tbody>'+ATA_FORA.map(r=>'<tr><td>'+esc(r[0])+'</td><td><b>'+esc(r[1])+'</b></td><td class="num">'+esc(r[2])+'</td><td class="num">'+esc(r[3])+'</td></tr>').join('')+'</tbody></table></div>','Indicadores da ata fora do Qualiex','','margin-top:14px');
+  h+='<p class="note">Metas copiadas da ata '+ATA_DOC+' (reunião de 31/07/2025). Na ata, RNC, Extravio e GMUD têm meta “100” sem dizer a régua: aqui a régua é “% tratadas no prazo”, explicada em cada quadro. O texto “Obs. resposta” é montado com os números do Qualiex e pode ser editado antes de copiar (a edição some ao trocar de filtro).</p>';
+  return h;
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a="ataper"]');if(!b)return;e.preventDefault();S.f.mes=b.dataset.v;calc();render()});
+
 const ATA=[
   ['Entrada','Status de ações anteriores','Resultado das decisões da última análise crítica',['J1','J2','J3','A3','G6']],
   ['Entrada','Mudanças no contexto','Alterações externas e internas relevantes ao SGI',['G1','G5','G7','G2','G3','D4']],
@@ -1538,7 +1668,7 @@ function vAta(){
 }
 function vMetas(){
   const R=S.R;
-  let h=secT('3','Metas e regras','todos os indicadores do PPT · como calculamos · situação do dado');
+  let h=secT('4','Metas e regras','todos os indicadores do PPT · como calculamos · situação do dado');
   const c={ok:0,est:0,sem:0};S.R.R.forEach(i=>c[i.dado]++);
   h+='<div class="grid g2b">'+kpi('k-ok',nf(c.ok),'Calculados','com dado direto do Qualiex','x','')+kpi('k-v30',nf(c.est),'Estimados','calculados com o dado mais próximo','x','')+'</div>';
   const ed=!!S.edm,podeGravar=!!biPortal()&&METAS_PODE;
@@ -1564,7 +1694,7 @@ function render(){
   $('farol').innerHTML=t?['vermelho','amarelo','verde'].map(k=>c[k]?'<i title="'+STC[k].l+': '+c[k]+'" style="width:'+c[k]/t*100+'%;background:'+STC[k].c+'"></i>':'').join(''):'';
   let h=S.erro?'<div class="err">'+esc(S.erro)+'</div>':'';
   if(S.mode==='demo') h+='<div class="demo-b"><b>Dados de exemplo.</b> As fontes não puderam ser lidas, então o painel mostra dados fictícios só para exibir o layout. Confira os endereços em CONFIG.FONTES.</div>';
-  h+= S.tab==='painel'? vPainel() :  S.tab==='metas'? vMetas() : vGeral();
+  h+= S.tab==='ata'? vAtaRAC() : S.tab==='painel'? vPainel() :  S.tab==='metas'? vMetas() : vGeral();
   $('main').innerHTML=h;
 }
 function montarFiltros(){
