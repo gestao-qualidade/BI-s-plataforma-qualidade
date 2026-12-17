@@ -594,6 +594,9 @@ body.memo-on{overflow:hidden}
 .shot-mode .ata-obs{background:none!important;box-shadow:none!important}
 .ata-res td,.ata-res th{font-size:13px}
 @media (max-width:1100px){.ata-top,.ata-mid{grid-template-columns:minmax(0,1fr)}}
+
+.fb input[type=month]{font:inherit;font-size:13.5px;border:1px solid #CBD7EE;border-radius:99px;padding:6px 12px;background:#fff;color:var(--navy);min-width:150px}
+.fb input[type=month]:focus{outline:2px solid var(--royal);outline-offset:1px}
 </style>
 </head>
 <body>
@@ -611,19 +614,16 @@ body.memo-on{overflow:hidden}
   </div>
   <nav role="tablist" aria-label="Seções">
     <button role="tab" data-a="tab" data-v="ata" aria-selected="true">1 · ATA de Análise Crítica</button>
-    <button role="tab" data-a="tab" data-v="geral" aria-selected="false">2 · Visão executiva</button>
-    <button role="tab" data-a="tab" data-v="painel" aria-selected="false">3 · Indicadores por painel</button>
-    <button role="tab" data-a="tab" data-v="metas" aria-selected="false">4 · Metas e regras</button>
+    <button role="tab" data-a="tab" data-v="metas" aria-selected="false">2 · Metas e regras</button>
   </nav>
   <div class="farol" id="farol" aria-hidden="true"></div>
 </header>
 
 <div class="fb" id="fb">
   <div class="fbi">
-    <span class="fl">Ano <select id="fAno" data-f="ano"></select></span>
-    <span class="fl">Mês <select id="fMes" data-f="mes"><option value="">Ano inteiro</option><option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option><option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option><option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option><option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option></select></span>
+    <span class="fl">De <input type="month" id="fDe" data-f="de" aria-label="Mês e ano inicial"></span>
+    <span class="fl">Até <input type="month" id="fAte" data-f="ate" aria-label="Mês e ano final"></span>
     <span class="fl">CD (galpão) <select id="fCd" data-f="cd"><option value="">Todos</option></select></span>
-    <span class="fl">Situação <select id="fSt" data-f="st"><option value="">Todas</option><option value="verde">No alvo</option><option value="amarelo">Em alerta</option><option value="vermelho">Fora da tolerância</option><option value="sem">Sem dado</option></select></span>
     <div class="chips" id="chips"></div>
     <button class="btn sec" data-a="clear" style="margin-left:auto">Limpar filtros</button>
   </div>
@@ -709,7 +709,7 @@ function bate(fv,v){if(fv==null||fv==='')return true;const l=lista(fv);return l?
 const media=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
 
 /* ============================ ESTADO ============================ */
-const S={tab:'ata',bloco:'rnc',f:{ano:String(new Date().getFullYear()),mes:'',cd:'',st:''},mode:'',erro:'',busy:false,
+const S={tab:'ata',bloco:'rnc',f:{de:String(new Date().getFullYear())+'-01',ate:String(new Date().getFullYear())+'-12',cd:'',st:''},mode:'',erro:'',busy:false,
   fontes:{},rk:[],galp:[],rnc:[],rpl:[],aud:[],apl:[],pop:[],docs:[],docsInfo:'',tr:[],ef:[],gm:[],gpl:[],jira:[],R:null};
 Object.keys(CONFIG.FONTES).forEach(k=>S.fontes[k]={st:'',n:0,info:'',msg:''});
 
@@ -950,12 +950,12 @@ const DADO={ok:'Calculado',est:'Estimado',sem:'Sem dado no Qualiex'};
 
 /* ============================ CÁLCULO ============================ */
 function periodo(){
-  const vals=k=>{const l=lista(S.f[k]);return (l||(S.f[k]?[S.f[k]]:[])).map(Number).filter(Boolean)};
-  let A=vals('ano');if(!A.length)A=[HOJE.getFullYear()];A.sort((a,b)=>a-b);const M=vals('mes').sort((a,b)=>a-b);
-  const y=A[A.length-1],m=M.length?M[M.length-1]:0,As=new Set(A),Ms=new Set(M);
-  const ini=new Date(A[0],M.length?M[0]-1:0,1),fim=M.length?new Date(y,m,0):new Date(y,11,31);
-  const sem=M.join()==='1,2,3,4,5,6'?'1º semestre':M.join()==='7,8,9,10,11,12'?'2º semestre':'';const txt=(M.length?(sem||(M.length===1?MESL[M[0]-1]:M.map(x=>MESN[x-1]).join(', ')))+' de ':'')+(A.length>2?A[0]+' a '+y:A.join(' e '))+(!M.length&&A.length===1&&y===HOJE.getFullYear()?' (até hoje)':'');
-  return {ini,fim,txt,y,m,ok:d=>As.has(d.getFullYear())&&(!M.length||Ms.has(d.getMonth()+1))};
+  const pm=v=>{const m=/^(\d{4})-(\d{2})$/.exec(v||'');return m?[+m[1],+m[2]]:null},y0=HOJE.getFullYear();
+  let a=pm(S.f.de)||[y0,1],b=pm(S.f.ate)||[y0,12];if(a[0]*12+a[1]>b[0]*12+b[1]){const t=a;a=b;b=t}
+  const ini=new Date(a[0],a[1]-1,1),fim=new Date(b[0],b[1],0),mm=x=>MESN[x[1]-1]+'/'+x[0],um=a[0]===b[0];
+  const txt=um&&a[1]===1&&b[1]===6?'1º semestre de '+a[0]:um&&a[1]===7&&b[1]===12?'2º semestre de '+a[0]:um&&a[1]===1&&b[1]===12?a[0]+(a[0]===y0?' (até hoje)':''):um&&a[1]===b[1]?MESL[a[1]-1]+' de '+a[0]:mm(a)+' a '+mm(b);
+  const lim=b[0]*12+b[1]>y0*12+HOJE.getMonth()+1?[y0,HOJE.getMonth()+1]:b;
+  return {ini,fim,txt,y:lim[0],m:lim[1],de:a,ate:b};
 }
 function meses12(P){const o=[],ref=P.m?new Date(P.y,P.m-1,1):new Date(Math.min(new Date(P.y,11,1).getTime(),new Date(HOJE.getFullYear(),HOJE.getMonth(),1).getTime()));for(let i=11;i>=0;i--){const d=new Date(ref.getFullYear(),ref.getMonth()-i,1);o.push({k:mkD(d),ini:d,fim:new Date(d.getFullYear(),d.getMonth()+1,0)})}return o}
 function fonteOk(i){const b=BLOCOS.find(x=>x.k===i.b),fk=i.fonte||(b&&b.fonte);if(!fk)return false;const f=S.fontes[fk];return f&&(f.st==='ok'||f.st==='demo')}
@@ -1629,21 +1629,19 @@ function fichaAta(o){
   return h;
 }
 function vAtaRAC(){
-  const R=S.R,A=S.A||[],cm=A.filter(o=>o.v!=null&&o.st!=='nd'),ok=cm.filter(o=>o.st==='verde').length,mes=S.f.mes||'';
-  const s1=JSON.stringify(['1','2','3','4','5','6']),s2=JSON.stringify(['7','8','9','10','11','12']);
+  const R=S.R,A=S.A||[],cm=A.filter(o=>o.v!=null&&o.st!=='nd'),ok=cm.filter(o=>o.st==='verde').length,yy=(S.f.ate||String(HOJE.getFullYear())).slice(0,4),cur=(S.f.de||'')+'|'+(S.f.ate||'');
+  const s1=yy+'-01|'+yy+'-06',s2=yy+'-07|'+yy+'-12',an=yy+'-01|'+yy+'-12';
   let h=secT('1','ATA de Análise Crítica · '+esc(R.P.txt),'indicadores da ata '+ATA_DOC+' que saem do Qualiex · metas da própria ata');
-  h+='<div class="sc ata-per"><b>Período da ata:</b>'+[[s1,'1º semestre'],[s2,'2º semestre'],['','Ano inteiro']].map(([v,l])=>'<button data-a="ataper" data-v="'+esc(v)+'" aria-pressed="'+(mes===v)+'">'+l+'</button>').join('')+'<span class="mut">o ano é o do filtro Ano lá em cima</span></div>';
+  h+='<div class="sc ata-per"><b>Período da ata:</b>'+[[s1,'1º semestre de '+yy],[s2,'2º semestre de '+yy],[an,'Ano '+yy]].map(([v,l])=>'<button data-a="ataper" data-v="'+esc(v)+'" aria-pressed="'+(cur===v)+'">'+l+'</button>').join('')+'<span class="mut">atalhos · ou escolha De e Até lá em cima</span></div>';
   h+='<div class="grid g4" id="atakpis">'+kpi(ok===cm.length&&cm.length?'k-ok':'k-venc',nf(ok)+' de '+nf(cm.length),'Metas atingidas','indicadores da ata calculados pelo Qualiex','x','')
     +A.slice(0,3).map(o=>kpi(o.v==null?'':o.st==='verde'?'k-ok':'k-venc',o.v==null?'—':fmtV(o,o.v),esc(o.n),'meta '+fmtV(o,o.meta),'x','')).join('')+'</div>';
   h+=cardP('Resumo dos indicadores da ata',esc(R.P.txt),'<div class="tw"><table class="ata-res"><thead><tr><th>Departamento</th><th>Indicador</th><th class="num">Meta</th><th class="num">Meta alcançada</th><th>Situação</th><th>Última ata (1º sem/2025)</th></tr></thead><tbody>'
     +A.map(o=>{const t=o.v!=null&&o.st!=='nd';return '<tr><td>'+esc(o.dep)+'</td><td><b class="memo-lk" data-a="memo" data-v="'+o.id+'">'+esc(o.n)+'</b></td><td class="num">'+(o.t==='max'?'≥ ':'≤ ')+fmtV(o,o.meta)+'</td><td class="num" style="font-weight:700;color:'+(!t?'#6B7A93':o.st==='verde'?CV():CR())+'">'+(t?fmtV(o,o.v):'—')+'</td><td>'+(!t?'<span class="mut">'+esc(o.det||'sem dado')+'</span>':o.st==='verde'?'<b style="color:'+CV()+'">✔ Atingida</b>':'<b style="color:'+CR()+'">✖ Não atingida</b>')+'</td><td class="mut">'+esc(o.antV)+'</td></tr>'}).join('')+'</tbody></table></div>','Resumo dos indicadores da ata','','margin:14px 0');
   h+='<div class="ata-g">'+A.map(fichaAta).join('')+'</div>';
-  h+=cardP('Indicadores da ata que não vêm do Qualiex','resultado registrado na última ata · cada área traz o número do semestre',
-    '<div class="tw"><table><thead><tr><th>Departamento</th><th>Indicador</th><th class="num">Meta da ata</th><th class="num">Última ata (1º sem/2025)</th></tr></thead><tbody>'+ATA_FORA.map(r=>'<tr><td>'+esc(r[0])+'</td><td><b>'+esc(r[1])+'</b></td><td class="num">'+esc(r[2])+'</td><td class="num">'+esc(r[3])+'</td></tr>').join('')+'</tbody></table></div>','Indicadores da ata fora do Qualiex','','margin-top:14px');
   h+='<p class="note">Metas copiadas da ata '+ATA_DOC+' (reunião de 31/07/2025). Na ata, RNC, Extravio e GMUD têm meta “100” sem dizer a régua: aqui a régua é “% tratadas no prazo”, explicada em cada quadro. O texto “Obs. resposta” é montado com os números do Qualiex e pode ser editado antes de copiar (a edição some ao trocar de filtro).</p>';
   return h;
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a="ataper"]');if(!b)return;e.preventDefault();S.f.mes=b.dataset.v;calc();render()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a="ataper"]');if(!b)return;e.preventDefault();const v=b.dataset.v.split('|');S.f.de=v[0];S.f.ate=v[1];calc();montarFiltros();render()});
 
 const ATA=[
   ['Entrada','Status de ações anteriores','Resultado das decisões da última análise crítica',['J1','J2','J3','A3','G6']],
@@ -1668,7 +1666,7 @@ function vAta(){
 }
 function vMetas(){
   const R=S.R;
-  let h=secT('4','Metas e regras','todos os indicadores do PPT · como calculamos · situação do dado');
+  let h=secT('2','Metas e regras','todos os indicadores do PPT · como calculamos · situação do dado');
   const c={ok:0,est:0,sem:0};S.R.R.forEach(i=>c[i.dado]++);
   h+='<div class="grid g2b">'+kpi('k-ok',nf(c.ok),'Calculados','com dado direto do Qualiex','x','')+kpi('k-v30',nf(c.est),'Estimados','calculados com o dado mais próximo','x','')+'</div>';
   const ed=!!S.edm,podeGravar=!!biPortal()&&METAS_PODE;
@@ -1694,17 +1692,16 @@ function render(){
   $('farol').innerHTML=t?['vermelho','amarelo','verde'].map(k=>c[k]?'<i title="'+STC[k].l+': '+c[k]+'" style="width:'+c[k]/t*100+'%;background:'+STC[k].c+'"></i>':'').join(''):'';
   let h=S.erro?'<div class="err">'+esc(S.erro)+'</div>':'';
   if(S.mode==='demo') h+='<div class="demo-b"><b>Dados de exemplo.</b> As fontes não puderam ser lidas, então o painel mostra dados fictícios só para exibir o layout. Confira os endereços em CONFIG.FONTES.</div>';
-  h+= S.tab==='ata'? vAtaRAC() : S.tab==='painel'? vPainel() :  S.tab==='metas'? vMetas() : vGeral();
+  h+= S.tab==='metas'? vMetas() : vAtaRAC();
   $('main').innerHTML=h;
 }
 function montarFiltros(){
   const anos=new Set([HOJE.getFullYear()]);S.rnc.forEach(r=>anos.add(r.emissao.getFullYear()));S.aud.forEach(a=>anos.add(a.dt.getFullYear()));
   const A=[...anos].filter(y=>y>2000&&y<=HOJE.getFullYear()+1).sort((a,b)=>b-a);
-  $('fAno').innerHTML='<option value="">Ano atual</option>'+A.map(y=>'<option value="'+y+'">'+y+'</option>').join('');$('fAno').value=lista(S.f.ano)?'':(S.f.ano||'');
-  $('fMes').value=lista(S.f.mes)?'':(S.f.mes||'');
+  const mn=A.length?A[A.length-1]+'-01':'',mx=(HOJE.getFullYear()+1)+'-12';['fDe','fAte'].forEach(id=>{const e=$(id);if(!e)return;e.min=mn;e.max=mx});$('fDe').value=S.f.de||'';$('fAte').value=S.f.ate||'';
   const cds=[...new Set(S.rnc.map(r=>r.cd).concat(S.aud.map(a=>a.gp)).concat(S.galp.map(g=>g.cd)).map(c=>String(c).trim().toUpperCase()))].filter(Boolean).sort();
   $('fCd').innerHTML='<option value="">Todos</option>'+cds.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');$('fCd').value=lista(S.f.cd)?'':(S.f.cd||'');
-  $('fSt').value=lista(S.f.st)?'':(S.f.st||'');
+  if($('fSt'))$('fSt').value=lista(S.f.st)?'':(S.f.st||'');
   if(window.cbxVarrer)cbxVarrer();
 }
 
@@ -1818,16 +1815,16 @@ document.addEventListener('click',e=>{
   if(a==='edmetas'){S.edm=!S.edm;render();return}
   if(a==='salvarmetas'){salvarMetas();return}
   if(a==='tab'){S.tab=v;render();window.scrollTo(0,0);return}
-  if(a==='clear'){S.f={ano:String(HOJE.getFullYear()),mes:'',cd:'',st:''};calc();montarFiltros();render();return}
+  if(a==='clear'){S.f={de:HOJE.getFullYear()+'-01',ate:HOJE.getFullYear()+'-12',cd:'',st:''};calc();montarFiltros();render();return}
   if(a==='bloco'){S.bloco=v;S.tab='painel';render();window.scrollTo(0,0);return}
   if(a==='ind'){const i=IND.find(x=>x.id===v);if(i){S.bloco=i.b;S.tab='painel';render();window.scrollTo(0,0)}return}
   if(a==='st'){S.f.st=v;montarFiltros();render();return}
 });
-document.getElementById('fb').addEventListener('change',e=>{const k=e.target.dataset.f;if(!k)return;S.f[k]=e.target.value;if(k!=='st')calc();render()});
+document.getElementById('fb').addEventListener('change',e=>{const k=e.target.dataset.f;if(!k)return;S.f[k]=e.target.value;if((k==='de'||k==='ate')&&!e.target.value){const y=HOJE.getFullYear();S.f[k]=y+(k==='de'?'-01':'-12');e.target.value=S.f[k]}if(S.f.de&&S.f.ate&&S.f.de>S.f.ate){const t=S.f.de;S.f.de=S.f.ate;S.f.ate=t;$('fDe').value=S.f.de;$('fAte').value=S.f.ate}if(k!=='st')calc();render()});
 carregar();
 if(CONFIG.REFRESH_MIN>0) setInterval(()=>{if(S.mode==='api'&&!S.busy&&!document.hidden)carregar()},CONFIG.REFRESH_MIN*60000);
 
-function tvFiltros(){const f=S.f;return !!(f.mes||f.cd||f.st||String(f.ano)!==String(new Date().getFullYear()))}
+function tvFiltros(){const f=S.f,y=new Date().getFullYear();return !!(f.cd||f.st||f.de!==y+'-01'||f.ate!==y+'-12')}
 function vTV(){
   const head=tvHead('Saúde do SGI · '+(S.R?S.R.P.txt:'')+' · <span style="color:#7FE0C9">● na meta</span> · <span style="color:#FFD36B">● atenção</span> · <span style="color:#FF9DB0">● fora da meta</span> · <span style="color:#9EC1FF">● só acompanhamento</span>',tvFiltros());
   if(!S.R) return '<div class="tvw tv2">'+head+'<div class="tvvazio">Lendo as fontes de dados…</div></div>';
