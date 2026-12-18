@@ -857,17 +857,19 @@ function lerAud(d){
   const iLoc=achaCol(ta,['Item pertence à','Local (item pertence à)','Local (item pertence a)','Item pertence a'],[['pertence'],['local','item']]),
     iTit=achaCol(ta,['Título do item','Titulo do item'],[['titulo','item'],['pergunta'],['descricao','item']]),
     iNor=achaCol(ta,['Norma do item','Norma'],[['norma','item'],['norma']]),
-    iSt=achaCol(ta,['Status da resposta do item','Status da resposta','Status do item'],[['status','resposta'],['status','item']]),iRs=achaCol(ta,['Resposta do item'],[['resposta','item']]);
+    iSt=achaCol(ta,['Status da resposta do item','Status da resposta','Status do item'],[['status','resposta'],['status','item']]),iRs=achaCol(ta,['Resposta do item'],[['resposta','item']]),iAud=achaCol(ta,['Auditor líder','Auditor lider','Auditor'],[['auditor','lider'],['auditor']]);
   S.audCols=(ta.cols||[]).slice();S.audColOk={loc:iLoc>=0?ta.cols[iLoc]:'',tit:iTit>=0?ta.cols[iTit]:'',nor:iNor>=0?ta.cols[iNor]:'',st:iSt>=0?ta.cols[iSt]:'',rs:iRs>=0?ta.cols[iRs]:''};
   S.aud=(d.auditorias&&d.auditorias.rows||[]).map(r=>({gp:str(g(r,'Galpão')).toUpperCase()||'OUTROS',cod:str(g(r,'Código da auditoria')),dt:pdata(g(r,'Data de início da auditoria')),
-    status:str(g(r,'Status da auditoria')),local:(iLoc>=0?str(r[iLoc]):'')||(iNor>=0?str(r[iNor]):''),pert:iLoc>=0?str(r[iLoc]):'',norma:iNor>=0?str(r[iNor]):'',tit:iTit>=0?str(r[iTit]):'',stR:iSt>=0?str(r[iSt]):'',resp:iRs>=0?str(r[iRs]):'',c:classeAud((iSt>=0?str(r[iSt]):'')||(iRs>=0?str(r[iRs]):'')),w:numv(g(r,'Peso do item'))||1})).filter(o=>o.cod&&o.dt);
-  const ag=new Map();S.aud.forEach(a=>ag.set(a.cod,a.gp));
+    status:str(g(r,'Status da auditoria')),local:(iLoc>=0?str(r[iLoc]):'')||(iNor>=0?str(r[iNor]):''),pert:iLoc>=0?str(r[iLoc]):'',norma:iNor>=0?str(r[iNor]):'',tit:iTit>=0?str(r[iTit]):'',aut:iAud>=0?str(r[iAud]):'',stR:iSt>=0?str(r[iSt]):'',resp:iRs>=0?str(r[iRs]):'',c:classeAud((iSt>=0?str(r[iSt]):'')||(iRs>=0?str(r[iRs]):'')),w:numv(g(r,'Peso do item'))||1})).filter(o=>o.cod&&o.dt);
+  const ag=new Map(),aa=new Map();S.aud.forEach(a=>{ag.set(a.cod,a.gp);if(a.aut&&!aa.has(a.cod))aa.set(a.cod,a.aut)});S.audAutor=aa;
   const iDs=achaCol(d.planos||{},['Descrição da ação','Descrição','O que?','O que será feito?','O que será feito? (What?)','Nome','Título'],[['o que'],['what'],['descricao'],['nome'],['titulo']]);
+  const tpl=d.planos||{},iEm=achaCol(tpl,['Data de emissão','Data de criação','Data de cadastro','Criado em','Data de início'],[['emiss'],['cria'],['cadastr'],['inicio']]),iCo=achaCol(tpl,['Concluída em','Concluído em','Data de conclusão'],[['conclu']]);
   S.apl=(d.planos&&d.planos.rows||[]).map(r=>{const st=norm(gp(r,'Status')),fim=pdata(gp(r,'Data de término'));
-    const p={cod:str(gp(r,'Código')),fim,done:st==='concluido',ina:st==='suspenso'||st==='cancelado',aud:str(gp(r,'Código da Auditoria')),resp:str(gp(r,'Responsável pela ação (Quem?)')),desc:iDs>=0?str(r[iDs]):''};
+    const p={cod:str(gp(r,'Código')),fim,done:st==='concluido',ina:st==='suspenso'||st==='cancelado',aud:str(gp(r,'Código da Auditoria')),resp:str(gp(r,'Responsável pela ação (Quem?)')),desc:iDs>=0?str(r[iDs]):'',emi:iEm>=0?pdata(r[iEm]):null,concl:iCo>=0?pdata(r[iCo]):null};
     p.gp=ag.get(p.aud)||'OUTROS';p.atr=!p.done&&!p.ina&&!!fim&&fim<HOJE;return p}).filter(p=>p.cod);
   /* relatório 00-0033 (aba Auditorias (resumo)): programa oficial */
-  const tr=d.resumo||{}, gr=leitor(tr);S.audRes=(tr.rows||[]).map(r=>({cod:str(gr(r,'code')),nome:str(gr(r,'name')),ini:pdata(gr(r,'start_date')),st:+str(gr(r,'id_status'))||0})).filter(o=>o.cod&&o.ini);
+  const tr=d.resumo||{}, gr=leitor(tr),iRA=achaCol(tr,['Auditor líder','leader','lead_auditor','auditor','leader_name'],[['auditor'],['leader'],['lider']]);S.audRes=(tr.rows||[]).map(r=>({cod:str(gr(r,'code')),nome:str(gr(r,'name')),ini:pdata(gr(r,'start_date')),st:+str(gr(r,'id_status'))||0,aut:iRA>=0?str(r[iRA]):''})).filter(o=>o.cod&&o.ini);
+  S.audRes.forEach(o=>{if(!o.aut)o.aut=aa.get(o.cod)||''});
   S.audRes.forEach(o=>{o.gp=ag.get(o.cod)||(/SANCA/i.test(o.nome)?'SANCA':/MATRIZ|841/i.test(o.nome)?'MATRIZ':/FILIAL|878/i.test(o.nome)?'FILIAL':/HEINEKEN/i.test(o.nome)?'HEINEKEN':'OUTROS')});
   if(S.audRes.length){const i=IND.find(x=>x.id==='A1');if(i){i.dado='ok';i.como='Auditorias concluídas ÷ auditorias programadas (não canceladas) com data de início no período, até hoje. Status oficial do Qualiex (relatório 00-0033).'}}
   return S.aud.length;
@@ -2023,31 +2025,39 @@ function aiPlanos(cod){const R=aiRncs(cod);
   const n=norm(cod);return S.apl.filter(p=>norm(p.aud)===n&&!p.ina&&cdOk(p.gp))}
 const aiPlOrig=cod=>{const R=aiRncs(cod);return R.length?'RNC '+R.join(', '):'planos da própria auditoria no Qualiex'};
 /* inspeções internas = todas as auditorias internas do Qualiex, menos as auditorias internas gerais cadastradas */
-function inspItens(P){const X=aiSet();return S.aud.filter(a=>!X.has(norm(a.cod))&&cdOk(a.gp)&&noPer(a.dt,P))}
+/* Inspeção interna: só auditores e galpões abaixo; plano de ação em dia = concluído em até INSP_PRAZO_DIAS após a emissão */
+const INSP_AUDITORES=['rafael','andreia'],INSP_GALPOES=['matriz','sanca'],INSP_PRAZO_DIAS=30;
+const inspAut=n=>{const x=norm(n);return INSP_AUDITORES.some(a=>x.indexOf(a)>=0)},inspGp=g=>{const x=norm(g);return INSP_GALPOES.some(a=>x.indexOf(a)>=0)};
+const inspCod=cod=>{const a=(S.audAutor&&S.audAutor.get(cod))||'';return inspAut(a)};
+function inspItens(P){const X=aiSet();return S.aud.filter(a=>!X.has(norm(a.cod))&&inspAut(a.aut)&&inspGp(a.gp)&&cdOk(a.gp)&&noPer(a.dt,P))}
 function inspProg(P){const X=aiSet();
-  if(S.audRes&&S.audRes.length)return S.audRes.filter(a=>!X.has(norm(a.cod))&&a.st!==5&&cdOk(a.gp)&&noPer(a.ini,P)&&a.ini<=HOJE)
+  if(S.audRes&&S.audRes.length)return S.audRes.filter(a=>!X.has(norm(a.cod))&&a.st!==5&&inspAut(a.aut)&&inspGp(a.gp)&&cdOk(a.gp)&&noPer(a.ini,P)&&a.ini<=HOJE)
     .map(a=>({cod:a.cod,nome:a.nome,gp:a.gp,ini:a.ini,ok:a.st===4,st:ST_AUD[a.st]||String(a.st)}));
-  const m=new Map();S.aud.forEach(a=>{if(X.has(norm(a.cod))||!cdOk(a.gp)||!noPer(a.dt,P)||a.dt>HOJE)return;m.set(a.cod,a)});
+  const m=new Map();S.aud.forEach(a=>{if(X.has(norm(a.cod))||!inspAut(a.aut)||!inspGp(a.gp)||!cdOk(a.gp)||!noPer(a.dt,P)||a.dt>HOJE)return;m.set(a.cod,a)});
   return [...m.values()].map(a=>({cod:a.cod,nome:'',gp:a.gp,ini:a.dt,ok:/conclu|finaliz|encerr|realiz/.test(norm(a.status)),st:a.status}))}
-function inspPlanos(P){const X=aiSet();return S.apl.filter(p=>!X.has(norm(p.aud))&&!p.ina&&cdOk(p.gp)&&((p.fim&&noPer(p.fim,P))||(!p.done&&p.fim&&p.fim<=P.fim)))}
+function inspPlanos(P){const X=aiSet();
+  return S.apl.filter(p=>!X.has(norm(p.aud))&&!p.ina&&inspCod(p.aud)&&inspGp(p.gp)&&cdOk(p.gp)).map(p=>{
+    if(!p.emi)return Object.assign({},p,{base:'término'});
+    const pz=new Date(p.emi.getTime()+INSP_PRAZO_DIAS*DIA),atr=p.done?(!!p.concl&&p.concl>pz):HOJE>pz;
+    return Object.assign({},p,{fim:pz,atr,base:'emissão'})}).filter(p=>p.base==='emissão'?noPer(p.emi,P):((p.fim&&noPer(p.fim,P))||(!p.done&&p.fim&&p.fim<=P.fim)))}
 function confDe(l){const a=l.filter(avaliado);return a.length?a.reduce((s,x)=>s+ptsAud(x),0)/a.length:null}
 
 ATA_IND.push(
   {id:'K8',b:'aud',cd:true,dep:'Qualidade · Inspeções internas',n:'Inspeções internas realizadas',u:'%',t:'max',meta:100,
     antV:'—',antD:'indicador novo · não estava na ata de 31/07/2025',
-    como:'Inspeções internas concluídas ÷ inspeções programadas no período (até hoje, sem as canceladas). As auditorias internas gerais cadastradas na aba Auditoria interna não entram aqui.',
+    como:'Inspeções internas concluídas ÷ inspeções programadas no período (até hoje, sem as canceladas). Só as inspeções do Rafael e da Andreia (Auditor líder) nos galpões Matriz e Sanca. As auditorias internas gerais cadastradas na aba Auditoria interna não entram aqui.',
     f:P=>{const l=inspProg(P);if(!l.length)return null;const r=l.filter(a=>a.ok).length;
       return {v:r/l.length*100,det:nf(r)+' de '+nf(l.length)+' inspeções concluídas',txt:'Inspeções internas programadas no período: '+nf(l.length)+', sendo '+nf(r)+' concluídas e '+nf(l.length-r)+' ainda não concluídas.'}}},
   {id:'K9',b:'aud',cd:true,dep:'Qualidade · Inspeções internas',n:'Conformidade das inspeções internas',u:'%',t:'max',meta:90,
     antV:'—',antD:'indicador novo · não estava na ata de 31/07/2025',
-    como:'Pelo Resposta do item: (itens conformes + oportunidades de melhoria) ÷ itens avaliados (conformes, oportunidades de melhoria e não conformes) nas inspeções do período. "Não se aplica" não entra na conta.',
+    como:'Pelo Resposta do item: (itens conformes + oportunidades de melhoria) ÷ itens avaliados (conformes, oportunidades de melhoria e não conformes) nas inspeções do período do Rafael e da Andreia nos galpões Matriz e Sanca. "Não se aplica" não entra na conta.',
     f:P=>{const l=inspItens(P),a=l.filter(avaliado);if(!a.length)return null;const nok=a.filter(x=>x.c==='nok').length,ni=new Set(l.map(x=>x.cod)).size;
       return {v:confDe(a),det:nf(a.length)+' itens avaliados · '+nf(nok)+' não conformes',txt:'Inspeções internas no período: '+nf(ni)+', com '+nf(a.length)+' itens avaliados, '+nf(a.filter(x=>x.c==='ok').length)+' conformes, '+nf(a.filter(x=>x.c==='om').length)+' oportunidades de melhoria e '+nf(nok)+' não conformes.'}}},
   {id:'K10',b:'aud',cd:true,dep:'Qualidade · Inspeções internas',n:'Planos de ação das inspeções em dia',u:'%',t:'max',meta:100,
     antV:'—',antD:'indicador novo · não estava na ata de 31/07/2025',
-    como:'Planos de ação das inspeções com prazo no período (ou ainda abertos com prazo vencido) que não estão atrasados ÷ total desses planos.',
+    como:'Planos de ação emitidos no período nas inspeções do Rafael e da Andreia (Matriz e Sanca). Em dia = concluído em até 1 mês (30 dias) depois da emissão do plano, ou ainda aberto dentro desse mês. Planos em dia ÷ total de planos.',
     f:P=>{const l=inspPlanos(P);if(!l.length)return null;const a=l.filter(p=>p.atr).length;
-      return {v:(l.length-a)/l.length*100,det:nf(a)+' atrasados de '+nf(l.length),txt:'Planos de ação das inspeções internas no período: '+nf(l.length)+', sendo '+nf(l.filter(p=>p.done).length)+' concluídos, '+nf(l.length-a-l.filter(p=>p.done).length)+' em andamento no prazo e '+nf(a)+' atrasados.'}}},
+      const c=n=>l.filter(p=>sitPl(p)===n).length;return {v:(l.length-a)/l.length*100,det:nf(l.length-a)+' em dia de '+nf(l.length),txt:'Planos de ação emitidos no período nas inspeções internas: '+nf(l.length)+'. Concluídos em até 30 dias: '+nf(c('Concluído no prazo'))+'; em andamento dentro do prazo: '+nf(c('Em andamento no prazo'))+'; concluídos fora do prazo: '+nf(c('Concluído fora do prazo'))+'; atrasados: '+nf(c('Atrasado'))+'.'}}},
   {id:'K11',b:'aud',cd:true,semSer:true,dep:'Qualidade · Auditoria interna',n:'Conformidade da auditoria interna',u:'%',t:'max',meta:90,
     antV:'—',antD:'indicador novo · não estava na ata de 31/07/2025',
     como:'Na auditoria interna geral cadastrada: pelo Resposta do item, (itens conformes + oportunidades de melhoria) ÷ itens avaliados (conformes, oportunidades de melhoria e não conformes), em todos os locais (Norma do item). "Não se aplica" não entra na conta.',
@@ -2064,8 +2074,9 @@ ATA_IND.push(
       return {v:(l.length-a)/l.length*100,perTxt:pt,det:nf(a)+' atrasados de '+nf(l.length),txt:'Planos de ação da auditoria interna '+x.cod+' ('+aiPlOrig(x.cod)+'): '+nf(l.length)+', sendo '+nf(d)+' concluídos, '+nf(l.length-a-d)+' em andamento no prazo e '+nf(a)+' atrasados.'}}}
 );
 ['K8','K9','K10','K11','K12'].forEach(k=>{const i=ATA_IND.find(x=>x.id===k);if(!METAS[k])METAS[k]=[i.meta,i.meta]});
-const memoPl=l=>({tipo:'pct',okL:'em dia (não atrasados)',cols:['Plano','Descrição do plano','Auditoria / RNC','Galpão','Prazo','Situação','Responsável'],
-  rows:l.map(p=>({in:true,ok:!p.atr,c:[p.cod,p.desc||'',p.aud,p.gp,dtx(p.fim),p.done?'Concluído':p.atr?'Atrasado':'Em andamento no prazo',p.resp]}))});
+const memoPl=l=>({tipo:'pct',okL:'em dia (não atrasados)',cols:['Plano','Descrição do plano','Auditoria / RNC','Galpão','Prazo (emissão + 30 dias, nas inspeções)','Situação','Responsável'],
+  rows:l.map(p=>({in:true,ok:!p.atr,c:[p.cod,p.desc||'',p.aud,p.gp,dtx(p.fim),sitPl(p),p.resp]}))});
+const sitPl=p=>p.done?(p.atr?'Concluído fora do prazo':'Concluído no prazo'):p.atr?'Atrasado':'Em andamento no prazo';
 const memoIt=(l,lc)=>({tipo:'avg',nL:'pontos (conforme e oportunidade de melhoria = 100 · não conforme = 0)',cols:['Auditoria','Galpão','Data',lc||'Local (item pertence à)','Título do item',colResp(),'Classificação','Pontos'],
   rows:l.filter(avaliado).map(a=>({in:true,n:ptsAud(a),c:[a.cod,a.gp,dtx(a.dt),a.local,a.tit,a.stR||a.resp||'',RESP_AUD[a.c],nf(ptsAud(a))]}))});
 Object.assign(MEMO,{
@@ -2096,7 +2107,7 @@ function pageInsp(){
   if(!fonteOk({b:'aud'}))return h+'<div class="empty">A fonte de Auditorias não está conectada.</div></div>';
   const pr=inspProg(P),it=inspItens(P),av=it.filter(avaliado),pl=inspPlanos(P),atr=pl.filter(p=>p.atr);
   h+=secao('Análises do período','inspeções internas · cada gráfico tem 📷 para copiar só ele');
-  h+=kstrip([[nf(pr.length),'Inspeções programadas'],[nf(pr.filter(a=>a.ok).length),'Concluídas',CV()],[nf(av.length),'Itens avaliados'],[nf(av.filter(a=>a.c==='nok').length),'Não conformidades',CR()],[nf(atr.length),'Planos atrasados',atr.length?CR():CV()]]);
+  h+=kstrip([[nf(pr.length),'Inspeções programadas'],[nf(pr.filter(a=>a.ok).length),'Concluídas',CV()],[nf(av.length),'Itens avaliados'],[nf(av.filter(a=>a.c==='nok').length),'Não conformidades',CR()],[nf(atr.length),'Planos fora do prazo',atr.length?CR():CV()]]);
   const dep=porDepto(it).filter(o=>o.n).sort((a,b)=>b.nok-a.nok||a.d.localeCompare(b.d)).slice(0,12);
   const gps=[...new Set(av.map(a=>a.gp))].sort();
   h+='<div class="ata-gd">'
@@ -2106,7 +2117,7 @@ function pageInsp(){
     +pnl('Conformidade por galpão (%)',gps.length?colsG(gps,[{n:'Conformidade',c:'#0E8A7D',v:gps.map(g=>Math.round(confDe(av.filter(a=>a.gp===g))||0))}],{H:240,max:100}):'<div class="empty sm">Sem itens avaliados no período.</div>')
     +pnl('Locais com mais não conformidades',dep.some(o=>o.nok)?hbarG(rotL(dep.map(o=>o.d)),[{n:'Não conformes',c:CR(),v:dep.map(o=>o.nok)}],{lc:40,W:900}):'<div class="empty sm">Nenhuma não conformidade no período. ✔</div>','w')
     +pnl('Itens com mais não conformidades (título do item)',(()=>{const t=topN(contar(av.filter(a=>a.c==='nok'),a=>a.tit||'(sem título)'),10).filter(x=>x.l!=='Outros');return t.length?hbarG(rotL(t.map(x=>x.l)),[{n:'Não conformes',c:CR(),v:t.map(x=>x.v)}],{lc:44,W:900}):'<div class="empty sm">Nenhuma não conformidade no período. ✔</div>'})(),'w')
-    +pnl('Planos de ação atrasados',atr.length?tabela(['Plano','Descrição do plano de ação','Inspeção','Galpão','Prazo','Responsável'],atr.sort((a,b)=>(a.fim||0)-(b.fim||0)).slice(0,25).map(p=>[esc(p.cod),'<span class="pl-desc">'+esc(p.desc||'—')+'</span>',esc(p.aud),esc(p.gp),dtx(p.fim),esc(p.resp)])):'<div class="empty sm">Nenhum plano atrasado. ✔</div>','w')
+    +pnl('Planos de ação fora do prazo (30 dias após a emissão)',atr.length?tabela(['Plano','Descrição do plano de ação','Inspeção','Galpão','Emissão','Prazo','Situação','Responsável'],atr.sort((a,b)=>(a.fim||0)-(b.fim||0)).slice(0,25).map(p=>[esc(p.cod),'<span class="pl-desc">'+esc(p.desc||'—')+'</span>',esc(p.aud),esc(p.gp),dtx(p.emi),dtx(p.fim),esc(sitPl(p)),esc(p.resp)])):'<div class="empty sm">Nenhum plano fora do prazo. ✔</div>','w')
     +'</div>';
   return h+'</div>';
 }
