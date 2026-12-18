@@ -654,6 +654,9 @@ body.memo-on{overflow:hidden}
 .ai-form input{font:inherit;font-size:14px;padding:8px 10px;border:1px solid #C9D2E0;border-radius:8px;min-width:170px;background:#fff;color:#14213D}
 .ai-sel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 14px;color:#14213D}.ai-sel button{font:inherit;font-size:13px;padding:6px 12px;border-radius:99px;border:1px solid #C9D2E0;background:#fff;cursor:pointer}
 .ai-sel button[aria-pressed="true"]{background:#1747B8;color:#fff;border-color:#1747B8}
+.ip-res.ip-g{display:flex;align-items:center;gap:20px}.ip-gw{flex:0 0 270px;max-width:270px}.ip-gw .gauge{margin:0}.ip-gw svg{display:block;width:100%;height:auto}
+.ip-gt{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}.ip-gt .ip-det{font-size:14px}.ip-gm{font-size:13px;color:var(--ink2)}.ip-gm b{color:#0A1F6B}
+@media(max-width:760px){.ip-res.ip-g{flex-direction:column}.ip-gw{flex-basis:auto;width:240px}}
 .ip-pill{display:inline-block;vertical-align:middle;font-size:12px;font-weight:700;border-radius:99px;padding:4px 12px;white-space:nowrap}
 .ip-pill.ok{background:#DCF5EA;color:#0A6B4E}.ip-pill.no{background:#FDE4E9;color:#A3243F}.ip-pill.cz{background:#EEF1F6;color:#5B6B84}
 .ip-bar{position:relative;height:12px;background:#E3E9F4;border-radius:99px;margin:24px 0 6px}
@@ -1882,9 +1885,12 @@ function stPill(o){const t=o.v!=null&&o.st!=='nd';if(!t)return '<span class="ip-
   return o.st==='verde'?'<span class="ip-pill ok">✔ Meta atingida</span>':'<span class="ip-pill no">✖ Meta não atingida</span>'}
 function progresso(o){const t=o.v!=null&&o.st!=='nd';if(!t)return '';const mx=o.u==='%'?100:Math.max(o.v,o.meta)*1.2,p=Math.min(100,o.v/mx*100),pm=Math.min(100,o.meta/mx*100);
   return '<div class="ip-bar"><i style="width:'+p.toFixed(1)+'%;background:'+(o.st==='verde'?CV():CR())+'"></i><u style="left:'+pm.toFixed(1)+'%"><em>meta '+fmtV(o,o.meta)+'</em></u></div>'}
+function gaugeAta(o){const t=o.v!=null&&o.st!=='nd',m=+o.meta||0,mx=o.u==='%'?Math.max(100,t?o.v:0):Math.max(1,(t?Math.max(o.v,m):m)*1.25);
+  const Z=o.t==='min'?[[0,m,CV()],[m,mx,CR()]]:[[0,m,CR()],[m,mx,CV()]];
+  return gaugeSvg(t?o.v:null,mx,Z,t?fmtV(o,o.v):'—',o.u==='%'?'0%':'0',o.u==='%'?nf(Math.round(mx))+'%':nf(Math.round(mx)),m,!t?'#6B7A93':o.st==='verde'?CV():CR(),'')}
 function heroInd(o,mini){
   const t=o.v!=null&&o.st!=='nd',cor=!t?'#6B7A93':o.st==='verde'?CV():CR(),gp=t?gapTxt(o):null;
-  return '<div class="ip-hero'+(mini?' mini':'')+'"><div class="ip-res"><small>Meta alcançada</small><b style="color:'+cor+'">'+(t?fmtV(o,o.v):'—')+'</b>'+stPill(o)+'<span class="ip-det">'+esc(o.det||'')+'</span>'+progresso(o)+'</div>'
+  return '<div class="ip-hero'+(mini?' mini':'')+'"><div class="ip-res ip-g"><div class="ip-gw">'+gaugeAta(o)+'</div><div class="ip-gt"><small>Meta alcançada</small>'+stPill(o)+'<span class="ip-det">'+esc(o.det||'')+'</span><span class="ip-gm">Meta: <b>'+(o.t==='max'?'≥ ':'≤ ')+fmtV(o,o.meta)+'</b></span></div></div>'
     +'<div class="ip-cells"><div><small>Meta</small><b>'+(o.t==='max'?'≥ ':'≤ ')+fmtV(o,o.meta)+'</b></div><div><small>Desvio</small><b style="color:'+(gp?gp.c:'#6B7A93')+'">'+(gp?gp.t:'—')+'</b></div>'
     +'<div class="ip-ant"><small>Última ata · 1º sem/2025</small><b>'+esc(o.antV)+'</b><span>'+esc(o.antD)+'</span></div></div></div>';
 }
