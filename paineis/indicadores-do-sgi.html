@@ -847,17 +847,18 @@ function lerRnc(d){
     ['R2','R4','R5'].forEach(id=>{const i=IND.find(x=>x.id===id);if(i){i.dado='ok';i.como=({R2:'RNCs emitidas no período: encerradas até o prazo ÷ (encerradas + abertas com prazo vencido). Prazo pela regra do PPT, contado da emissão: reclamação do cliente 30 dias · não conformidade interna 90 dias.',R4:'Média de dias entre a emissão e o encerramento das reclamações encerradas no período, sem os dias de encerramento em lote (40+ RNCs no mesmo dia).',R5:'Média de dias entre a emissão e o encerramento das RNCs internas encerradas no período, sem os dias de encerramento em lote (40+ RNCs no mesmo dia).'})[id]+' Data de encerramento oficial do Qualiex (relatório 00-0001).'}});}
   S.rnc=rnc;return rnc.length;
 }
-function classeAud(r){const n=norm(r);if(!n)return'sr';if(/nao se aplica|nao aplic|^n\/?a$/.test(n))return'na';if(/oportunidade|melhoria/.test(n))return'om';if(/parcial/.test(n))return'par';if(/^nao\b|nao conforme|nao atende|reprov|insatisf/.test(n))return'nok';if(/conforme|^sim$|atende|aprov|satisf/.test(n))return'ok';return'sr'}
+function classeAud(r){const n=norm(r);if(!n)return'sr';if(/nao se aplica|nao aplic|^n\/?a$/.test(n))return'na';if(/oportunidade|melhoria|observa/.test(n))return'om';if(/parcial/.test(n))return'par';if(/^nao\b|nao conforme|nao atende|reprov|insatisf/.test(n))return'nok';if(/conforme|^sim$|atende|aprov|satisf/.test(n))return'ok';return'sr'}
 function achaCol(t,cands,kws){const cols=(t&&t.cols||[]).map(norm);for(const c of cands){const i=cols.indexOf(norm(c));if(i>=0)return i}
   for(const k of kws){const i=cols.findIndex(c=>k.every(w=>c.indexOf(w)>=0));if(i>=0)return i}return -1}
 function lerAud(d){
   const g=leitor(d.auditorias||{}), gp=leitor(d.planos||{}),ta=d.auditorias||{};
   const iLoc=achaCol(ta,['Item pertence à','Local (item pertence à)','Local (item pertence a)','Item pertence a'],[['pertence'],['local','item']]),
     iTit=achaCol(ta,['Título do item','Titulo do item'],[['titulo','item'],['pergunta'],['descricao','item']]),
-    iNor=achaCol(ta,['Norma do item','Norma'],[['norma','item'],['norma']]);
-  S.audCols=(ta.cols||[]).slice();S.audColOk={loc:iLoc>=0?ta.cols[iLoc]:'',tit:iTit>=0?ta.cols[iTit]:'',nor:iNor>=0?ta.cols[iNor]:''};
+    iNor=achaCol(ta,['Norma do item','Norma'],[['norma','item'],['norma']]),
+    iSt=achaCol(ta,['Status da resposta do item','Status da resposta','Status do item'],[['status','resposta'],['status','item']]),iRs=achaCol(ta,['Resposta do item'],[['resposta','item']]);
+  S.audCols=(ta.cols||[]).slice();S.audColOk={loc:iLoc>=0?ta.cols[iLoc]:'',tit:iTit>=0?ta.cols[iTit]:'',nor:iNor>=0?ta.cols[iNor]:'',st:iSt>=0?ta.cols[iSt]:''};
   S.aud=(d.auditorias&&d.auditorias.rows||[]).map(r=>({gp:str(g(r,'Galpão')).toUpperCase()||'OUTROS',cod:str(g(r,'Código da auditoria')),dt:pdata(g(r,'Data de início da auditoria')),
-    status:str(g(r,'Status da auditoria')),local:(iLoc>=0?str(r[iLoc]):'')||(iNor>=0?str(r[iNor]):''),pert:iLoc>=0?str(r[iLoc]):'',norma:iNor>=0?str(r[iNor]):'',tit:iTit>=0?str(r[iTit]):'',c:classeAud(str(g(r,'Resposta do item'))),w:numv(g(r,'Peso do item'))||1})).filter(o=>o.cod&&o.dt);
+    status:str(g(r,'Status da auditoria')),local:(iLoc>=0?str(r[iLoc]):'')||(iNor>=0?str(r[iNor]):''),pert:iLoc>=0?str(r[iLoc]):'',norma:iNor>=0?str(r[iNor]):'',tit:iTit>=0?str(r[iTit]):'',stR:iSt>=0?str(r[iSt]):'',resp:iRs>=0?str(r[iRs]):'',c:classeAud((iSt>=0?str(r[iSt]):'')||(iRs>=0?str(r[iRs]):'')),w:numv(g(r,'Peso do item'))||1})).filter(o=>o.cod&&o.dt);
   const ag=new Map();S.aud.forEach(a=>ag.set(a.cod,a.gp));
   const iDs=achaCol(d.planos||{},['Descrição da ação','Descrição','O que?','O que será feito?','O que será feito? (What?)','Nome','Título'],[['o que'],['what'],['descricao'],['nome'],['titulo']]);
   S.apl=(d.planos&&d.planos.rows||[]).map(r=>{const st=norm(gp(r,'Status')),fim=pdata(gp(r,'Data de término'));
@@ -2051,8 +2052,8 @@ ATA_IND.push(
 ['K8','K9','K10','K11','K12'].forEach(k=>{const i=ATA_IND.find(x=>x.id===k);if(!METAS[k])METAS[k]=[i.meta,i.meta]});
 const memoPl=l=>({tipo:'pct',okL:'em dia (não atrasados)',cols:['Plano','Descrição do plano','Auditoria / RNC','Galpão','Prazo','Situação','Responsável'],
   rows:l.map(p=>({in:true,ok:!p.atr,c:[p.cod,p.desc||'',p.aud,p.gp,dtx(p.fim),p.done?'Concluído':p.atr?'Atrasado':'Em andamento no prazo',p.resp]}))});
-const memoIt=(l,lc)=>({tipo:'avg',nL:'pontos (conforme 100 · parcial 50 · não conforme 0)',cols:['Auditoria','Galpão','Data',lc||'Local (item pertence à)','Título do item','Resposta','Pontos'],
-  rows:l.filter(avaliado).map(a=>({in:true,n:ptsAud(a),c:[a.cod,a.gp,dtx(a.dt),a.local,a.tit,RESP_AUD[a.c],nf(ptsAud(a))]}))});
+const memoIt=(l,lc)=>({tipo:'avg',nL:'pontos (conforme 100 · parcial 50 · não conforme 0)',cols:['Auditoria','Galpão','Data',lc||'Local (item pertence à)','Título do item','Status da resposta do item','Classificação','Pontos'],
+  rows:l.filter(avaliado).map(a=>({in:true,n:ptsAud(a),c:[a.cod,a.gp,dtx(a.dt),a.local,a.tit,a.stR||a.resp||'',RESP_AUD[a.c],nf(ptsAud(a))]}))});
 Object.assign(MEMO,{
   K8:P=>({tipo:'pct',okL:'concluídas',cols:['Código','Inspeção','Galpão','Início','Status no Qualiex'],rows:inspProg(P).map(a=>({in:true,ok:a.ok,c:[a.cod,a.nome,a.gp,dtx(a.ini),a.st]}))}),
   K9:P=>memoIt(inspItens(P)),K10:P=>memoPl(inspPlanos(P)),
@@ -2069,7 +2070,7 @@ const rotL=L=>semPrefixo(L).map(x=>x.length>1&&x===x.toUpperCase()?x.charAt(0)+x
 function porDepto(l){const m=new Map();l.forEach(a=>{const k=a.local||'(sem local)';const o=m.get(k)||{d:k,ok:0,par:0,nok:0,om:0};if(o[a.c]!=null)o[a.c]++;m.set(k,o)});
   return [...m.values()].map(o=>{const n=o.ok+o.par+o.nok;o.conf=n?(o.ok*100+o.par*50)/n:null;o.n=n;return o})}
 
-function avisoCols(ai){const o=S.audColOk||{},f=[];if(S.audCols&&S.audCols.length){if(ai?!o.nor:!o.loc)f.push(ai?'Norma do item':'Item pertence à');if(!o.tit)f.push('Título do item')}
+function avisoCols(ai){const o=S.audColOk||{},f=[];if(S.audCols&&S.audCols.length){if(ai?!o.nor:!o.loc)f.push(ai?'Norma do item':'Item pertence à');if(!o.tit)f.push('Título do item');if(!o.st)f.push('Status da resposta do item')}
   return f.length?'<div class="empty" style="text-align:left">⚠️ O relatório de auditorias do Qualiex não trouxe a coluna <b>'+esc(f.join('</b> nem <b>'))+'</b>. Colunas que vieram: '+esc(S.audCols.join(' · '))+'</div>':''}
 function pageInsp(){
   const P=S.R.P,MS=mesesP(P),ML=MS.map(m=>lab(m.k));
@@ -2129,9 +2130,9 @@ function pageAudInt(){
       +pnl('Conformidade por local (norma do item) %',dc.length?hbarG(rotL(dc.map(o=>o.d)),[{n:'Conformidade',c:'#1747B8',v:dc.map(o=>Math.round(o.conf)),fmt:v=>nf(v)+'%'}],{lc:40,W:900,zero:true}):'<div class="empty sm">Sem itens avaliados.</div>','w')
       +pnl('Respostas dos itens',respPie(it))
       +pnl('Situação dos planos de ação',pie([{l:'Concluídos',v:pl.filter(p=>p.done).length,c:CV()},{l:'Em andamento no prazo',v:pl.filter(p=>!p.done&&!p.atr).length,c:'#2F6BFF'},{l:'Atrasados',v:atr.length,c:CR()}],{donut:true}))
-      +pnl('Itens por local (norma do item)',(()=>{const d=dep.slice().sort((a,b)=>b.n-a.n);return hStack(rotL(d.map(o=>o.d)),[{n:'Conformes',c:CV(),v:d.map(o=>o.ok)},{n:'Parciais',c:CA(),v:d.map(o=>o.par)},{n:'Não conformes',c:CR(),v:d.map(o=>o.nok)}])})(),'w')
+      +pnl('Itens por local (norma do item) · status da resposta do item',(()=>{const d=dep.slice().sort((a,b)=>b.n-a.n);return hStack(rotL(d.map(o=>o.d)),[{n:'Conformes',c:CV(),v:d.map(o=>o.ok)},{n:'Parciais',c:CA(),v:d.map(o=>o.par)},{n:'Não conformes',c:CR(),v:d.map(o=>o.nok)}])})(),'w')
       +(ev.length>1?pnl('Evolução entre auditorias internas (%)',colsG(ev.map(e=>e.o.cod+' · '+lab(e.o.ym)),[{n:'Conformidade',c:'#0E8A7D',v:ev.map(e=>Math.round(e.c))}],{H:240,max:100}),'w'):'')
-      +pnl('Não conformidades e itens parciais',nok.length?tabela(['Local (norma do item)','Item (título do item)','Resposta'],nok.slice(0,40).map(a=>[esc(a.local||'—'),esc(a.tit),'<b style="color:'+(a.c==='nok'?CR():CA())+'">'+esc(RESP_AUD[a.c])+'</b>'])):'<div class="empty sm">Nenhuma não conformidade. ✔</div>','w')
+      +pnl('Não conformidades e itens parciais',nok.length?tabela(['Local (norma do item)','Item (título do item)','Status da resposta do item'],nok.slice(0,40).map(a=>[esc(a.local||'—'),esc(a.tit),'<b style="color:'+(a.c==='nok'?CR():CA())+'">'+esc(a.stR||RESP_AUD[a.c])+'</b>'])):'<div class="empty sm">Nenhuma não conformidade. ✔</div>','w')
       +pnl('Planos de ação · '+esc(aiPlOrig(x.cod)),pl.length?tabela(['Plano','Descrição do plano de ação','RNC / auditoria','Prazo','Situação','Responsável'],pl.slice().sort((a,b)=>(b.atr-a.atr)||((a.fim||0)-(b.fim||0))).slice(0,40).map(p=>[esc(p.cod),'<span class="pl-desc">'+esc(p.desc||'—')+'</span>',esc(p.aud),dtx(p.fim),p.done?'Concluído':p.atr?'<b style="color:'+CR()+'">Atrasado</b>':'No prazo',esc(p.resp)])):'<div class="empty sm">'+(aiRncs(x.cod).length?'A RNC cadastrada ainda não tem planos de ação.':'Cadastre a RNC desta auditoria (no cadastro abaixo) para puxar os planos de ação.')+'</div>','w')
       +'</div>';
   }else h+='<div class="empty">A auditoria '+esc(x.cod)+' ainda não tem itens no relatório de auditorias do Qualiex'+(f.achou?'':' (código não encontrado: confira se está certo)')+'.</div>';
