@@ -881,10 +881,14 @@ function lerPop(d){
 }
 function clForn(v){const n=norm(v);if(!n)return '';if(/restri/.test(n))return 'Aprovado com restrição';if(/reprov/.test(n))return 'Reprovado';if(/aprov/.test(n))return 'Aprovado';return String(v).trim()}
 function lerDocs(d){
-  const t=d.pendentes||{}, g=leitor(t),iCl=achaCol(t,['Classificação','Classificacao'],[['classifica']]);
+  const t=d.pendentes||{}, g=leitor(t),iCl=achaCol(t,['Classificação','Classificacao'],[['classifica']]),clMap=new Map();
+  Object.keys(d||{}).forEach(k=>{const tb=d[k];if(!tb||!Array.isArray(tb.cols)||!Array.isArray(tb.rows)||tb===t)return;const ic=achaCol(tb,['Classificação','Classificacao'],[['classifica']]);if(ic<0)return;
+    const ks=[achaCol(tb,['Código do fornecedor','Código','Codigo'],[['codigo','fornec']]),achaCol(tb,['Nome do fornecedor','Fornecedor','Nome','Razão social','Nome fantasia'],[['nome','fornec'],['razao']])].filter(x=>x>=0);
+    tb.rows.forEach(r=>{const v=clForn(r[ic]);if(!v)return;ks.forEach(x=>{const kk=norm(r[x]);if(kk&&!clMap.has(kk))clMap.set(kk,v)})})});
+  S.fornClOk=iCl>=0||clMap.size>0;
   S.docs=(t.rows||[]).map(r=>{const arq=str(g(r,'Arquivo')),venc=pdata(g(r,'Data de vencimento'));
     const sx=norm(g(r,'Situação do fornecedor'));if(sx==='0'||sx.indexOf('inativ')>=0||sx.indexOf('inactive')>=0)return null;   /* só fornecedores ativos, como o dash de Documentos */
-    const o={nome:str(g(r,'Nome do fornecedor')),doc:str(g(r,'Título do documento'))||str(g(r,'Nome do documento'))||str(g(r,'Documento'))||str(g(r,'Tipo de documento'))||str(g(r,'Título')),forn:str(g(r,'Código do fornecedor'))||str(g(r,'Nome do fornecedor')),seg:str(g(r,'Título do segmento (avaliação)'))||'(sem segmento)',obr:['sim','yes','1','true'].indexOf(norm(g(r,'Obrigatório?')))>=0,arq:!!arq,venc,cl:iCl>=0?clForn(r[iCl]):''};
+    const o={nome:str(g(r,'Nome do fornecedor')),doc:str(g(r,'Título do documento'))||str(g(r,'Nome do documento'))||str(g(r,'Documento'))||str(g(r,'Tipo de documento'))||str(g(r,'Título')),forn:str(g(r,'Código do fornecedor'))||str(g(r,'Nome do fornecedor')),seg:str(g(r,'Título do segmento (avaliação)'))||'(sem segmento)',obr:['sim','yes','1','true'].indexOf(norm(g(r,'Obrigatório?')))>=0,arq:!!arq,venc,cl:(iCl>=0?clForn(r[iCl]):'')||clMap.get(norm(g(r,'Código do fornecedor')))||clMap.get(norm(g(r,'Nome do fornecedor')))||''};
     o.dias=venc?Math.round((venc-HOJE)/DIA):null;o.st=!o.arq?'pendente':!venc?'semdata':o.dias<0?'vencido':o.dias<=30?'v30':'ok';return o}).filter(Boolean);
   const tf=d.fornecedores||{}, gf=leitor(tf);
   S.galp=(tf.rows||[]).map(r=>({cd:str(gf(r,'Galpão')).toUpperCase()||'OUTROS',doc:str(gf(r,'Documento de contato')),venc:pdata(gf(r,'Data de vencimento'))})).filter(o=>o.doc);
@@ -1837,7 +1841,10 @@ function ataPaineis(o){
             +tabela(['Classificação','Quantidade','Representatividade'],K.map(k=>[esc(k),nf(qn(k)),L.length?nf1(qn(k)/L.length*100)+'%':'—']),['<b>Total</b>','<b>'+nf(L.length)+'</b>','<b>100%</b>']))})()
         :pnl('Homologação de fornecedores',colsG(['QUALIFICADO','PENDENTE DE DOCUMENTAÇÃO'],[{n:'Fornecedores',c:'#F07A3A',v:[q,0]},{n:'Pendentes',c:'#0A1F6B',v:[0,pe]}],{stack:true,H:250})
         +tabela(['Fornecedores','Quantidade','Representatividade'],[['Qualificado',nf(q),L.length?nf1(q/L.length*100)+'%':'—'],['Pendente de documentação',nf(pe),L.length?nf1(pe/L.length*100)+'%':'—']],['<b>Total</b>','<b>'+nf(L.length)+'</b>','<b>100%</b>'])))
-      +pnl('Fornecedores pendentes por segmento',hbarG(E.slice(0,12).map(e=>e[0]),[{n:'Fornecedores pendentes',c:'#0A1F6B',v:E.slice(0,12).map(e=>e[1])}],{lc:40,W:640}))
+      +pnl('Fornecedores pendentes por segmento',L.some(x=>x.cl)?(()=>{const P2=L.filter(x=>!x.ok),cs=x=>x.cl||'Sem classificação',SG=E.slice(0,12).map(e=>e[0]),
+          K=['Aprovado','Aprovado com restrição','Reprovado'].concat([...new Set(P2.map(cs))].filter(k=>['Aprovado','Aprovado com restrição','Reprovado'].indexOf(k)<0)),CC={'Aprovado':'#0E8A5F','Aprovado com restrição':'#E8A317','Reprovado':'#C0304F','Sem classificação':'#8090A8'};
+          return hStack(SG,K.map(k=>({n:k,c:CC[k]||'#2F6BFF',v:SG.map(sg=>P2.filter(x=>x.seg===sg&&cs(x)===k).length)})),{lc:44,W:640})})()
+        :hbarG(E.slice(0,12).map(e=>e[0]),[{n:'Fornecedores pendentes',c:'#0A1F6B',v:E.slice(0,12).map(e=>e[1])}],{lc:44,W:640}))
       +pnl('Representatividade por segmento',tabela(['Segmento','Quantidade','Representatividade'],E.slice(0,20).map(([k,v])=>[esc(k),nf(v),nf1(v/(pe||1)*100)+'%']),['<b>Total</b>','<b>'+nf(pe)+'</b>','<b>100%</b>']),'w')+'</div>');
   }
   if(o.id==='K3'||o.id==='K4'){
