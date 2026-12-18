@@ -650,6 +650,10 @@ body.memo-on{overflow:hidden}
 .ip-res small,.ip-cells small{display:block;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--mute)}
 .ip-res>b{display:inline-block;font-family:var(--num);font-size:46px;line-height:1.05;margin:4px 12px 2px 0;vertical-align:middle}
 .ip-det{display:block;font-size:13px;color:var(--ink2);margin-top:2px}
+.ai-form{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:0 0 14px}.ai-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#4A5873}
+.ai-form input{font:inherit;font-size:14px;padding:8px 10px;border:1px solid #C9D2E0;border-radius:8px;min-width:170px;background:#fff;color:#14213D}
+.ai-sel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 14px;color:#14213D}.ai-sel button{font:inherit;font-size:13px;padding:6px 12px;border-radius:99px;border:1px solid #C9D2E0;background:#fff;cursor:pointer}
+.ai-sel button[aria-pressed="true"]{background:#1747B8;color:#fff;border-color:#1747B8}
 .ip-pill{display:inline-block;vertical-align:middle;font-size:12px;font-weight:700;border-radius:99px;padding:4px 12px;white-space:nowrap}
 .ip-pill.ok{background:#DCF5EA;color:#0A6B4E}.ip-pill.no{background:#FDE4E9;color:#A3243F}.ip-pill.cz{background:#EEF1F6;color:#5B6B84}
 .ip-bar{position:relative;height:12px;background:#E3E9F4;border-radius:99px;margin:24px 0 6px}
@@ -1161,7 +1165,7 @@ function colsG(cats,ser,opt){opt=opt||{};
   const tots=cats.map((_,i)=>ser.reduce((s,x)=>s+(x.v[i]||0),0));
   const all=opt.stack?tots:ser.flatMap(s=>s.v).filter(v=>v!=null);
   if(!all.some(v=>v>0))return '<div class="empty sm">Sem dados no período.</div>';
-  const mx=niceMax(Math.max(1,...all)*1.12),gw=(W-pl-pr)/n,Y=v=>H-pb-(H-pb-pt)*v/mx;
+  const mx=opt.max||niceMax(Math.max(1,...all)*1.12),gw=(W-pl-pr)/n,Y=v=>H-pb-(H-pb-pt)*v/mx;
   let g='';
   for(let i=0;i<=4;i++){const v=mx*i/4,y=Y(v);g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="#E3EAF7"/><text x="'+(pl-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="10" fill="#6B7A93">'+nf(Math.round(v*10)/10)+'</text>'}
   const lbl=ser.length*n<=40&&gw0/Math.max(1,opt.stack?1:ser.length)>=14;
@@ -1764,10 +1768,10 @@ function pie(items,opt){opt=opt||{};const it=items.filter(x=>x&&x.v>0),T=it.redu
   return svgA(W,H,250)+g+lb+lg+'</svg>';
 }
 /* barras horizontais agrupadas (um grupo por categoria) */
-function hbarG(cats,ser,opt){opt=opt||{};const S2=ser.filter(s=>s.v.some(v=>v>0));if(!S2.length)return '<div class="empty sm">Sem dados no período.</div>';
+function hbarG(cats,ser,opt){opt=opt||{};const S2=opt.zero?ser:ser.filter(s=>s.v.some(v=>v>0));if(!S2.length)return '<div class="empty sm">Sem dados no período.</div>';
   const bh=11,gap=3,rowH=S2.length*(bh+gap)+12,W=560,pl=opt.pl||96,pr=40,H=cats.length*rowH+14,mx=Math.max(1,...S2.flatMap(s=>s.v));let g='';
   cats.forEach((c,i)=>{const y0=6+i*rowH;g+='<text x="'+(pl-8)+'" y="'+(y0+rowH/2).toFixed(1)+'" text-anchor="end" font-size="11" font-weight="600" fill="#12203A">'+esc(String(c).length>16?String(c).slice(0,15)+'…':c)+'</text>';
-    S2.forEach((s,j)=>{const v=s.v[i]||0,w=(W-pl-pr)*v/mx,y=y0+j*(bh+gap);g+='<rect x="'+pl+'" y="'+y+'" width="'+Math.max(v?2:0,w).toFixed(1)+'" height="'+bh+'" rx="2" fill="'+s.c+'"><title>'+esc(c+' · '+s.n+': '+nf(v))+'</title></rect>'+(v?'<text x="'+(pl+w+4).toFixed(1)+'" y="'+(y+bh-1.5)+'" font-size="10.5" font-weight="600" fill="#12203A">'+(s.fmt?s.fmt(v):nf(v))+'</text>':'')})});
+    S2.forEach((s,j)=>{const v=s.v[i]||0,w=(W-pl-pr)*v/mx,y=y0+j*(bh+gap);g+='<rect x="'+pl+'" y="'+y+'" width="'+Math.max(v?2:0,w).toFixed(1)+'" height="'+bh+'" rx="2" fill="'+s.c+'"><title>'+esc(c+' · '+s.n+': '+nf(v))+'</title></rect>'+(v||opt.zero?'<text x="'+(pl+w+4).toFixed(1)+'" y="'+(y+bh-1.5)+'" font-size="10.5" font-weight="600" fill="#12203A">'+(s.fmt?s.fmt(v):nf(v))+'</text>':'')})});
   g+='<line x1="'+pl+'" x2="'+pl+'" y1="2" y2="'+(H-6)+'" stroke="#C9D6F0"/>';
   return svgA(W,H,Math.max(200,Math.min(560,H*1.05)))+g+'</svg><div class="leg">'+S2.map(s=>'<span><i style="background:'+s.c+'"></i>'+esc(s.n)+'</span>').join('')+'</div>';
 }
@@ -1871,9 +1875,9 @@ function calcAta(){
     if(!na&&fok){try{r=i.f(P)}catch(e){r={v:null,det:'erro: '+e.message}}}
     const o=Object.assign({dado:'ok'},i,r||{v:null,det:na||(fok?'sem registros no período':'fonte não conectada')});
     o.meta=(metaDe(i)||[i.meta])[0];o.st=na?'nd':status(i,o.v);
-    if(!na&&fok&&!i.agora)o.ser=M.map(m=>{try{const x=i.f(m);return x?x.v:null}catch(e){return null}});return o});
+    if(!na&&fok&&!i.agora&&!i.semSer)o.ser=M.map(m=>{try{const x=i.f(m);return x?x.v:null}catch(e){return null}});return o});
 }
-const ATABS=[['resumo','📋','Resumo'],['K1','🎓','Treinamentos'],['K2','🏢','Fornecedores'],['K3','📄','RNC'],['K4','🚚','Extravio'],['K5','🔁','GMUD'],['riscos','⚠️','Riscos']];
+const ATABS=[['resumo','📋','Resumo'],['K1','🎓','Treinamentos'],['K2','🏢','Fornecedores'],['K3','📄','RNC'],['K4','🚚','Extravio'],['K5','🔁','GMUD'],['insp','🔍','Inspeção interna'],['audint','🏛️','Auditoria interna'],['riscos','⚠️','Riscos']];
 function stPill(o){const t=o.v!=null&&o.st!=='nd';if(!t)return '<span class="ip-pill cz">'+esc(o.st==='nd'?'não se aplica ao filtro':'sem dado')+'</span>';
   return o.st==='verde'?'<span class="ip-pill ok">✔ Meta atingida</span>':'<span class="ip-pill no">✖ Meta não atingida</span>'}
 function progresso(o){const t=o.v!=null&&o.st!=='nd';if(!t)return '';const mx=o.u==='%'?100:Math.max(o.v,o.meta)*1.2,p=Math.min(100,o.v/mx*100),pm=Math.min(100,o.meta/mx*100);
@@ -1888,11 +1892,11 @@ function ataTabela(o){const t=o.v!=null&&o.st!=='nd',cor=!t?'#6B7A93':o.st==='ve
   return '<table class="ata-ft"><tr><th>Descrição KPI</th><td>'+esc(o.n)+'</td><th>Departamento</th><td>'+esc(o.dep)+'</td></tr>'
     +'<tr><th>Meta</th><td>'+(o.t==='max'?'≥ ':'≤ ')+fmtV(o,o.meta)+'</td><th>Meta alcançada</th><td><b style="color:'+cor+'">'+(t?fmtV(o,o.v):'—')+'</b></td></tr>'
     +'<tr><th>Obs. resposta</th><td colspan="3" class="ata-obs" contenteditable="true" spellcheck="true" title="Clique para completar ou ajustar o texto antes de copiar">'+esc(o.txt||o.det||'')+'</td></tr>'
-    +'<tr><th>Período</th><td>'+esc(o.agora?'situação em '+fmtD(HOJE):S.R.P.txt)+'</td><th>Como medimos</th><td class="mut">'+esc(o.como)+'</td></tr></table>';
+    +'<tr><th>Período</th><td>'+esc(o.perTxt||(o.agora?'situação em '+fmtD(HOJE):S.R.P.txt))+'</td><th>Como medimos</th><td class="mut">'+esc(o.como)+'</td></tr></table>';
 }
 function fichaPrinc(o){
   const temV=o.v!=null&&o.st!=='nd';
-  let h='<div class="card ip-card" data-ind="'+o.id+'"><div class="ip-top"><div><span class="ip-dep">'+esc(o.dep)+'</span><h2>'+esc(o.n)+'</h2><span class="ip-per">📅 '+esc(o.agora?'situação em '+fmtD(HOJE)+' (não depende do período)':S.R.P.txt)+'</span></div>'
+  let h='<div class="card ip-card" data-ind="'+o.id+'"><div class="ip-top"><div><span class="ip-dep">'+esc(o.dep)+'</span><h2>'+esc(o.n)+'</h2><span class="ip-per">📅 '+esc(o.perTxt||(o.agora?'situação em '+fmtD(HOJE)+' (não depende do período)':S.R.P.txt))+'</span></div>'
     +'<div class="ctr">'+(MEMO[o.id]&&temV?'<button class="shotb memo-bt" data-a="memo" data-v="'+o.id+'" title="Ver os registros usados no cálculo">🔎 Conferir dados</button>':'')+shotBtns('ATA '+o.id+' '+o.n)+'</div></div>';
   h+=heroInd(o);
   if(o.ser&&o.ser.some(v=>v!=null))h+='<div class="ip-trend"><h5>Resultado mês a mês × meta · últimos 12 meses</h5>'+colInd(o)+'</div>';
@@ -1924,11 +1928,11 @@ function pageRiscos(){
 }
 function pageResumo(){
   const A=S.A||[],t=o=>o.v!=null&&o.st!=='nd',ok=A.filter(o=>t(o)&&o.st==='verde').length,no=A.filter(o=>t(o)&&o.st!=='verde').length,sd=A.length-ok-no;
-  const lin=A.map(o=>{const tb=ATABS.find(x=>x[0]===o.id)||ATABS[6];
+  const lin=A.map(o=>{const tb=ATABS.find(x=>x[0]===tabDe(o.id))||ATABS[0];
     return '<div class="rs-r"><div class="rs-n"><span class="rs-ic">'+tb[1]+'</span><div><b>'+esc(o.n)+'</b><small>'+esc(o.dep)+(o.agora?' · situação de hoje':'')+'</small></div></div>'
       +'<div class="rs-b">'+(t(o)?progresso(o):'<span class="mut">'+esc(o.det||'sem dado')+'</span>')+'</div>'
       +'<div class="rs-v" style="color:'+(!t(o)?'#6B7A93':o.st==='verde'?CV():CR())+'">'+(t(o)?fmtV(o,o.v):'—')+'</div><div class="rs-m">'+(o.t==='max'?'≥ ':'≤ ')+fmtV(o,o.meta)+'</div><div>'+stPill(o)+'</div><div class="rs-a">'+esc(o.antV)+'</div>'
-      +'<button class="shotb" data-a="atab" data-v="'+(o.id==='K6'||o.id==='K7'?'riscos':o.id)+'">abrir →</button></div>'}).join('');
+      +'<button class="shotb" data-a="atab" data-v="'+tabDe(o.id)+'">abrir →</button></div>'}).join('');
   let h='<div class="ip">'+cardP('Indicadores da ATA · resultado × meta','📅 '+esc(S.R.P.txt),
     '<div class="rsm"><div class="rs-r rs-h"><div>Indicador</div><div>Resultado × meta</div><div>Alcançado</div><div>Meta</div><div>Situação</div><div>Última ata</div><div></div></div>'+lin+'</div>','Resumo dos indicadores da ATA','ip-card');
   const fora=A.filter(o=>t(o)&&o.st!=='verde'),bons=A.filter(o=>t(o)&&o.st==='verde');
@@ -1944,20 +1948,175 @@ function vAtaRAC(){
   const yy=(S.f.ate||String(HOJE.getFullYear())).slice(0,4),cur=(S.f.de||'')+'|'+(S.f.ate||''),s1=yy+'-01-01|'+yy+'-06-30',s2=yy+'-07-01|'+yy+'-12-31',an=yy+'-01-01|'+yy+'-12-31';
   let h='<div class="ip-hd"><div><h1>ATA de Análise Crítica</h1><span>Indicadores da '+esc(ATA_DOC)+' calculados com o Qualiex · metas da ata (editáveis na aba Metas)</span></div>'
     +'<div class="ip-hq">'+[[s1,'1º sem/'+yy],[s2,'2º sem/'+yy],[an,'Ano '+yy]].map(([v,l])=>'<button data-a="ataper" data-v="'+esc(v)+'" aria-pressed="'+(cur===v)+'">'+l+'</button>').join('')+'</div></div>';
-  h+='<div class="ip-tabs" role="tablist">'+ATABS.map(([k,ic,l])=>{let st='';if(k!=='resumo'){const L=(S.A||[]).filter(o=>k==='riscos'?(o.id==='K6'||o.id==='K7'):o.id===k);st=L.some(o=>o.v!=null&&o.st!=='nd'&&o.st!=='verde')?'no':L.every(o=>o.v!=null&&o.st==='verde')?'ok':'cz'}
+  h+='<div class="ip-tabs" role="tablist">'+ATABS.map(([k,ic,l])=>{let st='';if(k!=='resumo'){const L=(S.A||[]).filter(o=>tabDe(o.id)===k);st=L.some(o=>o.v!=null&&o.st!=='nd'&&o.st!=='verde')?'no':L.every(o=>o.v!=null&&o.st==='verde')?'ok':'cz'}
     return '<button role="tab" data-a="atab" data-v="'+k+'" aria-selected="'+(S.atab===k)+'"><span>'+ic+'</span>'+l+(st?'<i class="d-'+st+'"></i>':'')+'</button>'}).join('')+'</div>';
-  h+=S.atab==='resumo'?pageResumo():S.atab==='riscos'?pageRiscos():pageInd(S.atab);
-  h+='<p class="note">Metas: '+esc(ATA_DOC)+' (reunião de 31/07/2025), alteráveis na aba Metas. Na ata, RNC, Extravio e GMUD têm meta “100” sem régua: aqui a régua é “% tratadas no prazo”. Riscos não têm meta na ata: o padrão é 100%. O texto “Obs. resposta” vem dos números do Qualiex e pode ser editado antes de copiar (a edição some ao trocar de filtro ou de aba).</p>';
+  h+=S.atab==='resumo'?pageResumo():S.atab==='riscos'?pageRiscos():S.atab==='insp'?pageInsp():S.atab==='audint'?pageAudInt():pageInd(S.atab);
+  h+='<p class="note">Metas: '+esc(ATA_DOC)+' (reunião de 31/07/2025), alteráveis na aba Metas. Na ata, RNC, Extravio e GMUD têm meta “100” sem régua: aqui a régua é “% tratadas no prazo”. Riscos não têm meta na ata: o padrão é 100%. Inspeção interna e Auditoria interna são indicadores novos (padrão: 100% de realização e planos em dia, 90% de conformidade). A Auditoria interna usa a auditoria geral cadastrada para o mês dentro do período; ela não entra na Inspeção interna. O texto “Obs. resposta” vem dos números do Qualiex e pode ser editado antes de copiar (a edição some ao trocar de filtro ou de aba).</p>';
   return h;
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a="atab"],[data-a="copytxt2"]');if(!b)return;e.preventDefault();e.stopPropagation();
   if(b.dataset.a==='atab'){S.atab=b.dataset.v;render();scrollTo({top:0,behavior:'smooth'});return}
   const t=b.closest('.ata-p').querySelector('.ata-txt');const tx=t?t.innerText:'';if(navigator.clipboard)navigator.clipboard.writeText(tx).then(()=>toast('Texto copiado ✔ Cole na ATA com Ctrl+V.',4000)).catch(()=>toast('Selecione o texto e aperte Ctrl+C.',4000))},true);
+/* ============================ ATA v4 · Inspeção interna e Auditoria interna (geral) ============================ */
+/* As auditorias internas gerais (a que passa em todos os departamentos antes da externa) ficam cadastradas
+   junto com as metas: id "AUDI|<código>" e valor [AAAAMM, AAAAMM]. Valor 0 = removida. */
+const AI_PFX='AUDI|';
+function aiReg(){return Object.keys(METAS).filter(k=>k.indexOf(AI_PFX)===0&&Array.isArray(METAS[k])&&+METAS[k][0]>0)
+  .map(k=>{const y=String(Math.round(+METAS[k][0]));return {cod:k.slice(AI_PFX.length),ym:y.slice(0,4)+'-'+y.slice(4,6)}})
+  .filter(o=>o.cod&&/^\d{4}-(0[1-9]|1[0-2])$/.test(o.ym)).sort((a,b)=>b.ym.localeCompare(a.ym)||a.cod.localeCompare(b.cod))}
+const aiSet=()=>new Set(aiReg().map(o=>norm(o.cod)));
+const ymTxt=ym=>MESL[+ym.slice(5)-1]+' de '+ym.slice(0,4);
+function aiInfo(cod){const n=norm(cod),r=(S.audRes||[]).find(a=>norm(a.cod)===n),it=S.aud.filter(a=>norm(a.cod)===n);
+  return {nome:r?r.nome:'',st:r?(ST_AUD[r.st]||String(r.st)):(it[0]?it[0].status:''),ini:r?r.ini:(it[0]?it[0].dt:null),itens:it.length,achou:!!r||it.length>0}}
+function aiDoPeriodo(P){const a=mkD(P.ini),b=mkD(P.fim);return aiReg().filter(o=>o.ym>=a&&o.ym<=b)}
+function aiAtual(P){const L=aiDoPeriodo(P);if(!L.length)return null;return L.find(o=>o.cod===S.aiSel)||L[0]}
+const avaliado=a=>a.c==='ok'||a.c==='par'||a.c==='nok', ptsAud=a=>a.c==='ok'?100:a.c==='par'?50:0;
+const RESP_AUD={ok:'Conforme',par:'Parcialmente conforme',nok:'Não conforme',om:'Oportunidade de melhoria',na:'Não se aplica',sr:'Sem resposta'};
+function aiItens(cod){const n=norm(cod);return S.aud.filter(a=>norm(a.cod)===n&&cdOk(a.gp))}
+function aiPlanos(cod){const n=norm(cod);return S.apl.filter(p=>norm(p.aud)===n&&!p.ina&&cdOk(p.gp))}
+/* inspeções internas = todas as auditorias internas do Qualiex, menos as auditorias internas gerais cadastradas */
+function inspItens(P){const X=aiSet();return S.aud.filter(a=>!X.has(norm(a.cod))&&cdOk(a.gp)&&noPer(a.dt,P))}
+function inspProg(P){const X=aiSet();
+  if(S.audRes&&S.audRes.length)return S.audRes.filter(a=>!X.has(norm(a.cod))&&a.st!==5&&cdOk(a.gp)&&noPer(a.ini,P)&&a.ini<=HOJE)
+    .map(a=>({cod:a.cod,nome:a.nome,gp:a.gp,ini:a.ini,ok:a.st===4,st:ST_AUD[a.st]||String(a.st)}));
+  const m=new Map();S.aud.forEach(a=>{if(X.has(norm(a.cod))||!cdOk(a.gp)||!noPer(a.dt,P)||a.dt>HOJE)return;m.set(a.cod,a)});
+  return [...m.values()].map(a=>({cod:a.cod,nome:'',gp:a.gp,ini:a.dt,ok:/conclu|finaliz|encerr|realiz/.test(norm(a.status)),st:a.status}))}
+function inspPlanos(P){const X=aiSet();return S.apl.filter(p=>!X.has(norm(p.aud))&&!p.ina&&cdOk(p.gp)&&((p.fim&&noPer(p.fim,P))||(!p.done&&p.fim&&p.fim<=P.fim)))}
+function confDe(l){const a=l.filter(avaliado);return a.length?a.reduce((s,x)=>s+ptsAud(x),0)/a.length:null}
+
+ATA_IND.push(
+  {id:'K8',b:'aud',cd:true,dep:'Qualidade · Inspeções internas',n:'Inspeções internas realizadas',u:'%',t:'max',meta:100,
+    antV:'—',antD:'indicador novo · não estava na ata de 31/07/2025',
+    como:'Inspeções internas concluídas ÷ inspeções programadas no período (até hoje, sem as canceladas). As auditorias internas gerais cadastradas na aba Auditoria interna não entram aqui.',
+    f:P=>{const l=inspProg(P);if(!l.length)return null;const r=l.filter(a=>a.ok).length;
+      return {v:r/l.length*100,det:nf(r)+' de '+nf(l.length)+' inspeções concluídas',txt:'Inspeções internas programadas no período: '+nf(l.length)+', sendo '+nf(r)+' concluídas e '+nf(l.length-r)+' ainda não concluídas.'}}},
+  {id:'K9',b:'aud',cd:true,dep:'Qualidade · Inspeções internas',n:'Conformidade das inspeções internas',u:'%',t:'max',meta:90,
+    antV:'—',antD:'indicador novo · não estava na ata de 31/07/2025',
+    como:'Pontos dos itens avaliados nas inspeções do período (conforme = 100, parcialmente conforme = 50, não conforme = 0) ÷ itens avaliados. "Não se aplica" e oportunidades de melhoria não entram na conta.',
+    f:P=>{const l=inspItens(P),a=l.filter(avaliado);if(!a.length)return null;const nok=a.filter(x=>x.c==='nok').length,ni=new Set(l.map(x=>x.cod)).size;
+      return {v:confDe(a),det:nf(a.length)+' itens avaliados · '+nf(nok)+' não conformes',txt:'Inspeções internas no período: '+nf(ni)+', com '+nf(a.length)+' itens avaliados, '+nf(a.filter(x=>x.c==='ok').length)+' conformes, '+nf(a.filter(x=>x.c==='par').length)+' parcialmente conformes e '+nf(nok)+' não conformes.'}}},
+  {id:'K10',b:'aud',cd:true,dep:'Qualidade · Inspeções internas',n:'Planos de ação das inspeções em dia',u:'%',t:'max',meta:100,
+    antV:'—',antD:'indicador novo · não estava na ata de 31/07/2025',
+    como:'Planos de ação das inspeções com prazo no período (ou ainda abertos com prazo vencido) que não estão atrasados ÷ total desses planos.',
+    f:P=>{const l=inspPlanos(P);if(!l.length)return null;const a=l.filter(p=>p.atr).length;
+      return {v:(l.length-a)/l.length*100,det:nf(a)+' atrasados de '+nf(l.length),txt:'Planos de ação das inspeções internas no período: '+nf(l.length)+', sendo '+nf(l.filter(p=>p.done).length)+' concluídos, '+nf(l.length-a-l.filter(p=>p.done).length)+' em andamento no prazo e '+nf(a)+' atrasados.'}}},
+  {id:'K11',b:'aud',cd:true,semSer:true,dep:'Qualidade · Auditoria interna',n:'Conformidade da auditoria interna',u:'%',t:'max',meta:90,
+    antV:'—',antD:'indicador novo · não estava na ata de 31/07/2025',
+    como:'Na auditoria interna geral cadastrada para o período: pontos dos itens avaliados (conforme = 100, parcialmente conforme = 50, não conforme = 0) ÷ itens avaliados, em todos os departamentos.',
+    f:P=>{const x=aiAtual(P);if(!x)return {v:null,det:'nenhuma auditoria interna cadastrada para este período'};
+      const pt='Auditoria interna '+x.cod+' · '+ymTxt(x.ym),l=aiItens(x.cod),a=l.filter(avaliado);if(!a.length)return {v:null,det:'a auditoria '+x.cod+' ainda não tem itens respondidos no Qualiex',perTxt:pt};
+      const nok=a.filter(i=>i.c==='nok').length,dp=new Set(l.map(i=>i.local||'(sem departamento)')).size,om=l.filter(i=>i.c==='om').length;
+      return {v:confDe(a),perTxt:pt,det:nf(a.length)+' itens avaliados · '+nf(nok)+' não conformes',txt:'Auditoria interna '+x.cod+' ('+ymTxt(x.ym)+'): '+nf(dp)+' departamentos auditados, '+nf(a.length)+' itens avaliados, '+nf(a.filter(i=>i.c==='ok').length)+' conformes, '+nf(a.filter(i=>i.c==='par').length)+' parcialmente conformes, '+nf(nok)+' não conformes'+(om?' e '+nf(om)+' oportunidades de melhoria':'')+'.'}}},
+  {id:'K12',b:'aud',cd:true,semSer:true,dep:'Qualidade · Auditoria interna',n:'Planos de ação da auditoria interna em dia',u:'%',t:'max',meta:100,
+    antV:'—',antD:'indicador novo · não estava na ata de 31/07/2025',
+    como:'Planos de ação abertos na auditoria interna geral cadastrada para o período que não estão atrasados (concluídos ou ainda no prazo) ÷ total de planos dessa auditoria.',
+    f:P=>{const x=aiAtual(P);if(!x)return {v:null,det:'nenhuma auditoria interna cadastrada para este período'};
+      const pt='Auditoria interna '+x.cod+' · '+ymTxt(x.ym),l=aiPlanos(x.cod);if(!l.length)return {v:null,det:'a auditoria '+x.cod+' não tem planos de ação no Qualiex',perTxt:pt};
+      const a=l.filter(p=>p.atr).length,d=l.filter(p=>p.done).length;
+      return {v:(l.length-a)/l.length*100,perTxt:pt,det:nf(a)+' atrasados de '+nf(l.length),txt:'Planos de ação da auditoria interna '+x.cod+': '+nf(l.length)+', sendo '+nf(d)+' concluídos, '+nf(l.length-a-d)+' em andamento no prazo e '+nf(a)+' atrasados.'}}}
+);
+['K8','K9','K10','K11','K12'].forEach(k=>{const i=ATA_IND.find(x=>x.id===k);if(!METAS[k])METAS[k]=[i.meta,i.meta]});
+const memoPl=l=>({tipo:'pct',okL:'em dia (não atrasados)',cols:['Plano','Auditoria','Galpão','Prazo','Situação','Responsável'],
+  rows:l.map(p=>({in:true,ok:!p.atr,c:[p.cod,p.aud,p.gp,dtx(p.fim),p.done?'Concluído':p.atr?'Atrasado':'Em andamento no prazo',p.resp]}))});
+const memoIt=l=>({tipo:'avg',nL:'pontos (conforme 100 · parcial 50 · não conforme 0)',cols:['Auditoria','Galpão','Data','Departamento','Item','Resposta','Pontos'],
+  rows:l.filter(avaliado).map(a=>({in:true,n:ptsAud(a),c:[a.cod,a.gp,dtx(a.dt),a.local,a.tit,RESP_AUD[a.c],nf(ptsAud(a))]}))});
+Object.assign(MEMO,{
+  K8:P=>({tipo:'pct',okL:'concluídas',cols:['Código','Inspeção','Galpão','Início','Status no Qualiex'],rows:inspProg(P).map(a=>({in:true,ok:a.ok,c:[a.cod,a.nome,a.gp,dtx(a.ini),a.st]}))}),
+  K9:P=>memoIt(inspItens(P)),K10:P=>memoPl(inspPlanos(P)),
+  K11:P=>{const x=aiAtual(P);return memoIt(x?aiItens(x.cod):[])},
+  K12:P=>{const x=aiAtual(P);return memoPl(x?aiPlanos(x.cod):[])}
+});
+const TAB_GRP={K6:'riscos',K7:'riscos',K8:'insp',K9:'insp',K10:'insp',K11:'audint',K12:'audint'};
+const tabDe=id=>TAB_GRP[id]||id;
+function fichasDe(ids){return ids.map(id=>(S.A||[]).find(x=>x.id===id)).filter(Boolean).map(fichaPrinc).join('')}
+const respPie=l=>pie([['ok',CV()],['par',CA()],['nok',CR()],['om','#2F6BFF'],['na','#A9B4C6']].map(([k,c])=>({l:RESP_AUD[k],v:l.filter(a=>a.c===k).length,c})),{donut:true});
+function porDepto(l){const m=new Map();l.forEach(a=>{const k=a.local||'(sem departamento)';const o=m.get(k)||{d:k,ok:0,par:0,nok:0,om:0};if(o[a.c]!=null)o[a.c]++;m.set(k,o)});
+  return [...m.values()].map(o=>{const n=o.ok+o.par+o.nok;o.conf=n?(o.ok*100+o.par*50)/n:null;o.n=n;return o})}
+
+function pageInsp(){
+  const P=S.R.P,MS=mesesP(P),ML=MS.map(m=>lab(m.k));
+  let h='<div class="ip">'+fichasDe(['K8','K9','K10']);
+  if(!fonteOk({b:'aud'}))return h+'<div class="empty">A fonte de Auditorias não está conectada.</div></div>';
+  const pr=inspProg(P),it=inspItens(P),av=it.filter(avaliado),pl=inspPlanos(P),atr=pl.filter(p=>p.atr);
+  h+=secao('Análises do período','inspeções internas · cada gráfico tem 📷 para copiar só ele');
+  h+=kstrip([[nf(pr.length),'Inspeções programadas'],[nf(pr.filter(a=>a.ok).length),'Concluídas',CV()],[nf(av.length),'Itens avaliados'],[nf(av.filter(a=>a.c==='nok').length),'Não conformidades',CR()],[nf(atr.length),'Planos atrasados',atr.length?CR():CV()]]);
+  const dep=porDepto(it).filter(o=>o.n).sort((a,b)=>b.nok-a.nok||a.d.localeCompare(b.d)).slice(0,12);
+  const gps=[...new Set(av.map(a=>a.gp))].sort();
+  h+='<div class="ata-gd">'
+    +pnl('Inspeções por mês',colsG(ML,[{n:'Concluídas',c:CV(),v:MS.map(m=>pr.filter(a=>a.ok&&noPer(a.ini,m)).length)},{n:'Não concluídas',c:CR(),v:MS.map(m=>pr.filter(a=>!a.ok&&noPer(a.ini,m)).length)}],{stack:true,H:240}))
+    +pnl('Respostas dos itens inspecionados',respPie(it))
+    +pnl('Conformidade mês a mês (%)',colsG(ML,[{n:'Conformidade',c:'#1747B8',v:MS.map(m=>{const c=confDe(it.filter(a=>noPer(a.dt,m)));return c==null?0:Math.round(c)})}],{H:240,max:100}))
+    +pnl('Conformidade por galpão (%)',gps.length?colsG(gps,[{n:'Conformidade',c:'#0E8A7D',v:gps.map(g=>Math.round(confDe(av.filter(a=>a.gp===g))||0))}],{H:240,max:100}):'<div class="empty sm">Sem itens avaliados no período.</div>')
+    +pnl('Departamentos com mais não conformidades',dep.some(o=>o.nok)?hbarG(dep.map(o=>o.d),[{n:'Não conformes',c:CR(),v:dep.map(o=>o.nok)},{n:'Parciais',c:CA(),v:dep.map(o=>o.par)}],{pl:150}):'<div class="empty sm">Nenhuma não conformidade no período. ✔</div>','w')
+    +pnl('Planos de ação atrasados',atr.length?tabela(['Plano','Inspeção','Galpão','Prazo','Responsável'],atr.sort((a,b)=>(a.fim||0)-(b.fim||0)).slice(0,25).map(p=>[esc(p.cod),esc(p.aud),esc(p.gp),dtx(p.fim),esc(p.resp)])):'<div class="empty sm">Nenhum plano atrasado. ✔</div>','w')
+    +'</div>';
+  return h+'</div>';
+}
+
+/* ---- cadastro das auditorias internas gerais ---- */
+function aiCadastro(){
+  const R=aiReg(),cods=new Map();(S.audRes||[]).forEach(a=>cods.set(a.cod,a.nome));S.aud.forEach(a=>{if(!cods.has(a.cod))cods.set(a.cod,'')});
+  const pode=!biPortal()||METAS_PODE;
+  let b='<p class="mut" style="margin:0 0 10px">Informe o código da auditoria interna geral (a que passa em todos os departamentos antes da auditoria externa) e o mês/ano. O cadastro fica gravado na planilha do portal e vale para todo mundo que abrir o BI.'+(pode?'':' <b>Você não tem permissão para cadastrar:</b> peça para um administrador do portal.')+'</p>';
+  b+='<div class="ai-form"><label>Código da auditoria<input id="aiCod" list="aiCods" placeholder="ex.: 245" autocomplete="off"></label>'
+    +'<datalist id="aiCods">'+[...cods.entries()].slice(0,800).map(([c,n])=>'<option value="'+esc(c)+'">'+esc(n)+'</option>').join('')+'</datalist>'
+    +'<label>Mês/ano<input id="aiYm" type="month"></label><button class="btn" data-a="aiadd"'+(pode?'':' disabled')+'>➕ Cadastrar</button><span id="aiMsg" class="mut"></span></div>';
+  b+=R.length?tabela(['Código','Auditoria no Qualiex','Mês/ano','Itens no Qualiex',''],R.map(o=>{const f=aiInfo(o.cod);
+      return [(o.cod===((aiAtual(S.R.P)||{}).cod)?'<b>'+esc(o.cod)+'</b>':esc(o.cod)),f.achou?esc(f.nome||'(sem nome)'):'<span style="color:'+CR()+'">não encontrada no Qualiex</span>',esc(ymTxt(o.ym)),nf(f.itens),
+        pode?'<button class="shotb" data-a="airem" data-v="'+esc(o.cod)+'" title="Tirar do cadastro">🗑 Remover</button>':'']})):'<div class="empty sm">Nenhuma auditoria interna cadastrada ainda.</div>';
+  return cardP('Auditorias internas cadastradas','',b,'Auditorias internas cadastradas','ip-card ai-cad');
+}
+function pageAudInt(){
+  const P=S.R.P,x=aiAtual(P),L=aiDoPeriodo(P);
+  let h='<div class="ip">';
+  if(L.length>1)h+='<div class="ai-sel"><b>Auditoria do período:</b>'+L.map(o=>'<button data-a="aisel" data-v="'+esc(o.cod)+'" aria-pressed="'+(x&&x.cod===o.cod)+'">'+esc(o.cod)+' · '+esc(ymTxt(o.ym))+'</button>').join('')+'</div>';
+  if(!x){h+='<div class="empty">Nenhuma auditoria interna cadastrada com mês dentro de '+esc(P.txt)+'. Cadastre o código abaixo ou mude o período no filtro.</div>';return h+aiCadastro()+'</div>'}
+  h+=fichasDe(['K11','K12']);
+  const it=aiItens(x.cod),av=it.filter(avaliado),pl=aiPlanos(x.cod),atr=pl.filter(p=>p.atr),f=aiInfo(x.cod),dep=porDepto(it).filter(o=>o.n);
+  if(it.length){
+    h+=secao('Análise da auditoria interna '+esc(x.cod),esc((f.nome?f.nome+' · ':'')+ymTxt(x.ym)+(f.st?' · status: '+f.st:'')));
+    h+=kstrip([[nf(dep.length),'Departamentos auditados'],[nf(av.length),'Itens avaliados'],[nf(av.filter(a=>a.c==='ok').length),'Conformes',CV()],[nf(av.filter(a=>a.c==='par').length),'Parciais',CA()],[nf(av.filter(a=>a.c==='nok').length),'Não conformes',CR()],[nf(it.filter(a=>a.c==='om').length),'Oportunidades de melhoria'],[nf(pl.length)+(atr.length?' ('+nf(atr.length)+' atras.)':''),'Planos de ação',atr.length?CR():null]]);
+    const dc=dep.slice().sort((a,b)=>a.conf-b.conf||a.d.localeCompare(b.d));
+    const ev=aiReg().slice().reverse().map(o=>({o,c:confDe(aiItens(o.cod))})).filter(e=>e.c!=null).slice(-8);
+    const nok=it.filter(a=>a.c==='nok'||a.c==='par').sort((a,b)=>(a.c==='nok'?0:1)-(b.c==='nok'?0:1)||String(a.local).localeCompare(String(b.local)));
+    h+='<div class="ata-gd">'
+      +pnl('Conformidade por departamento (%)',dc.length?hbarG(dc.map(o=>o.d),[{n:'Conformidade',c:'#1747B8',v:dc.map(o=>Math.round(o.conf)),fmt:v=>nf(v)+'%'}],{pl:150,zero:true}):'<div class="empty sm">Sem itens avaliados.</div>','w')
+      +pnl('Respostas dos itens',respPie(it))
+      +pnl('Situação dos planos de ação',pie([{l:'Concluídos',v:pl.filter(p=>p.done).length,c:CV()},{l:'Em andamento no prazo',v:pl.filter(p=>!p.done&&!p.atr).length,c:'#2F6BFF'},{l:'Atrasados',v:atr.length,c:CR()}],{donut:true}))
+      +pnl('Itens por departamento',hbarG(dep.slice().sort((a,b)=>b.n-a.n).map(o=>o.d),[{n:'Conformes',c:CV(),v:dep.slice().sort((a,b)=>b.n-a.n).map(o=>o.ok)},{n:'Parciais',c:CA(),v:dep.slice().sort((a,b)=>b.n-a.n).map(o=>o.par)},{n:'Não conformes',c:CR(),v:dep.slice().sort((a,b)=>b.n-a.n).map(o=>o.nok)}],{pl:150}),'w')
+      +(ev.length>1?pnl('Evolução entre auditorias internas (%)',colsG(ev.map(e=>e.o.cod+' · '+lab(e.o.ym)),[{n:'Conformidade',c:'#0E8A7D',v:ev.map(e=>Math.round(e.c))}],{H:240,max:100}),'w'):'')
+      +pnl('Não conformidades e itens parciais',nok.length?tabela(['Departamento','Item','Resposta'],nok.slice(0,40).map(a=>[esc(a.local||'—'),esc(a.tit),'<b style="color:'+(a.c==='nok'?CR():CA())+'">'+esc(RESP_AUD[a.c])+'</b>'])):'<div class="empty sm">Nenhuma não conformidade. ✔</div>','w')
+      +pnl('Planos de ação da auditoria',pl.length?tabela(['Plano','Galpão','Prazo','Situação','Responsável'],pl.slice().sort((a,b)=>(b.atr-a.atr)||((a.fim||0)-(b.fim||0))).slice(0,40).map(p=>[esc(p.cod),esc(p.gp),dtx(p.fim),p.done?'Concluído':p.atr?'<b style="color:'+CR()+'">Atrasado</b>':'No prazo',esc(p.resp)])):'<div class="empty sm">Sem planos de ação.</div>','w')
+      +'</div>';
+  }else h+='<div class="empty">A auditoria '+esc(x.cod)+' ainda não tem itens no relatório de auditorias do Qualiex'+(f.achou?'':' (código não encontrado: confira se está certo)')+'.</div>';
+  return h+aiCadastro()+'</div>';
+}
+function aiGravar(o,okMsg){
+  gravarMetasLocais(o);Object.assign(CONFIG.METAS,o);const bi=biPortal(),k=Object.keys(o)[0];
+  const fim=t=>{calc();render();toast(t,8000)};
+  if(!bi){fim(okMsg+' neste navegador (fora do portal não dá para gravar para todos).');return}
+  if(!METAS_PODE){fim(okMsg+' só neste navegador: você não tem permissão para gravar na planilha do portal.');return}
+  const m=$('aiMsg');if(m)m.textContent='Gravando na planilha do portal…';
+  bi.salvarMetas(o).then(d=>{aplicarMetas(d);const ok=(d.metas||{})[k]&&+d.metas[k][0]===+o[k][0];
+      fim(ok?okMsg+' na planilha do portal ✔ Vale para todo mundo que abrir o BI.':okMsg+' só neste navegador: a planilha do portal não aceitou (atualize o script da Plataforma BI).')})
+    .catch(e=>fim(okMsg+' só neste navegador. O portal não respondeu: '+((e&&e.message)||e)))}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a="aiadd"],[data-a="airem"],[data-a="aisel"]');if(!b)return;e.preventDefault();e.stopPropagation();
+  const a=b.dataset.a;
+  if(a==='aisel'){S.aiSel=b.dataset.v;calc();render();return}
+  if(a==='airem'){const c=b.dataset.v;if(!confirm('Tirar a auditoria '+c+' do cadastro de auditorias internas?'))return;const o={};o[AI_PFX+c]=[0,0];aiGravar(o,'Auditoria '+c+' removida');return}
+  const c=String(($('aiCod')||{}).value||'').trim().replace(/\|/g,''),ym=String(($('aiYm')||{}).value||'').trim(),msg=$('aiMsg');
+  if(!c){msg.innerHTML='<span style="color:#C0304F">Informe o código da auditoria.</span>';return}
+  if(!/^\d{4}-\d{2}$/.test(ym)){msg.innerHTML='<span style="color:#C0304F">Escolha o mês e o ano.</span>';return}
+  const o={},v=+ym.replace('-','');o[AI_PFX+c]=[v,v];S.aiSel=c;
+  aiGravar(o,'Auditoria interna '+c+' ('+ymTxt(ym)+') cadastrada'+(aiInfo(c).achou?'':' (atenção: código ainda não aparece no Qualiex)'))},true);
+/* ao escolher um código conhecido, sugere o mês/ano da data de início */
+document.addEventListener('change',e=>{if(!e.target||e.target.id!=='aiCod')return;const f=aiInfo(String(e.target.value).trim()),y=$('aiYm');if(f.ini&&y&&!y.value)y.value=mkD(f.ini)},true);
+
 /* ---- aba Metas: metas dos indicadores da ATA ---- */
 function vMetas(){
   const ed=!!S.edm,podeGravar=!!biPortal()&&METAS_PODE,A=S.A||[];
   let h=secT('2','Metas dos indicadores da ATA','meta de cada indicador · começa com a meta da '+esc(ATA_DOC)+' · altere aqui quando a diretoria mudar');
-  h+='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px"><button class="btn" data-a="edmetas">'+(ed?'Cancelar edição':'✏️ Editar metas')+'</button><span class="mut" style="color:#C9D6F5">'+(podeGravar?'As metas ficam gravadas na planilha do portal.':'Fora do portal (ou sem permissão), a meta nova vale só nesta tela até recarregar.')+'</span></div>';
+  h+='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px"><button class="btn" data-a="edmetas">'+(ed?'Cancelar edição':'✏️ Editar metas')+'</button><span class="mut" style="color:#C9D6F5">'+('As metas ficam salvas neste navegador'+(podeGravar?' e o portal tenta gravar na planilha de metas.':'.')+' Em outro computador, salve de novo por lá.')+'</span></div>';
   h+=cardP('Metas','',
     '<div class="tw"><table><thead><tr><th>Indicador</th><th>Departamento</th><th>Sentido</th><th class="num">Meta atual</th><th class="num">Meta da ata</th><th class="num">Resultado ('+esc(S.R.P.txt)+')</th><th>Como medimos</th></tr></thead><tbody>'
     +A.map(o=>'<tr><td><b>'+esc(o.n)+'</b></td><td class="nw">'+esc(o.dep)+'</td><td class="nw">'+(o.t==='max'?'quanto maior, melhor':'quanto menor, melhor')+'</td>'
@@ -2056,7 +2215,11 @@ function urlDe(f){return f.url+(f.url.indexOf('?')>=0?'&':'?')+'formato=json&tok
 /* ---- Metas: ficam na aba "Metas" da planilha do portal. Editadas aqui (aba 4 · Metas e regras) ou no Painel da Equipe. ---- */
 let METAS_INFO={},METAS_ORIGEM='arquivo',METAS_PODE=false;
 function biPortal(){try{const p=window.parent;return p&&p!==window&&p.BI&&p.BI.metas?p.BI:null}catch(e){return null}}
-function aplicarMetas(d){Object.keys(d.metas||{}).forEach(k=>{CONFIG.METAS[k]=d.metas[k]});METAS_INFO=d.info||{};METAS_PODE=!!d.podeEditar;METAS_ORIGEM='planilha'}
+const LSK_METAS='sgi_metas_ata_v1';
+function metasLocais(){try{return JSON.parse(localStorage.getItem(LSK_METAS)||'{}')||{}}catch(e){return {}}}
+function gravarMetasLocais(o){try{const m=metasLocais();Object.assign(m,o);localStorage.setItem(LSK_METAS,JSON.stringify(m));return true}catch(e){return false}}
+(function(){const L=metasLocais();Object.keys(L).forEach(k=>{if(Array.isArray(L[k]))CONFIG.METAS[k]=L[k]})})();
+function aplicarMetas(d){Object.keys(d.metas||{}).forEach(k=>{CONFIG.METAS[k]=d.metas[k]});const L=metasLocais();Object.keys(L).forEach(k=>{if(!(d.metas||{})[k]&&Array.isArray(L[k]))CONFIG.METAS[k]=L[k]});METAS_INFO=d.info||{};METAS_PODE=!!d.podeEditar;METAS_ORIGEM='planilha'}
 function lerMetasRemotas(){const bi=biPortal();
   /* no máximo 6 s esperando as metas: se o portal não responder, segue com as do arquivo */
   if(bi)return Promise.race([bi.metas().then(aplicarMetas),new Promise((r,x)=>setTimeout(()=>x(new Error('o portal não respondeu')),6000))]).catch(e=>{METAS_ORIGEM='erro: '+(e.message||e)});
@@ -2070,11 +2233,13 @@ function salvarMetas(){
   if(ruim){msg.innerHTML='<span style="color:#C0304F">Preencha meta e tolerância de “'+esc(nome(ruim))+'”.</span>';return}
   const err=Object.keys(novas).find(id=>{const i=IND.find(x=>x.id===id),[m,t]=novas[id];return i&&(i.t==='min'?t<m:t>m)});
   if(err){msg.innerHTML='<span style="color:#C0304F">“'+esc(nome(err))+'”: a tolerância não pode ser melhor que a meta.</span>';return}
+  const ata={};Object.keys(novas).forEach(k=>{if(/^K\d+$/.test(k))ata[k]=novas[k]});const loc=Object.keys(ata).length?gravarMetasLocais(ata):false;Object.assign(CONFIG.METAS,ata);
   const bi=biPortal();
-  if(!bi||!METAS_PODE){Object.keys(novas).forEach(k=>CONFIG.METAS[k]=novas[k]);S.edm=false;calc();render();toast('Metas aplicadas só nesta tela (não gravadas).',4000);return}
+  if(!bi||!METAS_PODE){Object.keys(novas).forEach(k=>CONFIG.METAS[k]=novas[k]);S.edm=false;calc();render();toast(loc?'Metas salvas neste navegador ✔ Continuam valendo quando você abrir o painel de novo neste computador.':'Metas aplicadas só nesta tela: este navegador não deixou gravar.',6000);return}
   msg.textContent='Salvando…';
-  bi.salvarMetas(novas).then(d=>{aplicarMetas(d);S.edm=false;calc();render();toast(d.alteradas?d.alteradas+' meta(s) salva(s). Já vale para o Indicadores do SGI e o Painel da Equipe.':'Nada mudou.',5000)})
-    .catch(e=>{msg.innerHTML='<span style="color:#C0304F">Não salvou: '+esc(e.message||e)+'</span>'});
+  bi.salvarMetas(novas).then(d=>{aplicarMetas(d);const naoPortal=Object.keys(ata).filter(k=>!(d.metas||{})[k]);S.edm=false;calc();render();
+      toast(naoPortal.length?(loc?'Metas da ATA salvas neste navegador ✔ (a planilha de metas do portal ainda não tem essas linhas).':'O portal não gravou as metas da ATA e este navegador não deixou guardar.'):(d.alteradas?d.alteradas+' meta(s) salva(s) na planilha do portal ✔':'Nada mudou.'),7000)})
+    .catch(e=>{if(loc){S.edm=false;calc();render();toast('O portal não respondeu, mas as metas da ATA ficaram salvas neste navegador ✔',7000)}else msg.innerHTML='<span style="color:#C0304F">Não salvou: '+esc(e.message||e)+'</span>'});
 }
 function carregar(){
   const ks=Object.keys(CONFIG.FONTES), dados={}, comUrl=ks.filter(k=>CONFIG.FONTES[k].url);
