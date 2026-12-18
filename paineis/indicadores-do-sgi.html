@@ -652,6 +652,8 @@ body.memo-on{overflow:hidden}
 .ip-det{display:block;font-size:13px;color:var(--ink2);margin-top:2px}
 .ai-form{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:0 0 14px}.ai-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#4A5873}
 .ai-form input{font:inherit;font-size:14px;padding:8px 10px;border:1px solid #C9D2E0;border-radius:8px;min-width:170px;background:#fff;color:#14213D}
+.ata-tb:has(.pl-desc) th:nth-child(2){text-align:left}
+.ata-tb td .pl-desc{display:block;text-align:left;white-space:normal;min-width:260px;max-width:520px;line-height:1.35}
 .ai-chip{display:inline-flex;align-items:center;gap:4px;background:#EEF4FF;border:1px solid #C9D6F5;border-radius:99px;padding:2px 4px 2px 10px;font-size:12.5px;white-space:nowrap}.ai-chip small{color:#6B7A93}.ai-chip button{border:0;background:none;cursor:pointer;color:#A3243F;font-size:12px;padding:2px 5px}
 .ai-sel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 14px;color:#14213D}.ai-sel button{font:inherit;font-size:13px;padding:6px 12px;border-radius:99px;border:1px solid #C9D2E0;background:#fff;cursor:pointer}
 .ai-sel button[aria-pressed="true"]{background:#1747B8;color:#fff;border-color:#1747B8}
@@ -823,9 +825,10 @@ function lerRnc(d){
     return o;
   }).filter(o=>o.cod&&o.tipo&&o.emissao);
   const m=new Map();rnc.forEach(r=>m.set(norm(r.cod),r));
+  const iDs=achaCol(d.planos||{},['Descrição da ação','Descrição','O que?','O que será feito?','O que será feito? (What?)','Nome','Título'],[['o que'],['what'],['descricao'],['nome'],['titulo']]);
   S.rpl=(d.planos&&d.planos.rows||[]).map(r=>{
     const st=norm(gp(r,'Status')),fim=pdata(gp(r,'Data de término'));
-    const p={cod:str(gp(r,'Código')),fim,concl:pdata(gp(r,'Concluída em')),done:st==='concluido',ina:st==='suspenso'||st==='cancelado',occ:str(gp(r,'Código da ocorrência')),resp:str(gp(r,'Responsável pela ação (Quem?)'))};
+    const p={cod:str(gp(r,'Código')),fim,concl:pdata(gp(r,'Concluída em')),done:st==='concluido',ina:st==='suspenso'||st==='cancelado',occ:str(gp(r,'Código da ocorrência')),resp:str(gp(r,'Responsável pela ação (Quem?)')),desc:iDs>=0?str(r[iDs]):''};
     const rr=m.get(norm(p.occ));if(rr)rr.planos.push(p);return p;
   });
   rnc.forEach(r=>{const pl=r.planos.filter(p=>!p.ina);r.fimPl=(pl.length&&pl.every(p=>p.done))?new Date(Math.max(...pl.map(p=>p.concl?p.concl.getTime():0))):null;if(r.fimPl&&r.fimPl.getTime()===0)r.fimPl=null;
@@ -852,8 +855,9 @@ function lerAud(d){
   S.aud=(d.auditorias&&d.auditorias.rows||[]).map(r=>({gp:str(g(r,'Galpão')).toUpperCase()||'OUTROS',cod:str(g(r,'Código da auditoria')),dt:pdata(g(r,'Data de início da auditoria')),
     status:str(g(r,'Status da auditoria')),local:(iLoc>=0?str(r[iLoc]):'')||(iNor>=0?str(r[iNor]):''),pert:iLoc>=0?str(r[iLoc]):'',norma:iNor>=0?str(r[iNor]):'',tit:iTit>=0?str(r[iTit]):'',c:classeAud(str(g(r,'Resposta do item'))),w:numv(g(r,'Peso do item'))||1})).filter(o=>o.cod&&o.dt);
   const ag=new Map();S.aud.forEach(a=>ag.set(a.cod,a.gp));
+  const iDs=achaCol(d.planos||{},['Descrição da ação','Descrição','O que?','O que será feito?','O que será feito? (What?)','Nome','Título'],[['o que'],['what'],['descricao'],['nome'],['titulo']]);
   S.apl=(d.planos&&d.planos.rows||[]).map(r=>{const st=norm(gp(r,'Status')),fim=pdata(gp(r,'Data de término'));
-    const p={cod:str(gp(r,'Código')),fim,done:st==='concluido',ina:st==='suspenso'||st==='cancelado',aud:str(gp(r,'Código da Auditoria')),resp:str(gp(r,'Responsável pela ação (Quem?)'))};
+    const p={cod:str(gp(r,'Código')),fim,done:st==='concluido',ina:st==='suspenso'||st==='cancelado',aud:str(gp(r,'Código da Auditoria')),resp:str(gp(r,'Responsável pela ação (Quem?)')),desc:iDs>=0?str(r[iDs]):''};
     p.gp=ag.get(p.aud)||'OUTROS';p.atr=!p.done&&!p.ina&&!!fim&&fim<HOJE;return p}).filter(p=>p.cod);
   /* relatório 00-0033 (aba Auditorias (resumo)): programa oficial */
   const tr=d.resumo||{}, gr=leitor(tr);S.audRes=(tr.rows||[]).map(r=>({cod:str(gr(r,'code')),nome:str(gr(r,'name')),ini:pdata(gr(r,'start_date')),st:+str(gr(r,'id_status'))||0})).filter(o=>o.cod&&o.ini);
@@ -1991,7 +1995,7 @@ const RESP_AUD={ok:'Conforme',par:'Parcialmente conforme',nok:'Não conforme',om
 function aiItens(cod){const n=norm(cod);return S.aud.filter(a=>norm(a.cod)===n&&cdOk(a.gp)).map(a=>Object.assign({},a,{local:a.norma||a.pert||a.local}))}
 function aiPlanos(cod){const R=aiRncs(cod);
   if(R.length){const set=new Set(R.map(norm)),mr=new Map((S.rnc||[]).map(r=>[norm(r.cod),r]));
-    return (S.rpl||[]).filter(p=>set.has(norm(p.occ))&&!p.ina).map(p=>{const r=mr.get(norm(p.occ));return {cod:p.cod,aud:p.occ,gp:r?r.cd:'',fim:p.fim,done:p.done,ina:p.ina,resp:p.resp,atr:!p.done&&!!p.fim&&p.fim<HOJE}}).filter(p=>!p.gp||cdOk(p.gp))}
+    return (S.rpl||[]).filter(p=>set.has(norm(p.occ))&&!p.ina).map(p=>{const r=mr.get(norm(p.occ));return {cod:p.cod,aud:p.occ,gp:r?r.cd:'',fim:p.fim,done:p.done,ina:p.ina,resp:p.resp,desc:p.desc,atr:!p.done&&!!p.fim&&p.fim<HOJE}}).filter(p=>!p.gp||cdOk(p.gp))}
   const n=norm(cod);return S.apl.filter(p=>norm(p.aud)===n&&!p.ina&&cdOk(p.gp))}
 const aiPlOrig=cod=>{const R=aiRncs(cod);return R.length?'RNC '+R.join(', '):'planos da própria auditoria no Qualiex'};
 /* inspeções internas = todas as auditorias internas do Qualiex, menos as auditorias internas gerais cadastradas */
@@ -2036,8 +2040,8 @@ ATA_IND.push(
       return {v:(l.length-a)/l.length*100,perTxt:pt,det:nf(a)+' atrasados de '+nf(l.length),txt:'Planos de ação da auditoria interna '+x.cod+' ('+aiPlOrig(x.cod)+'): '+nf(l.length)+', sendo '+nf(d)+' concluídos, '+nf(l.length-a-d)+' em andamento no prazo e '+nf(a)+' atrasados.'}}}
 );
 ['K8','K9','K10','K11','K12'].forEach(k=>{const i=ATA_IND.find(x=>x.id===k);if(!METAS[k])METAS[k]=[i.meta,i.meta]});
-const memoPl=l=>({tipo:'pct',okL:'em dia (não atrasados)',cols:['Plano','Auditoria / RNC','Galpão','Prazo','Situação','Responsável'],
-  rows:l.map(p=>({in:true,ok:!p.atr,c:[p.cod,p.aud,p.gp,dtx(p.fim),p.done?'Concluído':p.atr?'Atrasado':'Em andamento no prazo',p.resp]}))});
+const memoPl=l=>({tipo:'pct',okL:'em dia (não atrasados)',cols:['Plano','Descrição do plano','Auditoria / RNC','Galpão','Prazo','Situação','Responsável'],
+  rows:l.map(p=>({in:true,ok:!p.atr,c:[p.cod,p.desc||'',p.aud,p.gp,dtx(p.fim),p.done?'Concluído':p.atr?'Atrasado':'Em andamento no prazo',p.resp]}))});
 const memoIt=(l,lc)=>({tipo:'avg',nL:'pontos (conforme 100 · parcial 50 · não conforme 0)',cols:['Auditoria','Galpão','Data',lc||'Local (item pertence à)','Título do item','Resposta','Pontos'],
   rows:l.filter(avaliado).map(a=>({in:true,n:ptsAud(a),c:[a.cod,a.gp,dtx(a.dt),a.local,a.tit,RESP_AUD[a.c],nf(ptsAud(a))]}))});
 Object.assign(MEMO,{
@@ -2074,7 +2078,7 @@ function pageInsp(){
     +pnl('Conformidade por galpão (%)',gps.length?colsG(gps,[{n:'Conformidade',c:'#0E8A7D',v:gps.map(g=>Math.round(confDe(av.filter(a=>a.gp===g))||0))}],{H:240,max:100}):'<div class="empty sm">Sem itens avaliados no período.</div>')
     +pnl('Locais com mais não conformidades',dep.some(o=>o.nok)?hbarG(rotL(dep.map(o=>o.d)),[{n:'Não conformes',c:CR(),v:dep.map(o=>o.nok)},{n:'Parciais',c:CA(),v:dep.map(o=>o.par)}],{lc:40,W:900}):'<div class="empty sm">Nenhuma não conformidade no período. ✔</div>','w')
     +pnl('Itens com mais não conformidades (título do item)',(()=>{const t=topN(contar(av.filter(a=>a.c==='nok'),a=>a.tit||'(sem título)'),10).filter(x=>x.l!=='Outros');return t.length?hbarG(rotL(t.map(x=>x.l)),[{n:'Não conformes',c:CR(),v:t.map(x=>x.v)}],{lc:44,W:900}):'<div class="empty sm">Nenhuma não conformidade no período. ✔</div>'})(),'w')
-    +pnl('Planos de ação atrasados',atr.length?tabela(['Plano','Inspeção','Galpão','Prazo','Responsável'],atr.sort((a,b)=>(a.fim||0)-(b.fim||0)).slice(0,25).map(p=>[esc(p.cod),esc(p.aud),esc(p.gp),dtx(p.fim),esc(p.resp)])):'<div class="empty sm">Nenhum plano atrasado. ✔</div>','w')
+    +pnl('Planos de ação atrasados',atr.length?tabela(['Plano','Descrição do plano de ação','Inspeção','Galpão','Prazo','Responsável'],atr.sort((a,b)=>(a.fim||0)-(b.fim||0)).slice(0,25).map(p=>[esc(p.cod),'<span class="pl-desc">'+esc(p.desc||'—')+'</span>',esc(p.aud),esc(p.gp),dtx(p.fim),esc(p.resp)])):'<div class="empty sm">Nenhum plano atrasado. ✔</div>','w')
     +'</div>';
   return h+'</div>';
 }
@@ -2119,7 +2123,7 @@ function pageAudInt(){
       +pnl('Itens por local (norma do item)',(()=>{const d=dep.slice().sort((a,b)=>b.n-a.n);return hStack(rotL(d.map(o=>o.d)),[{n:'Conformes',c:CV(),v:d.map(o=>o.ok)},{n:'Parciais',c:CA(),v:d.map(o=>o.par)},{n:'Não conformes',c:CR(),v:d.map(o=>o.nok)}])})(),'w')
       +(ev.length>1?pnl('Evolução entre auditorias internas (%)',colsG(ev.map(e=>e.o.cod+' · '+lab(e.o.ym)),[{n:'Conformidade',c:'#0E8A7D',v:ev.map(e=>Math.round(e.c))}],{H:240,max:100}),'w'):'')
       +pnl('Não conformidades e itens parciais',nok.length?tabela(['Local (norma do item)','Item (título do item)','Resposta'],nok.slice(0,40).map(a=>[esc(a.local||'—'),esc(a.tit),'<b style="color:'+(a.c==='nok'?CR():CA())+'">'+esc(RESP_AUD[a.c])+'</b>'])):'<div class="empty sm">Nenhuma não conformidade. ✔</div>','w')
-      +pnl('Planos de ação · '+esc(aiPlOrig(x.cod)),pl.length?tabela(['Plano','RNC / auditoria','Prazo','Situação','Responsável'],pl.slice().sort((a,b)=>(b.atr-a.atr)||((a.fim||0)-(b.fim||0))).slice(0,40).map(p=>[esc(p.cod),esc(p.aud),dtx(p.fim),p.done?'Concluído':p.atr?'<b style="color:'+CR()+'">Atrasado</b>':'No prazo',esc(p.resp)])):'<div class="empty sm">'+(aiRncs(x.cod).length?'A RNC cadastrada ainda não tem planos de ação.':'Cadastre a RNC desta auditoria (no cadastro abaixo) para puxar os planos de ação.')+'</div>','w')
+      +pnl('Planos de ação · '+esc(aiPlOrig(x.cod)),pl.length?tabela(['Plano','Descrição do plano de ação','RNC / auditoria','Prazo','Situação','Responsável'],pl.slice().sort((a,b)=>(b.atr-a.atr)||((a.fim||0)-(b.fim||0))).slice(0,40).map(p=>[esc(p.cod),'<span class="pl-desc">'+esc(p.desc||'—')+'</span>',esc(p.aud),dtx(p.fim),p.done?'Concluído':p.atr?'<b style="color:'+CR()+'">Atrasado</b>':'No prazo',esc(p.resp)])):'<div class="empty sm">'+(aiRncs(x.cod).length?'A RNC cadastrada ainda não tem planos de ação.':'Cadastre a RNC desta auditoria (no cadastro abaixo) para puxar os planos de ação.')+'</div>','w')
       +'</div>';
   }else h+='<div class="empty">A auditoria '+esc(x.cod)+' ainda não tem itens no relatório de auditorias do Qualiex'+(f.achou?'':' (código não encontrado: confira se está certo)')+'.</div>';
   return h+aiCadastro()+'</div>';
