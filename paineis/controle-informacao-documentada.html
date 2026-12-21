@@ -712,10 +712,11 @@ function vDetalhe(){
 }
 
 /* ---------- Documentos regulatórios · Matriz e Sanca (só pasta Regulatórios) ----------
-   Nesta aba o prazo é contado SÓ pela Data de Validade (vigentes e obsoletos). */
+   Vigentes: prazo = a data mais próxima entre próxima revisão e validade (regra do BI).
+   Obsoletos: o Qualiex apaga as datas de revisão, então o prazo é a Data de Validade ("Válido Até"). */
 const GALPS=['Matriz','Sanca','PierServ (geral)'];
-const RST_L={vencido:'Validade vencida',v30:'Vence em até 30 dias',v90:'Vence em 31 a 90 dias',ok:'Em dia (mais de 90 dias)',semdata:'Sem validade'};
-function regPrep(r){const dias=r.val?diasAte(r.val):null;return Object.assign({},r,{st:classificar(r.val,dias),dias,ref:r.val,drv:'Validade'})}
+const RST_L={vencido:'Prazo vencido',v30:'Vence em até 30 dias',v90:'Vence em 31 a 90 dias',ok:'Em dia (mais de 90 dias)',semdata:'Sem prazo definido'};
+function regPrep(r){if(!r.obs)return r;const dias=r.val?diasAte(r.val):null;return Object.assign({},r,{st:classificar(r.val,dias),dias,ref:r.val,drv:'Validade'})}
 function regBase(){return filtrar(S.docs,{semStatus:true,semBucket:true,semIdade:true}).filter(ehReg).map(regPrep)}
 function regObs(){return filtrar(S.obs,{semStatus:true,semBucket:true,semIdade:true}).filter(ehReg).map(regPrep)}
 const regDoGalp=L=>S.regG?L.filter(r=>r.galp===S.regG):L;
@@ -733,27 +734,27 @@ function vReg(){
   const nomeG=S.regG||'Matriz, Sanca e geral',sitTxt={vig:'vigentes',obs:'obsoletos',todos:'vigentes e obsoletos'}[S.regSit];
   let h='<div class="card" style="margin-bottom:14px"><div class="rg-sel"><b>Galpão:</b>'+[['','Todos'],['Matriz','Matriz'],['Sanca','Sanca'],['PierServ (geral)','PierServ (geral)']].map(([v,t])=>'<button data-a="rgal" data-v="'+encodeURIComponent(v)+'" aria-pressed="'+(S.regG===v)+'">'+t+' <b>'+nf(v?all.filter(r=>r.galp===v).length:all.length)+'</b></button>').join('')
     +'</div><div class="rg-sel" style="margin-top:10px"><b>Situação:</b>'+[['todos','Todos',V.length+O.length],['vig','Vigentes',V.length],['obs','Obsoletos',O.length]].map(([v,t,n])=>'<button data-a="rgsit" data-v="'+v+'" aria-pressed="'+(S.regSit===v)+'">'+t+' <b>'+nf(n)+'</b></button>').join('')
-    +'<span class="rg-nota">Só a pasta <b>Documentos Regulatórios</b>. Prazo e situação contados pela <b>Data de Validade</b>. O galpão sai do nome/pasta do documento (Matriz, 841 ou Sanca); o que não cita galpão fica como PierServ (geral).</span></div></div>';
+    +'<span class="rg-nota">Só a pasta <b>Documentos Regulatórios</b>. Prazo: vigentes pela data mais próxima entre próxima revisão e validade; <b>obsoletos pela Data de Validade</b> (o Qualiex apaga as datas de revisão). O galpão sai do nome/pasta do documento (Matriz, 841 ou Sanca); o que não cita galpão fica como PierServ (geral).</span></div></div>';
   if(!all.length)return h+'<div class="empty">Nenhum documento da pasta Regulatórios com os filtros atuais.</div>';
   // indicadores
   h+='<div class="grid g6" style="grid-template-columns:repeat(7,minmax(0,1fr))">'
     +kpi('k-acc',nf(R.total),'Documentos regulatórios',esc(nomeG)+' · '+nf(vg.length)+' vigentes · '+nf(ob.length)+' obsoletos','rgst:')
-    +kpi('k-venc',nf(c.vencido),'Validade vencida',pct(c.vencido,R.total)+'% · '+nf(ob.filter(r=>r.st==='vencido').length)+' obsoletos','rgst:vencido')
+    +kpi('k-venc',nf(c.vencido),'Prazo vencido',pct(c.vencido,R.total)+'% · '+nf(ob.filter(r=>r.st==='vencido').length)+' obsoletos','rgst:vencido')
     +kpi('k-v30',nf(c.v30),'Vencem em até 30 dias','renovar já','rgst:v30')
     +kpi('',nf(c.v90),'Vencem em 31 a 90 dias','programar a renovação','rgst:v90')
-    +kpi('',nf(c.semdata),'Sem validade','documento sem data de validade','rgst:semdata')
-    +kpi('k-ok',pct(emDia(c),R.total)+'%','Validade em dia','não vencidos e com validade','rgst:ok')
+    +kpi('',nf(c.semdata),'Sem prazo definido','sem próxima revisão nem validade','rgst:semdata')
+    +kpi('k-ok',pct(emDia(c),R.total)+'%','Controle em dia','com prazo definido e não vencido','rgst:ok')
     +kpi('',nf(ob.length),'Obsoletos',ob.length?nf(ob.filter(r=>r.obsEm&&diasAte(r.obsEm)>=-90).length)+' nos últimos 90 dias':'nenhum obsoleto','rgst:obs')
     +'</div>';
   // Matriz × Sanca
   const grp=L=>{const x=resumo(L).c;return {t:L.length,vencido:x.vencido,v30:x.v30,v90:x.v90,semdata:x.semdata,ok:x.ok,obs:L.filter(r=>r.obs).length}};
   const G=GALPS.map(gn=>Object.assign({k:gn},grp(all.filter(r=>r.galp===gn)))).filter(g=>g.t),T=Object.assign({k:'Total',tot:1},grp(all));
-  h+='<div class="grid g11"><div class="card"><div class="ct"><h2>Matriz × Sanca</h2><span>situação da validade por galpão · '+esc(sitTxt)+' · clique para filtrar</span></div>'+barras(G,'rgal')+barLeg().replace('Sem prazo','Sem validade')+'</div>'
-    +'<div class="card"><div class="ct"><h2>Resumo por galpão</h2><span>'+esc(sitTxt)+'</span></div><div class="tw"><table><thead><tr><th>Galpão</th><th class="num">Total</th><th class="num">Vencidos</th><th class="num">Até 30 dias</th><th class="num">31 a 90</th><th class="num">Em dia</th><th class="num">Sem validade</th><th class="num">Obsoletos</th><th>% em dia</th></tr></thead><tbody>'
+  h+='<div class="grid g11"><div class="card"><div class="ct"><h2>Matriz × Sanca</h2><span>situação do prazo por galpão · '+esc(sitTxt)+' · clique para filtrar</span></div>'+barras(G,'rgal')+barLeg()+'</div>'
+    +'<div class="card"><div class="ct"><h2>Resumo por galpão</h2><span>'+esc(sitTxt)+'</span></div><div class="tw"><table><thead><tr><th>Galpão</th><th class="num">Total</th><th class="num">Vencidos</th><th class="num">Até 30 dias</th><th class="num">31 a 90</th><th class="num">Em dia</th><th class="num">Sem prazo</th><th class="num">Obsoletos</th><th>% em dia</th></tr></thead><tbody>'
     +G.concat([T]).map(g=>{const p=pct(emDia(g),g.t);return '<tr'+(g.tot?' style="font-weight:700"':' class="clk" data-a="rgal" data-v="'+encodeURIComponent(g.k)+'"')+'><td>'+esc(g.k)+'</td><td class="num">'+nf(g.t)+'</td><td class="num" style="color:var(--venc);font-weight:600">'+nf(g.vencido)+'</td><td class="num">'+nf(g.v30)+'</td><td class="num">'+nf(g.v90)+'</td><td class="num">'+nf(g.ok)+'</td><td class="num">'+nf(g.semdata)+'</td><td class="num">'+nf(g.obs)+'</td><td class="nw"><span class="pbar"><i style="width:'+p+'%"></i></span>'+p+'%</td></tr>'}).join('')
     +'</tbody></table></div></div></div>';
-  h+='<div class="grid g21"><div class="card"><div class="ct"><h2>Régua de vencimentos da validade · '+esc(nomeG)+'</h2><span>'+esc(sitTxt)+'</span></div>'+regua(rows)+legenda().replace('Sem prazo definido','Sem validade').replace('Prazo vencido','Validade vencida')+'</div>'
-    +'<div class="card"><div class="ct"><h2>Situação da validade</h2><span>'+nf(R.total)+' documentos</span></div>'+painelStatus(R).replace(/data-a="st" data-v="/g,'data-a="rgst" data-v="').replace('Prazo vencido','Validade vencida').replace('Sem prazo definido','Sem validade')+'</div></div>';
+  h+='<div class="grid g21"><div class="card"><div class="ct"><h2>Régua de vencimentos · '+esc(nomeG)+'</h2><span>'+esc(sitTxt)+'</span></div>'+regua(rows)+legenda()+'</div>'
+    +'<div class="card"><div class="ct"><h2>Situação dos documentos</h2><span>'+nf(R.total)+' documentos</span></div>'+painelStatus(R).replace(/data-a="st" data-v="/g,'data-a="rgst" data-v="')+'</div></div>';
   // obsoletos
   if(ob.length){
     const MT=new Map();ob.forEach(r=>{const k=motivoCurto(r.motivo);MT.set(k,(MT.get(k)||0)+1)});const mot=[...MT.entries()].sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...mot.map(m=>m[1]));
@@ -777,8 +778,8 @@ function vReg(){
 }
 function exportarCsvReg(){
   const rows=regLinhas(),q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',d=x=>x?fmtData(x):'';
-  const head=['Código','Documento','Galpão','Pasta','Classificação','Autor','Revisão','Última revisão','Próxima revisão','Validade','Prazo da validade (dias)','Situação da validade','Situação do documento','Obsoleto em','Motivo obsoleto'];
-  const out=[head.map(q).join(';')].concat(rows.map(r=>[r.cod,r.nome,r.galp,r.pasta,r.classif,r.autor,isNaN(r.rev)?'':r.rev,d(r.ult),d(r.prox),d(r.val),r.dias==null?'':r.dias,RST_L[r.st],r.obs?'Obsoleto':'Vigente',r.obs?d(r.obsEm):'',r.obs?r.motivo:''].map(q).join(';')));
+  const head=['Código','Documento','Galpão','Pasta','Classificação','Autor','Revisão','Última revisão','Próxima revisão','Validade','Prazo (dias)','Situação do prazo','Prazo calculado por','Situação do documento','Obsoleto em','Motivo obsoleto'];
+  const out=[head.map(q).join(';')].concat(rows.map(r=>[r.cod,r.nome,r.galp,r.pasta,r.classif,r.autor,isNaN(r.rev)?'':r.rev,d(r.ult),d(r.prox),d(r.val),r.dias==null?'':r.dias,RST_L[r.st],r.obs?'Validade':(r.drv||''),r.obs?'Obsoleto':'Vigente',r.obs?d(r.obsEm):'',r.obs?r.motivo:''].map(q).join(';')));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+out.join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download='documentos_regulatorios_'+(S.regG?norm(S.regG).replace(/[^a-z0-9]+/g,'_')+'_':'')+S.regSit+'_'+S.hoje.toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();
 }
