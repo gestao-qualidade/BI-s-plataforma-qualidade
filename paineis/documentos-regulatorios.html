@@ -349,6 +349,31 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
 .cbx-f button{border:0;background:none;color:var(--royal);font:inherit;font-size:12px;font-weight:600;cursor:pointer;padding:2px 4px}
 #bitip{position:fixed;z-index:9999;pointer-events:none;left:0;top:0;max-width:340px;background:#0A1F6B;color:#fff;font:500 12.5px/1.4 'IBM Plex Sans',Arial,sans-serif;padding:7px 11px;border-radius:9px;box-shadow:0 12px 28px -10px rgba(2,10,50,.6);opacity:0;transition:opacity .08s;white-space:pre-line}
 #bitip.on{opacity:1}
+.lm-wrap .tbd td.wr{white-space:normal;word-break:break-word}
+/* ===== extras da lista mestra ===== */
+.lm-wrap .k-acc{border-left-color:var(--royal);background:linear-gradient(135deg,#fff 50%,#E3ECFC 100%)}
+.lm-wrap .pbar{display:inline-block;width:46px;height:6px;background:var(--semBg);border-radius:3px;overflow:hidden;vertical-align:middle;margin-right:6px;box-shadow:inset 0 1px 2px rgba(10,31,107,.12)}
+.lm-wrap .pbar i{display:block;height:100%;background:linear-gradient(90deg,var(--ok),#35C2A6)}
+.lm-sel{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lm-sel>b{font-size:13px;margin-right:4px}
+.lm-sel button{font:inherit;font-size:13px;padding:6px 14px;border-radius:99px;border:1px solid #D3DAE6;background:#fff;color:#12203A;cursor:pointer}
+.lm-sel button[aria-pressed="true"]{background:#12203A;color:#fff;border-color:#12203A}
+.lm-sel button b{margin-left:4px}
+.lm-nota{flex-basis:100%;font-size:12px;color:#6B7A93;margin-top:4px}
+.pill.p-obs{background:#E8ECF2;color:#6B7A93;margin-top:4px;display:inline-block}
+.lm-obs td{color:#7A869A}
+.lm-src{display:flex;align-items:center;gap:10px;justify-content:flex-end;font-size:12px;color:#6B7A93;margin:0 0 10px}
+.lm-wrap /* status panel */
+.sl{display:grid;gap:6px}
+.lm-wrap .sr{display:grid;grid-template-columns:12px 1fr auto;gap:10px;align-items:center;width:100%;text-align:left;background:transparent;border:0;border-radius:5px;padding:6px 6px}
+.lm-wrap .sr:hover{background:var(--semBg)}
+.lm-wrap .sw{width:12px;height:12px;border-radius:3px}
+.lm-wrap .sr b{font-family:var(--num);font-size:16px;font-variant-numeric:tabular-nums}
+.lm-wrap .sr .pc{font-size:12px;color:var(--mute);margin-left:6px;font-weight:400}
+.lm-wrap .sc button .sw{width:9px;height:9px}
+.lm-wrap .msp .sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+.lm-wrap .tvw .sl{gap:2px}
+.lm-wrap .tvw .sr{padding:3px 6px}
 </style>
 </head>
 <body>
@@ -366,7 +391,7 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
   </div>
   <nav role="tablist" aria-label="Seções">
     <button role="tab" data-a="tab" data-v="geral" aria-selected="true">1 · Visão geral</button>
-    <button role="tab" data-a="tab" data-v="galpoes" aria-selected="false">2 · Galpões</button>
+    <button role="tab" data-a="tab" data-v="lm" aria-selected="false">2 · Documentos regulatórios · Matriz e Sanca</button>
     <button role="tab" data-a="tab" data-v="detalhe" aria-selected="false">3 · Detalhamento</button>
     <button role="tab" data-a="tab" data-v="f360" aria-selected="false">4 · Fornecedor 360</button>
   </nav>
@@ -746,7 +771,7 @@ function chips(){
   syncStatus();
   document.getElementById('chips').innerHTML=c.join('');
   syncSelAval();
-  document.getElementById('fb').style.display= S.tab==='galpoes'? 'none':'';
+  document.getElementById('fb').style.display= S.tab==='lm'? 'none':'';
 }
 function rotulo(b){
   if(b==='pend') return 'Sem arquivo'; if(b==='venc') return 'Vencidos'; if(b==='sem') return 'Sem vencimento'; if(b==='m12') return 'Depois de 12 meses';
@@ -771,14 +796,195 @@ function agrupar(rows,keyFn,nameFn){
 }
 
 /* ============================ RENDER ============================ */
+
+/* =====================================================================
+   ABA "Documentos regulatórios · Matriz e Sanca"
+   Lê a Lista Mestra do Qualiex Docs (mesmo Apps Script do BI
+   "Controle de informação documentada") e mostra só a pasta Regulatórios.
+   Tudo com prefixo lm/LM para não misturar com as regras dos fornecedores.
+   ===================================================================== */
+const LM_CFG={URL:"https://script.google.com/macros/s/AKfycbyVNuRgCc7IVHxEjz7Cm8rpNdIy_5u7NP1lxC-yi0VskEK1DyA6envYLlJdWTpzsuPiWA/exec",TOKEN:""};
+S.lm={g:'',st:'',sit:'todos',docs:[],obs:[],ok:false,carregando:false,erro:'',info:''};
+function lmData(v){const d=parseData(v);return d&&d.getFullYear()<1990?null:d}
+function lmCarregar(){
+  if(S.lm.carregando)return;S.lm.carregando=true;S.lm.erro='';
+  fetch(LM_CFG.URL+(LM_CFG.URL.includes('?')?'&':'?')+'formato=json&token='+encodeURIComponent(LM_CFG.TOKEN)+'&_='+Date.now(),{cache:'no-store'})
+    .then(r=>r.json()).then(d=>{if(d&&d.erro)throw new Error(d.erro);const D=lmNormDocs((d&&d.docs)||{});S.lm.obs=D.filter(r=>r.obs);S.lm.docs=D.filter(r=>!r.obs);S.lm.info=d.atualizadoEm||'';S.lm.ok=true})
+    .catch(e=>{S.lm.erro=(e&&e.message)||String(e)})
+    .finally(()=>{S.lm.carregando=false;if(S.tab==='lm')render()});
+}
+const LM_ORDEM=['vencido','v30','v90','semdata','ok'];
+const LM_ST={
+  vencido:{l:'Prazo vencido',v:'--venc'}, v30:{l:'Vence em até 30 dias',v:'--v30'},
+  v90:{l:'Vence em 31 a 90 dias',v:'--v90'}, semdata:{l:'Sem prazo definido',v:'--sem'}, ok:{l:'Em dia (mais de 90 dias)',v:'--ok'}
+};
+const LM_MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+function lmClass(ref,dias){if(!ref)return 'semdata';if(dias<0)return 'vencido';if(dias<=30)return 'v30';if(dias<=90)return 'v90';return 'ok'}
+function lmBucket(r){
+  if(r.st==='vencido') return 'venc'; if(r.st==='semdata') return 'sem';
+  const mi=(r.ref.getFullYear()-S.hoje.getFullYear())*12+r.ref.getMonth()-S.hoje.getMonth();
+  return mi>=12?'m12':'m'+mi;
+}
+function lmRotulo(b){
+  if(b==='venc')return 'Vencidos'; if(b==='sem')return 'Sem prazo'; if(b==='m12')return 'Depois de 12 meses';
+  const n=+b.slice(1), d=new Date(S.hoje.getFullYear(),S.hoje.getMonth()+n,1);
+  return LM_MES[d.getMonth()]+'/'+String(d.getFullYear()).slice(2);
+}
+function lmResumo(rows){const c={vencido:0,v30:0,v90:0,semdata:0,ok:0};rows.forEach(r=>c[r.st]++);return{c,total:rows.length}}
+const lmEmDia=c=>c.v30+c.v90+c.ok;
+function lmSw(s){return '<i class="sw" style="background:var('+LM_ST[s].v+')"></i>'}
+function lmBarras(items,tipo){
+  if(!items.length)return '<div class="empty">Sem dados com os filtros atuais.</div>';
+  const mx=Math.max(1,...items.map(i=>i.t)),w=v=>(v/mx*100)+'%';
+  return items.map(i=>'<button class="bl" data-a="'+tipo+'" data-v="'+encodeURIComponent(i.k)+'" title="'+esc(i.k)+'"><span class="bn">'+esc(i.k)+'</span><span class="bt">'
+    +'<i title="'+esc(i.k)+'\nVencidos: '+i.vencido+'" style="width:'+w(i.vencido)+';background:var(--venc)"></i><i title="'+esc(i.k)+'\nVencem em até 30 dias: '+i.v30+'" style="width:'+w(i.v30)+';background:var(--v30)"></i><i title="'+esc(i.k)+'\nEm dia: '+(i.v90+i.ok)+'" style="width:'+w(i.v90+i.ok)+';background:var(--ok)"></i><i title="'+esc(i.k)+'\nSem prazo: '+i.semdata+'" style="width:'+w(i.semdata)+';background:var(--sem)"></i></span>'
+    +'<span class="bv" title="'+i.vencido+' vencidos · '+i.v30+' em até 30 dias · '+(i.v90+i.ok)+' em dia · '+i.semdata+' sem prazo">'+nf(i.t)+'</span></button>').join('');
+}
+function lmBarLeg(){return '<div class="leg"><span>'+lmSw('vencido')+'Vencido</span><span>'+lmSw('v30')+'Até 30 dias</span><span>'+lmSw('ok')+'Em dia</span><span>'+lmSw('semdata')+'Sem prazo</span></div>'}
+function lmLegenda(){return '<div class="leg">'+LM_ORDEM.map(s=>'<span>'+lmSw(s)+LM_ST[s].l+'</span>').join('')+'</div>'}
+function lmPainel(R){
+  return '<div class="sl">'+LM_ORDEM.map(s=>{const n=R.c[s];
+    return '<button class="sr" data-a="st" data-v="'+s+'">'+lmSw(s)+'<span>'+LM_ST[s].l+'</span><span><b>'+nf(n)+'</b><span class="pc">'+pct(n,R.total)+'%</span></span><span class="mb"><i style="width:'+pct(n,R.total)+'%;background:var('+LM_ST[s].v+')"></i></span></button>'}).join('')+'</div>';
+}
+function lmRegua(rows){
+  const ids=['venc'];for(let i=0;i<12;i++)ids.push('m'+i);ids.push('m12','sem');
+  const B={};ids.forEach(i=>B[i]={v30:0,v90:0,ok:0,n:0});
+  rows.forEach(r=>{const b=B[lmBucket(r)];b.n++;if(r.st==='v30'||r.st==='v90'||r.st==='ok')b[r.st]++});
+  const W=840,H=250,mt=26,mb=46,ml=6,sl=(W-ml*2)/ids.length,bw=Math.min(36,sl-12),ch=H-mt-mb,mx=Math.max(1,...ids.map(i=>B[i].n)),y=v=>v/mx*ch;
+  let s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Distribuição dos documentos por vencimento"><line x1="'+ml+'" x2="'+(W-ml)+'" y1="'+(mt+ch)+'" y2="'+(mt+ch)+'" stroke="#DCE2EB"/>';
+  const xh=ml+sl;
+  s+='<line x1="'+xh+'" x2="'+xh+'" y1="12" y2="'+(mt+ch)+'" stroke="#12203A" stroke-dasharray="3 3"/><text x="'+(xh+5)+'" y="14" font-size="11" fill="#12203A">hoje</text>';
+  ids.forEach((id,k)=>{
+    const b=B[id],x=ml+k*sl+(sl-bw)/2;let yy=mt+ch;
+    const seg=(h,f)=>{if(!h)return;yy-=h;s+='<rect x="'+x+'" y="'+yy+'" width="'+bw+'" height="'+h+'" fill="'+f+'"/>'};
+    if(id==='venc')seg(y(b.n),'#C0304F');else if(id==='sem')seg(y(b.n),'#A9B4C6');else{seg(y(b.ok),'#0E8A7D');seg(y(b.v90),'#8FAE2F');seg(y(b.v30),'#E3A008')}
+    if(b.n)s+='<text x="'+(x+bw/2)+'" y="'+(yy-5)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#12203A" font-family="IBM Plex Sans Condensed,Arial">'+nf(b.n)+'</text>';
+    let l1,l2='';if(id==='venc'){l1='Vencidos'}else if(id==='sem'){l1='Sem';l2='prazo'}else if(id==='m12'){l1='Depois';l2='12 meses'}else{const t=lmRotulo(id).split('/');l1=t[0];l2=t[1]}
+    s+='<text x="'+(x+bw/2)+'" y="'+(mt+ch+16)+'" text-anchor="middle" font-size="11" fill="#3B4A66">'+l1+'</text><text x="'+(x+bw/2)+'" y="'+(mt+ch+29)+'" text-anchor="middle" font-size="11" fill="#6B7A93">'+l2+'</text>';
+    s+='<rect data-a="bucket" data-v="'+id+'" x="'+(ml+k*sl)+'" y="'+mt+'" width="'+sl+'" height="'+(ch+mb-6)+'" fill="transparent" style="cursor:pointer"><title>'+lmRotulo(id)+': '+nf(b.n)+' documentos</title></rect>';
+  });
+  return s+'</svg>';
+}
+const LM_SEV={vencido:0,v30:1,v90:2,semdata:3,ok:4};
+function lmNormDocs(t){
+  const h={}; (t.cols||[]).forEach((c,i)=>h[norm(c)]=i);
+  const ci=n=>h[norm(n)];
+  const I={cod:ci('Código'),nome:ci('Nome'),desc:ci('Descrição'),pasta:ci('Pasta'),cl:ci('Classificação'),au:ci('Autor'),rev:ci('Número da Revisão'),ur:ci('Última Revisão'),ap:ci('Data de Aprovação'),pr:ci('Próxima Revisão'),va:ci('Data de Validade'),ct:ci('Documentos Controlados'),si:[ci('Situação'),ci('Status'),ci('Situação do documento'),ci('Status do documento')].find(x=>x!=null),oe:ci('Obsoleto em'),mo:ci('Motivo obsoleto')};
+  const g=(r,k)=>I[k]==null?'':r[I[k]];
+  return (t.rows||[]).map(r=>{
+    const prox=lmData(g(r,'pr')), val=lmData(g(r,'va')), ult=lmData(g(r,'ur'));
+    let ref=null,drv='';
+    if(prox&&val){ if(prox<=val){ref=prox;drv='Próxima revisão'}else{ref=val;drv='Validade'} }
+    else if(prox){ref=prox;drv='Próxima revisão'} else if(val){ref=val;drv='Validade'}
+    const o={
+      cod:String(g(r,'cod')||''), nome:String(g(r,'nome')||'(sem nome)'), desc:String(g(r,'desc')||''),
+      pasta:String(g(r,'pasta')||'(sem pasta)'), classif:String(g(r,'cl')||'(sem classificação)'), autor:String(g(r,'au')||'(sem autor)'),
+      rev:parseInt(g(r,'rev'),10), ult, apr:lmData(g(r,'ap')), prox, val, ref, drv, ctrl:String(g(r,'ct')||'').trim(), sit:String(I.si==null?'':(r[I.si]||'')).trim(), obsEm:I.oe==null?null:lmData(r[I.oe]), motivo:I.mo==null?'':String(r[I.mo]||'').trim()
+    };
+    o.obs=/obsolet|cancelad|inativ/.test(norm(o.sit)); o.galp=lmGalp(o);
+    o.dias=ref?diasAte(ref):null; o.st=lmClass(ref,o.dias); 
+    o.busca=norm([o.cod,o.nome,o.desc].join(' '));
+    return o;
+  });
+}
+function lmGalp(o){const t=norm([o.pasta,o.nome,o.cod,o.desc].join(' '));if(/sanca/.test(t))return 'Sanca';if(/matriz|\b841\b/.test(t))return 'Matriz';return 'PierServ (geral)'}
+const lmEhReg=r=>/regulat/.test(norm(r.pasta));
+const LM_GALPS=['Matriz','Sanca','PierServ (geral)'];
+const LM_RST={vencido:'Prazo vencido',v30:'Vence em até 30 dias',v90:'Vence em 31 a 90 dias',ok:'Em dia (mais de 90 dias)',semdata:'Sem prazo definido'};
+function lmPrep(r){if(!r.obs)return r;const dias=r.val?diasAte(r.val):null;return Object.assign({},r,{st:lmClass(r.val,dias),dias,ref:r.val,drv:'Validade'})}
+function lmBase(){return S.lm.docs.filter(lmEhReg).map(lmPrep)}
+function lmObs(){return S.lm.obs.filter(lmEhReg).map(lmPrep)}
+const lmDoGalp=L=>S.lm.g?L.filter(r=>r.galp===S.lm.g):L;
+function lmSitL(){const V=lmBase(),O=lmObs();return S.lm.sit==='vig'?V:S.lm.sit==='obs'?O:V.concat(O)}
+function lmMotivo(m){const n=norm(m);if(!n)return 'Motivo não informado';if(/prazo de validade|validade/.test(n))return 'Venceu o prazo de validade';if(/revis/.test(n))return 'Substituído por nova revisão';if(/cancel|descontinu/.test(n))return 'Cancelado / descontinuado';return String(m).length>60?String(m).slice(0,57)+'…':String(m)}
+function lmLinhas(){
+  let L=lmDoGalp(lmSitL());
+  const f=S.lm.st;
+  if(f==='obs')L=L.filter(r=>r.obs);else if(f==='m90')L=L.filter(r=>r.obs&&r.obsEm&&diasAte(r.obsEm)>=-90);
+  else if(f.indexOf('mot:')===0)L=L.filter(r=>r.obs&&lmMotivo(r.motivo)===f.slice(4));else if(f)L=L.filter(r=>r.st===f);
+  return L.sort((a,b)=>LM_SEV[a.st]-LM_SEV[b.st]||(a.dias==null?1e9:a.dias)-(b.dias==null?1e9:b.dias)||(a.obs-b.obs)||a.cod.localeCompare(b.cod));
+}
+function vLM(){
+  const V=lmBase(),O=lmObs(),all=lmSitL(),rows=lmDoGalp(all),R=lmResumo(rows),c=R.c,ob=rows.filter(r=>r.obs),vg=rows.filter(r=>!r.obs);
+  const nomeG=S.lm.g||'Matriz, Sanca e geral',sitTxt={vig:'vigentes',obs:'obsoletos',todos:'vigentes e obsoletos'}[S.lm.sit];
+  let h='<div class="card" style="margin-bottom:14px"><div class="lm-sel"><b>Galpão:</b>'+[['','Todos'],['Matriz','Matriz'],['Sanca','Sanca'],['PierServ (geral)','PierServ (geral)']].map(([v,t])=>'<button data-a="lmgal" data-v="'+encodeURIComponent(v)+'" aria-pressed="'+(S.lm.g===v)+'">'+t+' <b>'+nf(v?all.filter(r=>r.galp===v).length:all.length)+'</b></button>').join('')
+    +'</div><div class="lm-sel" style="margin-top:10px"><b>Situação:</b>'+[['todos','Todos',V.length+O.length],['vig','Vigentes',V.length],['obs','Obsoletos',O.length]].map(([v,t,n])=>'<button data-a="lmsit" data-v="'+v+'" aria-pressed="'+(S.lm.sit===v)+'">'+t+' <b>'+nf(n)+'</b></button>').join('')
+    +'<span class="lm-nota">Só a pasta <b>Documentos Regulatórios</b>. Prazo: vigentes pela data mais próxima entre próxima revisão e validade; <b>obsoletos pela Data de Validade</b> (o Qualiex apaga as datas de revisão). O galpão sai do nome/pasta do documento (Matriz, 841 ou Sanca); o que não cita galpão fica como PierServ (geral).</span></div></div>';
+  if(!all.length)return h+'<div class="empty">Nenhum documento da pasta Regulatórios com os filtros atuais.</div>';
+  // indicadores
+  h+='<div class="grid g6" style="grid-template-columns:repeat(7,minmax(0,1fr))">'
+    +kpi('k-acc',nf(R.total),'Documentos regulatórios',esc(nomeG)+' · '+nf(vg.length)+' vigentes · '+nf(ob.length)+' obsoletos','lmst:')
+    +kpi('k-venc',nf(c.vencido),'Prazo vencido',pct(c.vencido,R.total)+'% · '+nf(ob.filter(r=>r.st==='vencido').length)+' obsoletos','lmst:vencido')
+    +kpi('k-v30',nf(c.v30),'Vencem em até 30 dias','renovar já','lmst:v30')
+    +kpi('',nf(c.v90),'Vencem em 31 a 90 dias','programar a renovação','lmst:v90')
+    +kpi('',nf(c.semdata),'Sem prazo definido','sem próxima revisão nem validade','lmst:semdata')
+    +kpi('k-ok',pct(lmEmDia(c),R.total)+'%','Controle em dia','com prazo definido e não vencido','lmst:ok')
+    +kpi('',nf(ob.length),'Obsoletos',ob.length?nf(ob.filter(r=>r.obsEm&&diasAte(r.obsEm)>=-90).length)+' nos últimos 90 dias':'nenhum obsoleto','lmst:obs')
+    +'</div>';
+  // Matriz × Sanca
+  const grp=L=>{const x=lmResumo(L).c;return {t:L.length,vencido:x.vencido,v30:x.v30,v90:x.v90,semdata:x.semdata,ok:x.ok,obs:L.filter(r=>r.obs).length}};
+  const G=LM_GALPS.map(gn=>Object.assign({k:gn},grp(all.filter(r=>r.galp===gn)))).filter(g=>g.t),T=Object.assign({k:'Total',tot:1},grp(all));
+  h+='<div class="grid g11"><div class="card"><div class="ct"><h2>Matriz × Sanca</h2><span>situação do prazo por galpão · '+esc(sitTxt)+' · clique para filtrar</span></div>'+lmBarras(G,'lmgal')+lmBarLeg()+'</div>'
+    +'<div class="card"><div class="ct"><h2>Resumo por galpão</h2><span>'+esc(sitTxt)+'</span></div><div class="tw"><table><thead><tr><th>Galpão</th><th class="num">Total</th><th class="num">Vencidos</th><th class="num">Até 30 dias</th><th class="num">31 a 90</th><th class="num">Em dia</th><th class="num">Sem prazo</th><th class="num">Obsoletos</th><th>% em dia</th></tr></thead><tbody>'
+    +G.concat([T]).map(g=>{const p=pct(lmEmDia(g),g.t);return '<tr'+(g.tot?' style="font-weight:700"':' class="clk" data-a="lmgal" data-v="'+encodeURIComponent(g.k)+'"')+'><td>'+esc(g.k)+'</td><td class="num">'+nf(g.t)+'</td><td class="num" style="color:var(--venc);font-weight:600">'+nf(g.vencido)+'</td><td class="num">'+nf(g.v30)+'</td><td class="num">'+nf(g.v90)+'</td><td class="num">'+nf(g.ok)+'</td><td class="num">'+nf(g.semdata)+'</td><td class="num">'+nf(g.obs)+'</td><td class="nw"><span class="pbar"><i style="width:'+p+'%"></i></span>'+p+'%</td></tr>'}).join('')
+    +'</tbody></table></div></div></div>';
+  h+='<div class="grid g21"><div class="card"><div class="ct"><h2>Régua de vencimentos · '+esc(nomeG)+'</h2><span>'+esc(sitTxt)+'</span></div>'+lmRegua(rows)+lmLegenda()+'</div>'
+    +'<div class="card"><div class="ct"><h2>Situação dos documentos</h2><span>'+nf(R.total)+' documentos</span></div>'+lmPainel(R).replace(/data-a="st" data-v="/g,'data-a="lmst" data-v="')+'</div></div>';
+  // obsoletos
+  if(ob.length){
+    const MT=new Map();ob.forEach(r=>{const k=lmMotivo(r.motivo);MT.set(k,(MT.get(k)||0)+1)});const mot=[...MT.entries()].sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...mot.map(m=>m[1]));
+    const porG=LM_GALPS.map(g=>[g,ob.filter(r=>r.galp===g).length]).filter(x=>x[1]),mg=Math.max(1,...porG.map(x=>x[1]));
+    const barra=(l,v,m,a,dv,cor)=>'<button class="bl" data-a="'+a+'" data-v="'+encodeURIComponent(dv)+'" title="'+esc(l)+'"><span class="bn">'+esc(l)+'</span><span class="bt"><i style="width:'+(v/m*100)+'%;background:'+cor+'"></i></span><span class="bv">'+nf(v)+'</span></button>';
+    h+='<div class="grid g11"><div class="card"><div class="ct"><h2>Obsoletos por galpão</h2><span>'+nf(ob.length)+' obsoletos · clique para filtrar</span></div>'+porG.map(([g,v])=>barra(g,v,mg,'lmgal',g,'#8A94A6')).join('')+'</div>'
+      +'<div class="card"><div class="ct"><h2>Motivo de ter ficado obsoleto</h2><span>clique para listar</span></div>'+mot.map(([m,v])=>barra(m,v,mx,'lmst','mot:'+m,'#6B7A93')).join('')+'</div></div>';
+  }
+  // detalhamento
+  const L=lmLinhas(),f=S.lm.st;
+  const chipsSt=[['','Todos',R.total]].concat(LM_ORDEM.map(st=>[st,LM_RST[st],c[st]])).concat(ob.length&&S.lm.sit!=='obs'?[['obs','Obsoletos',ob.length]]:[]);
+  const extra=f==='m90'?' · obsoletos nos últimos 90 dias':f.indexOf('mot:')===0?' · '+f.slice(4):'';
+  h+='<div class="card"><div class="ct"><h2>Detalhamento · documentos regulatórios'+(S.lm.g?' · '+esc(S.lm.g):'')+esc(extra)+'</h2><span>'+nf(L.length)+' documento(s) · '+esc(sitTxt)+'</span></div><div class="sc">'
+    +chipsSt.map(([v,t,n])=>'<button data-a="lmst" data-v="'+encodeURIComponent(v)+'" aria-pressed="'+(f===v)+'">'+(v&&v!=='obs'?lmSw(v):'')+esc(t)+' <b>'+nf(n)+'</b></button>').join('')
+    +'<button class="btn sec" data-a="lmcsv" style="margin-left:auto;border-radius:99px">⬇ Baixar CSV ('+nf(L.length)+')</button></div>';
+  if(!L.length)return h+'<div class="empty">Nenhum documento nessa situação.</div></div>';
+  h+='<div class="tw"><table class="tbd"><colgroup><col style="width:8%"><col style="width:23%"><col style="width:9%"><col style="width:8%"><col style="width:4%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:11%"><col style="width:10%"></colgroup><thead><tr><th>Código</th><th>Documento</th><th>Galpão</th><th>Classificação</th><th class="num">Rev.</th><th>Última revisão</th><th>Próxima revisão</th><th>Validade</th><th class="num">Prazo</th><th>Situação</th><th>Autor</th></tr></thead><tbody>'
+    +L.map(r=>'<tr'+(r.obs?' class="lm-obs"':'')+'><td class="nw">'+esc(r.cod)+'</td><td><div class="wr">'+esc(r.nome)+'</div></td><td class="nw">'+esc(r.galp)+'</td><td class="wr">'+esc(r.classif)+'</td><td class="num">'+(isNaN(r.rev)?'—':r.rev)+'</td><td class="nw">'+fmtData(r.ult)+'</td><td class="nw">'+fmtData(r.prox)+'</td><td class="nw">'+fmtData(r.val)+'</td><td class="num nw">'+txtDias(r.dias)+'</td><td><span class="pill p-'+r.st+'">'+LM_RST[r.st]+'</span>'+(r.obs?'<span class="pill p-obs" title="'+esc(r.motivo||'')+'">Obsoleto'+(r.obsEm?' em '+fmtData(r.obsEm):'')+'</span>':'')+'</td><td class="wr">'+esc(r.autor)+'</td></tr>').join('')
+    +'</tbody></table></div></div>';
+  return h;
+}
+function lmCsv(){
+  const rows=lmLinhas(),q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',d=x=>x?fmtData(x):'';
+  const head=['Código','Documento','Galpão','Pasta','Classificação','Autor','Revisão','Última revisão','Próxima revisão','Validade','Prazo (dias)','Situação do prazo','Prazo calculado por','Situação do documento','Obsoleto em','Motivo obsoleto'];
+  const out=[head.map(q).join(';')].concat(rows.map(r=>[r.cod,r.nome,r.galp,r.pasta,r.classif,r.autor,isNaN(r.rev)?'':r.rev,d(r.ult),d(r.prox),d(r.val),r.dias==null?'':r.dias,LM_RST[r.st],r.obs?'Validade':(r.drv||''),r.obs?'Obsoleto':'Vigente',r.obs?d(r.obsEm):'',r.obs?r.motivo:''].map(q).join(';')));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+out.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  a.download='documentos_regulatorios_'+(S.lm.g?norm(S.lm.g).replace(/[^a-z0-9]+/g,'_')+'_':'')+S.lm.sit+'_'+S.hoje.toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();
+}
+
+function vLMtab(){
+  if(!S.lm.ok&&!S.lm.carregando&&!S.lm.erro)lmCarregar();
+  const topo='<div class="lm-src">Lista Mestra do Qualiex Docs'+(S.lm.info?' · atualizada em '+esc(S.lm.info):'')+' <button class="btn sec" data-a="lmreload">↻ Recarregar</button></div>';
+  if(S.lm.carregando&&!S.lm.ok)return '<div class="lm-wrap">'+topo+'<div class="empty">Carregando a Lista Mestra de documentos…</div></div>';
+  if(S.lm.erro&&!S.lm.ok)return '<div class="lm-wrap">'+topo+'<div class="err"><b>Não foi possível ler a Lista Mestra.</b> '+esc(S.lm.erro)+'</div></div>';
+  return '<div class="lm-wrap">'+topo+vLM()+'</div>';
+}
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-a^="lm"]');if(!el)return;e.preventDefault();e.stopPropagation();
+  const a=el.dataset.a,v=el.dataset.v!=null?decodeURIComponent(el.dataset.v):'';
+  if(a==='lmreload'){S.lm.ok=false;S.lm.erro='';lmCarregar();render();return}
+  if(a==='lmcsv'){lmCsv();return}
+  if(a==='lmgal'){S.lm.g=S.lm.g===v?'':v;render();return}
+  if(a==='lmst'){S.lm.st=S.lm.st===v&&v?'':v;render();return}
+  if(a==='lmsit'){S.lm.sit=v;S.lm.st='';render();return}
+  if(a.slice(0,5)==='lmst:'){S.lm.st=decodeURIComponent(a.slice(5));render();const t=document.querySelector('.lm-wrap .tbd');if(t)t.scrollIntoView({behavior:'smooth',block:'start'});return}
+},true);
+
 function render(){
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===S.tab));
   chips(); farol();
   if(S.modo==='tv'){document.getElementById('tv').innerHTML=vTV();return}
   const el=document.getElementById('main');
   let h=S.erro? '<div class="err"><b>Não foi possível carregar os dados ao vivo.</b> '+esc(S.erro)+'. Exibindo a última cópia disponível.</div>':'';
-  if(!S.pend.length&&!S.galp.length){el.innerHTML=h+'<div class="empty">Sem dados para exibir. Rode a importação no Qualiex e atualize.</div>';return}
-  h+= S.tab==='geral'? vGeral() : S.tab==='galpoes'? vGalpoes() : S.tab==='f360'? vF360() : subDetalhe()+(S.det==='aval'? vAval() : vDetalhe());
+  if(S.tab!=='lm'&&!S.pend.length&&!S.galp.length){el.innerHTML=h+'<div class="empty">Sem dados para exibir. Rode a importação no Qualiex e atualize.</div>';return}
+  h+= S.tab==='geral'? vGeral() : S.tab==='lm'? vLMtab() : S.tab==='f360'? vF360() : subDetalhe()+(S.det==='aval'? vAval() : vDetalhe());
   el.innerHTML=h;
 }
 function farol(){
