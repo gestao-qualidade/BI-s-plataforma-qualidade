@@ -327,6 +327,10 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
 .cbx-f button{border:0;background:none;color:var(--royal);font:inherit;font-size:12px;font-weight:600;cursor:pointer;padding:2px 4px}
 #bitip{position:fixed;z-index:9999;pointer-events:none;left:0;top:0;max-width:340px;background:#0A1F6B;color:#fff;font:500 12.5px/1.4 'IBM Plex Sans',Arial,sans-serif;padding:7px 11px;border-radius:9px;box-shadow:0 12px 28px -10px rgba(2,10,50,.6);opacity:0;transition:opacity .08s;white-space:pre-line}
 #bitip.on{opacity:1}
+.rg-sel{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.rg-sel>b{font-size:13px;margin-right:4px}
+.rg-sel button{font:inherit;font-size:13px;padding:6px 14px;border-radius:99px;border:1px solid #D3DAE6;background:#fff;color:#12203A;cursor:pointer}
+.rg-sel button[aria-pressed="true"]{background:#12203A;color:#fff;border-color:#12203A}.rg-sel button b{margin-left:4px}
+.rg-nota{flex-basis:100%;font-size:12px;color:#6B7A93;margin-top:4px}.pill.p-obs{background:#E8ECF2;color:#6B7A93}
 </style>
 </head>
 <body>
@@ -346,6 +350,7 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
     <button role="tab" data-a="tab" data-v="geral" aria-selected="true">Visão geral</button>
     <button role="tab" data-a="tab" data-v="estrutura" aria-selected="false">Classificações, pastas e responsáveis</button>
     <button role="tab" data-a="tab" data-v="detalhe" aria-selected="false">Detalhamento</button>
+    <button role="tab" data-a="tab" data-v="reg" aria-selected="false">Documentos regulatórios · Matriz e Sanca</button>
   </nav>
   <div class="farol" id="farol" aria-hidden="true"></div>
 </header>
@@ -388,7 +393,7 @@ const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','de
 const S={
   hoje:inicioDia(new Date()), mode:'', info:'', tab:'geral', grp:'classif', docs:[], erro:'', demo:false,
   f:{classif:'',pasta:'',autor:'',ctrl:'',q:'',status:new Set(),bucket:'',idade:new Set()},
-  sort:{k:'sev',dir:1}, page:0
+  sort:{k:'sev',dir:1}, page:0, obs:[], regG:'', regSt:''
 };
 
 /* ============================ UTILITÁRIOS ============================ */
@@ -428,7 +433,7 @@ function toast(msg,ms){const t=document.getElementById('toast');t.textContent=ms
 function normDocs(t){
   const h={}; (t.cols||[]).forEach((c,i)=>h[norm(c)]=i);
   const ci=n=>h[norm(n)];
-  const I={cod:ci('Código'),nome:ci('Nome'),desc:ci('Descrição'),pasta:ci('Pasta'),cl:ci('Classificação'),au:ci('Autor'),rev:ci('Número da Revisão'),ur:ci('Última Revisão'),ap:ci('Data de Aprovação'),pr:ci('Próxima Revisão'),va:ci('Data de Validade'),ct:ci('Documentos Controlados')};
+  const I={cod:ci('Código'),nome:ci('Nome'),desc:ci('Descrição'),pasta:ci('Pasta'),cl:ci('Classificação'),au:ci('Autor'),rev:ci('Número da Revisão'),ur:ci('Última Revisão'),ap:ci('Data de Aprovação'),pr:ci('Próxima Revisão'),va:ci('Data de Validade'),ct:ci('Documentos Controlados'),si:[ci('Situação'),ci('Status'),ci('Situação do documento'),ci('Status do documento')].find(x=>x!=null)};
   const g=(r,k)=>I[k]==null?'':r[I[k]];
   return (t.rows||[]).map(r=>{
     const prox=parseData(g(r,'pr')), val=parseData(g(r,'va')), ult=parseData(g(r,'ur'));
@@ -438,16 +443,20 @@ function normDocs(t){
     const o={
       cod:String(g(r,'cod')||''), nome:String(g(r,'nome')||'(sem nome)'), desc:String(g(r,'desc')||''),
       pasta:String(g(r,'pasta')||'(sem pasta)'), classif:String(g(r,'cl')||'(sem classificação)'), autor:String(g(r,'au')||'(sem autor)'),
-      rev:parseInt(g(r,'rev'),10), ult, apr:parseData(g(r,'ap')), prox, val, ref, drv, ctrl:String(g(r,'ct')||'').trim()
+      rev:parseInt(g(r,'rev'),10), ult, apr:parseData(g(r,'ap')), prox, val, ref, drv, ctrl:String(g(r,'ct')||'').trim(), sit:String(I.si==null?'':(r[I.si]||'')).trim()
     };
+    o.obs=/obsolet|cancelad|inativ/.test(norm(o.sit)); o.galp=galpDoc(o);
     o.dias=ref?diasAte(ref):null; o.st=classificar(ref,o.dias); o.idade=bucketIdade(ult);
     o.busca=norm([o.cod,o.nome,o.desc].join(' '));
     return o;
   });
 }
+/* galpão do documento: pela pasta, nome, código e descrição */
+function galpDoc(o){const t=norm([o.pasta,o.nome,o.cod,o.desc].join(' '));if(/sanca/.test(t))return 'Sanca';if(/matriz|\b841\b/.test(t))return 'Matriz';return 'PierServ (geral)'}
+const ehReg=r=>/regulat/.test(norm(r.pasta));
 function setData(d){
   S.hoje=inicioDia(new Date());
-  S.docs=normDocs(d.docs||{}); S.info=d.atualizadoEm||''; S.erro='';
+  const D=normDocs(d.docs||{});S.obs=D.filter(r=>r.obs);S.docs=D.filter(r=>!r.obs); S.info=d.atualizadoEm||''; S.erro='';
   montarFiltros(); render();
 }
 function carregar(manual){
@@ -588,7 +597,7 @@ function render(){
   let h=S.erro?'<div class="err"><b>Não foi possível carregar os dados ao vivo.</b> '+esc(S.erro)+'</div>':'';
   if(S.demo) h+='<div class="demo-b"><b>Dados de exemplo.</b> Este painel está com 420 documentos fictícios só para mostrar o layout. Publique-o no Apps Script (instruções no arquivo .gs) para ler a aba “Lista Mestra Documentos”.</div>';
   if(!S.docs.length){el.innerHTML=h+'<div class="empty">A aba “Lista Mestra Documentos” está vazia. Rode a importação e atualize.</div>';return}
-  h+=S.tab==='geral'?vGeral():S.tab==='estrutura'?vEstrutura():vDetalhe();
+  h+=S.tab==='geral'?vGeral():S.tab==='estrutura'?vEstrutura():S.tab==='reg'?vReg():vDetalhe();
   el.innerHTML=h;
 }
 function farol(){
@@ -701,6 +710,60 @@ function vDetalhe(){
     +'</tbody></table></div><div class="pg"><span>'+nf(S.page*PP+1)+'–'+nf(Math.min(rows.length,S.page*PP+PP))+' de '+nf(rows.length)+'</span><button data-a="pg" data-v="-1" '+(S.page===0?'disabled':'')+'>Anterior</button><button data-a="pg" data-v="1" '+(S.page>=pages-1?'disabled':'')+'>Próxima</button></div></div>';
   return h;
 }
+
+/* ---------- Documentos regulatórios · Matriz e Sanca (só pasta Regulatórios) ---------- */
+const GALPS=['Matriz','Sanca','PierServ (geral)'];
+function regBase(){return filtrar(S.docs,{semStatus:true,semBucket:true,semIdade:true}).filter(ehReg)}
+function regObs(){return filtrar(S.obs,{semStatus:true,semBucket:true,semIdade:true}).filter(ehReg)}
+const regDoGalp=L=>S.regG?L.filter(r=>r.galp===S.regG):L;
+function regLinhas(){
+  let L=regDoGalp(regBase());
+  if(S.regSt==='obs')return regDoGalp(regObs());
+  if(S.regSt)L=L.filter(r=>r.st===S.regSt);
+  return L.sort((a,b)=>SEV[a.st]-SEV[b.st]||(a.dias==null?1e9:a.dias)-(b.dias==null?1e9:b.dias)||a.cod.localeCompare(b.cod));
+}
+function vReg(){
+  const base=regBase(),obsT=regObs(),rows=regDoGalp(base),R=resumo(rows),c=R.c,obs=regDoGalp(obsT);
+  const nomeG=S.regG||'Matriz, Sanca e geral';
+  let h='<div class="card" style="margin-bottom:14px"><div class="rg-sel"><b>Galpão:</b>'+[['','Todos'],['Matriz','Matriz'],['Sanca','Sanca'],['PierServ (geral)','PierServ (geral)']].map(([v,t])=>'<button data-a="rgal" data-v="'+encodeURIComponent(v)+'" aria-pressed="'+(S.regG===v)+'">'+t+' <b>'+nf(v?base.filter(r=>r.galp===v).length:base.length)+'</b></button>').join('')
+    +'<span class="rg-nota">Só a pasta <b>Documentos Regulatórios</b>. O galpão sai do nome/pasta do documento (Matriz, 841 ou Sanca); o que não cita galpão fica como PierServ (geral).</span></div></div>';
+  if(!base.length&&!obsT.length)return h+'<div class="empty">Nenhum documento da pasta Regulatórios com os filtros atuais.</div>';
+  h+='<div class="grid g6">'
+    +kpi('k-acc',nf(R.total),'Documentos regulatórios vigentes',esc(nomeG),'rgst:')
+    +kpi('k-venc',nf(c.vencido),'Vencidos',pct(c.vencido,R.total)+'% dos documentos','rgst:vencido')
+    +kpi('k-v30',nf(c.v30),'Vencem em até 30 dias','renovar já','rgst:v30')
+    +kpi('',nf(c.v90),'Vencem em 31 a 90 dias','programar a renovação','rgst:v90')
+    +kpi('',nf(c.semdata),'Sem validade definida','sem validade nem próxima revisão','rgst:semdata')
+    +kpi('k-ok',pct(emDia(c),R.total)+'%','Regulatórios em dia','com prazo e não vencidos'+(obs.length?' · '+nf(obs.length)+' obsoletos fora da conta':''),'rgst:ok')
+    +'</div>';
+  // Matriz × Sanca
+  const G=GALPS.map(gn=>{const L=base.filter(r=>r.galp===gn),x=resumo(L).c;return {k:gn,t:L.length,vencido:x.vencido,v30:x.v30,v90:x.v90,semdata:x.semdata,ok:x.ok}}).filter(g=>g.t);
+  const T=resumo(base).c;
+  h+='<div class="grid g11"><div class="card"><div class="ct"><h2>Matriz × Sanca</h2><span>situação dos documentos regulatórios por galpão · clique para filtrar</span></div>'+barras(G,'rgal')+barLeg()+'</div>'
+    +'<div class="card"><div class="ct"><h2>Resumo por galpão</h2><span>quantidade de documentos</span></div><div class="tw"><table><thead><tr><th>Galpão</th><th class="num">Total</th><th class="num">Vencidos</th><th class="num">Até 30 dias</th><th class="num">31 a 90</th><th class="num">Em dia</th><th class="num">Sem prazo</th><th>% em dia</th></tr></thead><tbody>'
+    +G.concat([{k:'Total',t:base.length,vencido:T.vencido,v30:T.v30,v90:T.v90,semdata:T.semdata,ok:T.ok,tot:1}]).map(g=>{const p=pct(emDia(g),g.t);return '<tr'+(g.tot?' style="font-weight:700"':' class="clk" data-a="rgal" data-v="'+encodeURIComponent(g.k)+'"')+'><td>'+esc(g.k)+'</td><td class="num">'+nf(g.t)+'</td><td class="num" style="color:var(--venc);font-weight:600">'+nf(g.vencido)+'</td><td class="num">'+nf(g.v30)+'</td><td class="num">'+nf(g.v90)+'</td><td class="num">'+nf(g.ok)+'</td><td class="num">'+nf(g.semdata)+'</td><td class="nw"><span class="pbar"><i style="width:'+p+'%"></i></span>'+p+'%</td></tr>'}).join('')
+    +'</tbody></table></div></div></div>';
+  h+='<div class="grid g21"><div class="card"><div class="ct"><h2>Régua de vencimentos · '+esc(nomeG)+'</h2><span>prazo = a data mais próxima entre próxima revisão e validade</span></div>'+regua(rows)+legenda()+'</div>'
+    +'<div class="card"><div class="ct"><h2>Situação dos documentos</h2><span>'+nf(R.total)+' vigentes</span></div>'+painelStatus(R).replace(/data-a="st" data-v="/g,'data-a="rgst" data-v="')+'</div></div>';
+  // detalhes
+  const L=regLinhas(),ehObs=S.regSt==='obs';
+  const chipsSt=[['','Todos',nf(R.total)]].concat(ORDEM.map(st=>[st,ST[st].l,nf(c[st])])).concat(obs.length?[['obs','Obsoletos',nf(obs.length)]]:[]);
+  h+='<div class="card"><div class="ct"><h2>Detalhamento · documentos regulatórios'+(S.regG?' · '+esc(S.regG):'')+'</h2><span>'+nf(L.length)+' documento(s)</span></div><div class="sc">'
+    +chipsSt.map(([v,t,n])=>'<button data-a="rgst" data-v="'+v+'" aria-pressed="'+(S.regSt===v)+'">'+(v&&v!=='obs'?sw(v):'')+esc(t)+' <b>'+n+'</b></button>').join('')
+    +'<button class="btn sec" data-a="rgcsv" style="margin-left:auto;border-radius:99px">⬇ Baixar CSV ('+nf(L.length)+')</button></div>';
+  if(!L.length)return h+'<div class="empty">Nenhum documento nessa situação.</div></div>';
+  h+='<div class="tw"><table class="tbd"><colgroup><col style="width:8%"><col style="width:25%"><col style="width:9%"><col style="width:8%"><col style="width:4%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:9%"><col style="width:11%"></colgroup><thead><tr><th>Código</th><th>Documento</th><th>Galpão</th><th>Classificação</th><th class="num">Rev.</th><th>Última revisão</th><th>Próxima revisão</th><th>Validade</th><th class="num">Prazo</th><th>Situação</th><th>Autor</th></tr></thead><tbody>'
+    +L.map(r=>'<tr'+(r.obs?' style="color:#8A94A6"':'')+'><td class="nw">'+esc(r.cod)+'</td><td><div class="wr">'+esc(r.nome)+'</div></td><td class="nw">'+esc(r.galp)+'</td><td class="wr">'+esc(r.classif)+'</td><td class="num">'+(isNaN(r.rev)?'—':r.rev)+'</td><td class="nw">'+fmtData(r.ult)+'</td><td class="nw">'+fmtData(r.prox)+'</td><td class="nw">'+fmtData(r.val)+'</td><td class="num nw">'+(r.obs?'—':txtDias(r.dias))+'</td><td>'+(r.obs?'<span class="pill p-obs">Obsoleto</span>':'<span class="pill p-'+r.st+'">'+ST[r.st].l+'</span>')+'</td><td class="wr">'+esc(r.autor)+'</td></tr>').join('')
+    +'</tbody></table></div></div>';
+  return h;
+}
+function exportarCsvReg(){
+  const rows=regLinhas(),q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',d=x=>x?fmtData(x):'';
+  const head=['Código','Documento','Galpão','Pasta','Classificação','Autor','Revisão','Última revisão','Próxima revisão','Validade','Prazo (dias)','Situação'];
+  const out=[head.map(q).join(';')].concat(rows.map(r=>[r.cod,r.nome,r.galp,r.pasta,r.classif,r.autor,isNaN(r.rev)?'':r.rev,d(r.ult),d(r.prox),d(r.val),r.obs||r.dias==null?'':r.dias,r.obs?'Obsoleto':ST[r.st].l].map(q).join(';')));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+out.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  a.download='documentos_regulatorios_'+(S.regG?norm(S.regG).replace(/[^a-z0-9]+/g,'_')+'_':'')+S.hoje.toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();
+}
 function exportarCsv(){
   const rows=filtrar(S.docs),q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
   const head=['Código','Nome','Classificação','Pasta','Autor','Revisão','Última revisão','Próxima revisão','Validade','Prazo (dias)','Situação'];
@@ -732,6 +795,10 @@ document.addEventListener('click',e=>{
   else if(a==='pg'){S.page+=+v;render();window.scrollTo(0,0)}
   else if(a==='stclear'){f.status=new Set();S.page=0;render()}
   else if(a==='csv')exportarCsv();
+  else if(a==='rgcsv')exportarCsvReg();
+  else if(a==='rgal'){S.regG=S.regG===v?'':v;render()}
+  else if(a==='rgst'){S.regSt=v;render()}
+  else if(a.slice(0,5)==='rgst:'){S.regSt=a.slice(5);render();const t=document.querySelector('.tbd');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})}
 });
 [['fClassif','classif'],['fPasta','pasta'],['fAutor','autor'],['fCtrl','ctrl']].forEach(p=>document.getElementById(p[0]).addEventListener('change',e=>{S.f[p[1]]=e.target.value;S.page=0;render()}));
 let tq;document.getElementById('fQ').addEventListener('input',e=>{clearTimeout(tq);tq=setTimeout(()=>{S.f.q=e.target.value;S.page=0;render()},220)});
