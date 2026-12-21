@@ -556,13 +556,14 @@ function fxLer(d){
   S.fx=(tc.rows||[]).map(r=>({cod:String(g(r,'code')).trim(),nome:String(g(r,'name')).trim(),cat:String(g(r,'category_name')).trim()||'(sem categoria)',
     nota:fxN(g(r,'last_score')),classif:String(g(r,'last_classification')).trim(),seg:String(g(r,'last_segment')).trim(),mat:String(g(r,'materials')).trim(),
     ativo:String(g(r,'situation')).trim()!=='0',occ:fxN(g(r,'quantity_occurrences'))||0,planos:fxN(g(r,'quantity_plan_tasks'))||0,aud:fxN(g(r,'quantity_audit'))||0,
-    avs:fxN(g(r,'quantity_evaluations'))||0,docsN:fxN(g(r,'quantity_documents'))||0,cidade:[g(r,'city'),g(r,'state')].filter(Boolean).join(' / ')})).filter(o=>o.cod);
+    avs:fxN(g(r,'quantity_evaluations'))||0,docsN:fxN(g(r,'quantity_documents'))||0,cidade:[g(r,'city'),g(r,'state')].filter(Boolean).join(' / ')})).filter(o=>o.cod)
+    .filter(o=>{const v=segSemFora(o.seg);if(v===null)return false;if(v===''&&S.cliSo&&S.cliSo.has(norm(o.cod)))return false;o.seg=v;return true});
   const byCod=new Map();S.fx.forEach(o=>byCod.set(norm(o.cod),o));
   if(S.F)S.F.forEach(F=>{const o=byCod.get(norm(F.cod||''));if(o){o.F=F;F.fx=o}});
   /* critérios de pergunta respondidos, só a última avaliação concluída de cada fornecedor */
   const K=(tk.rows||[]).map(r=>({av:String(gk(r,'evaluation_code')).trim(),st:String(gk(r,'id_evaluation_status')).trim(),cod:String(gk(r,'supplier_code')).trim(),dt:fxD(gk(r,'evaluation_date')),
     grupo:String(gk(r,'group_title')).trim(),crit:String(gk(r,'criteria_title')).trim(),resp:String(gk(r,'criteria_answer_name')).trim(),tipo:String(gk(r,'answer_type')).trim(),seg:String(gk(r,'segment_evaluation')).trim()}))
-    .filter(k=>k.resp&&(k.tipo===''||k.tipo==='3')&&(k.st===''||k.st==='3'));
+    .filter(k=>k.resp&&(k.tipo===''||k.tipo==='3')&&(k.st===''||k.st==='3')&&segSemFora(k.seg)!==null&&byCod.has(norm(k.cod)));
   const ult=new Map();K.forEach(k=>{const u=ult.get(k.cod);if(!u||(k.dt&&(!u.dt||k.dt>u.dt))||(k.dt&&u.dt&&+k.dt===+u.dt&&k.av>u.av))ult.set(k.cod,{av:k.av,dt:k.dt})});
   S.fxK=K.filter(k=>ult.get(k.cod)&&ult.get(k.cod).av===k.av);
   S.fxK.forEach(k=>{const o=byCod.get(norm(k.cod));if(o){o.k=o.k||[];o.k.push(k)}});
@@ -612,10 +613,22 @@ function vF360(){
   return h;
 }
 
+/* ---------- segmento "Cliente" não entra no BI ---------- */
+const SEG_FORA=['cliente'];
+const segsDe=v=>String(v||'').split(/[;,]/).map(x=>x.trim()).filter(Boolean);
+const segFora=x=>SEG_FORA.indexOf(norm(x).replace(/\s+/g,' '))>=0;
+/* tira "Cliente" de uma lista de segmentos; devolve null se só tinha Cliente */
+function segSemFora(v){const L=segsDe(v);if(!L.length)return '';const R=L.filter(x=>!segFora(x));return R.length?R.join('; '):null}
 function setData(d){
   S.hoje=inicioDia(new Date());
-  S.pend=normPend(d.pendentes||{}); S.galp=normForn(d.fornecedores||{});
-  S.temAval=!!(d.avaliacao&&d.avaliacao.cols&&d.avaliacao.cols.length); S.aval=normAval(d.avaliacao||{}); consolidar(); fxLer(d);
+  const P0=normPend(d.pendentes||{}),A0=normAval(d.avaliacao||{}),ck=o=>norm(o.cod||'')||('n:'+norm(o.forn||''));
+  /* fornecedores que aparecem só com o segmento Cliente */
+  const cli=new Set(),out=new Set();
+  P0.forEach(o=>(segFora(o.seg)?cli:out).add(ck(o)));
+  A0.forEach(a=>{const L=segsDe(a.seg);if(!L.length)return;(L.every(segFora)?cli:out).add(ck(a))});
+  S.cliSo=new Set([...cli].filter(k=>!out.has(k)));
+  S.pend=P0.filter(o=>!segFora(o.seg)); S.galp=normForn(d.fornecedores||{});
+  S.temAval=!!(d.avaliacao&&d.avaliacao.cols&&d.avaliacao.cols.length); S.aval=A0.filter(a=>{const v=segSemFora(a.seg);if(v===null)return false;if(v===''&&S.cliSo.has(ck(a)))return false;a.seg=v;return true}); consolidar(); fxLer(d);
   S.info=d.atualizadoEm||''; S.erro='';
   montarFiltros(); render();
 }
