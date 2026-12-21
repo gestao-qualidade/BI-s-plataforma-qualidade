@@ -433,7 +433,7 @@ function toast(msg,ms){const t=document.getElementById('toast');t.textContent=ms
 function normDocs(t){
   const h={}; (t.cols||[]).forEach((c,i)=>h[norm(c)]=i);
   const ci=n=>h[norm(n)];
-  const I={cod:ci('Código'),nome:ci('Nome'),desc:ci('Descrição'),pasta:ci('Pasta'),cl:ci('Classificação'),au:ci('Autor'),rev:ci('Número da Revisão'),ur:ci('Última Revisão'),ap:ci('Data de Aprovação'),pr:ci('Próxima Revisão'),va:ci('Data de Validade'),ct:ci('Documentos Controlados'),si:[ci('Situação'),ci('Status'),ci('Situação do documento'),ci('Status do documento')].find(x=>x!=null)};
+  const I={cod:ci('Código'),nome:ci('Nome'),desc:ci('Descrição'),pasta:ci('Pasta'),cl:ci('Classificação'),au:ci('Autor'),rev:ci('Número da Revisão'),ur:ci('Última Revisão'),ap:ci('Data de Aprovação'),pr:ci('Próxima Revisão'),va:ci('Data de Validade'),ct:ci('Documentos Controlados'),si:[ci('Situação'),ci('Status'),ci('Situação do documento'),ci('Status do documento')].find(x=>x!=null),oe:ci('Obsoleto em'),mo:ci('Motivo obsoleto')};
   const g=(r,k)=>I[k]==null?'':r[I[k]];
   return (t.rows||[]).map(r=>{
     const prox=parseData(g(r,'pr')), val=parseData(g(r,'va')), ult=parseData(g(r,'ur'));
@@ -443,7 +443,7 @@ function normDocs(t){
     const o={
       cod:String(g(r,'cod')||''), nome:String(g(r,'nome')||'(sem nome)'), desc:String(g(r,'desc')||''),
       pasta:String(g(r,'pasta')||'(sem pasta)'), classif:String(g(r,'cl')||'(sem classificação)'), autor:String(g(r,'au')||'(sem autor)'),
-      rev:parseInt(g(r,'rev'),10), ult, apr:parseData(g(r,'ap')), prox, val, ref, drv, ctrl:String(g(r,'ct')||'').trim(), sit:String(I.si==null?'':(r[I.si]||'')).trim()
+      rev:parseInt(g(r,'rev'),10), ult, apr:parseData(g(r,'ap')), prox, val, ref, drv, ctrl:String(g(r,'ct')||'').trim(), sit:String(I.si==null?'':(r[I.si]||'')).trim(), obsEm:I.oe==null?null:parseData(r[I.oe]), motivo:I.mo==null?'':String(r[I.mo]||'').trim()
     };
     o.obs=/obsolet|cancelad|inativ/.test(norm(o.sit)); o.galp=galpDoc(o);
     o.dias=ref?diasAte(ref):null; o.st=classificar(ref,o.dias); o.idade=bucketIdade(ult);
@@ -753,14 +753,14 @@ function vReg(){
     +'<button class="btn sec" data-a="rgcsv" style="margin-left:auto;border-radius:99px">⬇ Baixar CSV ('+nf(L.length)+')</button></div>';
   if(!L.length)return h+'<div class="empty">Nenhum documento nessa situação.</div></div>';
   h+='<div class="tw"><table class="tbd"><colgroup><col style="width:8%"><col style="width:25%"><col style="width:9%"><col style="width:8%"><col style="width:4%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:9%"><col style="width:11%"></colgroup><thead><tr><th>Código</th><th>Documento</th><th>Galpão</th><th>Classificação</th><th class="num">Rev.</th><th>Última revisão</th><th>Próxima revisão</th><th>Validade</th><th class="num">Prazo</th><th>Situação</th><th>Autor</th></tr></thead><tbody>'
-    +L.map(r=>'<tr'+(r.obs?' style="color:#8A94A6"':'')+'><td class="nw">'+esc(r.cod)+'</td><td><div class="wr">'+esc(r.nome)+'</div></td><td class="nw">'+esc(r.galp)+'</td><td class="wr">'+esc(r.classif)+'</td><td class="num">'+(isNaN(r.rev)?'—':r.rev)+'</td><td class="nw">'+fmtData(r.ult)+'</td><td class="nw">'+fmtData(r.prox)+'</td><td class="nw">'+fmtData(r.val)+'</td><td class="num nw">'+(r.obs?'—':txtDias(r.dias))+'</td><td>'+(r.obs?'<span class="pill p-obs">Obsoleto</span>':'<span class="pill p-'+r.st+'">'+ST[r.st].l+'</span>')+'</td><td class="wr">'+esc(r.autor)+'</td></tr>').join('')
+    +L.map(r=>'<tr'+(r.obs?' style="color:#8A94A6"':'')+'><td class="nw">'+esc(r.cod)+'</td><td><div class="wr">'+esc(r.nome)+'</div></td><td class="nw">'+esc(r.galp)+'</td><td class="wr">'+esc(r.classif)+'</td><td class="num">'+(isNaN(r.rev)?'—':r.rev)+'</td><td class="nw">'+fmtData(r.ult)+'</td><td class="nw">'+fmtData(r.prox)+'</td><td class="nw">'+fmtData(r.val)+'</td><td class="num nw">'+(r.obs?(r.obsEm?'obsoleto em '+fmtData(r.obsEm):'—'):txtDias(r.dias))+'</td><td>'+(r.obs?'<span class="pill p-obs" title="'+esc(r.motivo)+'">Obsoleto</span>':'<span class="pill p-'+r.st+'">'+ST[r.st].l+'</span>')+'</td><td class="wr">'+esc(r.autor)+'</td></tr>').join('')
     +'</tbody></table></div></div>';
   return h;
 }
 function exportarCsvReg(){
   const rows=regLinhas(),q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',d=x=>x?fmtData(x):'';
-  const head=['Código','Documento','Galpão','Pasta','Classificação','Autor','Revisão','Última revisão','Próxima revisão','Validade','Prazo (dias)','Situação'];
-  const out=[head.map(q).join(';')].concat(rows.map(r=>[r.cod,r.nome,r.galp,r.pasta,r.classif,r.autor,isNaN(r.rev)?'':r.rev,d(r.ult),d(r.prox),d(r.val),r.obs||r.dias==null?'':r.dias,r.obs?'Obsoleto':ST[r.st].l].map(q).join(';')));
+  const head=['Código','Documento','Galpão','Pasta','Classificação','Autor','Revisão','Última revisão','Próxima revisão','Validade','Prazo (dias)','Situação','Obsoleto em','Motivo obsoleto'];
+  const out=[head.map(q).join(';')].concat(rows.map(r=>[r.cod,r.nome,r.galp,r.pasta,r.classif,r.autor,isNaN(r.rev)?'':r.rev,d(r.ult),d(r.prox),d(r.val),r.obs||r.dias==null?'':r.dias,r.obs?'Obsoleto':ST[r.st].l,r.obs?d(r.obsEm):'',r.obs?r.motivo:''].map(q).join(';')));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+out.join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download='documentos_regulatorios_'+(S.regG?norm(S.regG).replace(/[^a-z0-9]+/g,'_')+'_':'')+S.hoje.toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();
 }
