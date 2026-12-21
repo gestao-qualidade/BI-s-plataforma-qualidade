@@ -452,7 +452,7 @@ function normDocs(t){
 }
 function setData(d){
   S.hoje=inicioDia(new Date());
-  const D=normDocs(d.docs||{});S.obs=D.filter(r=>r.obs);S.docs=D.filter(r=>!r.obs); S.info=d.atualizadoEm||''; S.erro='';
+  const D=normDocs(d.docs||{});S.obs=D.filter(r=>r.obs);S.docs=D; /* obsoletos entram em tudo; o prazo deles sai da validade (o Qualiex apaga as datas de revisão) */ S.info=d.atualizadoEm||''; S.erro='';
   montarFiltros(); render();
 }
 function carregar(manual){
@@ -608,7 +608,7 @@ function vGeral(){
   const R=resumo(rows),c=R.c;
   const velhos=rows.filter(r=>r.idade==='i3'||r.idade==='i4').length, semReg=rows.filter(r=>r.idade==='ix').length;
   let h='<div class="grid g6">'
-    +kpi('k-acc',nf(R.total),'Documentos na lista mestra',nf(new Set(rows.map(r=>r.pasta)).size)+' pastas · '+nf(new Set(rows.map(r=>r.autor)).size)+' autores','x')
+    +kpi('k-acc',nf(R.total),'Documentos na lista mestra',(rows.some(r=>r.obs)?nf(rows.filter(r=>!r.obs).length)+' vigentes · '+nf(rows.filter(r=>r.obs).length)+' obsoletos · ':'')+nf(new Set(rows.map(r=>r.pasta)).size)+' pastas · '+nf(new Set(rows.map(r=>r.autor)).size)+' autores','x')
     +kpi('k-venc',nf(c.vencido),'Prazo vencido',pct(c.vencido,R.total)+'% da lista','st:vencido')
     +kpi('k-v30',nf(c.v30),'Vencem em 30 dias',nf(c.v90)+' vencem em 31 a 90','st:v30')
     +kpi('',nf(c.semdata),'Sem prazo definido','sem próxima revisão nem validade','st:semdata')
@@ -702,16 +702,16 @@ function vDetalhe(){
   if(!rows.length)return h+'<div class="empty">Nenhum documento com os filtros atuais.</div></div>';
   h+='<div class="tw"><table class="tbd"><colgroup><col style="width:7%"><col style="width:14%"><col style="width:11%"><col style="width:12%"><col style="width:14%"><col style="width:4%"><col style="width:8%"><col style="width:8%"><col style="width:7%"><col style="width:7%"><col style="width:8%"></colgroup><thead><tr>'+COLS.map(c=>'<th'+(c[0]==='dias'?' class="num"':'')+'><button data-a="sort" data-v="'+c[0]+'">'+c[1]+(S.sort.k===c[0]?(S.sort.dir>0?' ▲':' ▼'):'')+'</button></th>').join('')+'</tr></thead><tbody>'
     +sl.map(r=>'<tr><td class="nw">'+esc(r.cod)+'</td><td><div class="trunc" title="'+esc(r.nome)+'">'+esc(r.nome)+'</div></td><td class="wr">'+esc(r.classif)+'</td><td><div class="trunc" title="'+esc(r.pasta)+'">'+esc(r.pasta)+'</div></td><td class="wr">'+esc(r.autor)+'</td>'
-      +'<td class="num">'+(isNaN(r.rev)?'—':r.rev)+'</td><td class="nw">'+fmtData(r.ult)+'</td><td class="nw">'+fmtData(r.prox)+'</td><td class="nw">'+fmtData(r.val)+'</td><td class="num nw">'+txtDias(r.dias)+'</td><td><span class="pill p-'+r.st+'">'+ST[r.st].l+'</span></td></tr>').join('')
+      +'<td class="num">'+(isNaN(r.rev)?'—':r.rev)+'</td><td class="nw">'+fmtData(r.ult)+'</td><td class="nw">'+fmtData(r.prox)+'</td><td class="nw">'+fmtData(r.val)+'</td><td class="num nw">'+txtDias(r.dias)+'</td><td><span class="pill p-'+r.st+'">'+ST[r.st].l+'</span>'+(r.obs?'<span class="pill p-obs" title="'+esc(r.motivo||'')+'">Obsoleto'+(r.obsEm?' em '+fmtData(r.obsEm):'')+'</span>':'')+'</td></tr>').join('')
     +'</tbody></table></div><div class="pg"><span>'+nf(S.page*PP+1)+'–'+nf(Math.min(rows.length,S.page*PP+PP))+' de '+nf(rows.length)+'</span><button data-a="pg" data-v="-1" '+(S.page===0?'disabled':'')+'>Anterior</button><button data-a="pg" data-v="1" '+(S.page>=pages-1?'disabled':'')+'>Próxima</button></div></div>';
   return h;
 }
 
 function exportarCsv(){
   const rows=filtrar(S.docs),q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-  const head=['Código','Nome','Classificação','Pasta','Autor','Revisão','Última revisão','Próxima revisão','Validade','Prazo (dias)','Situação'];
+  const head=['Código','Nome','Classificação','Pasta','Autor','Revisão','Última revisão','Próxima revisão','Validade','Prazo (dias)','Situação do prazo','Situação do documento','Obsoleto em','Motivo obsoleto'];
   const d=x=>x?fmtData(x):'';
-  const out=[head.map(q).join(';')].concat(rows.map(r=>[r.cod,r.nome,r.classif,r.pasta,r.autor,isNaN(r.rev)?'':r.rev,d(r.ult),d(r.prox),d(r.val),r.dias==null?'':r.dias,ST[r.st].l].map(q).join(';')));
+  const out=[head.map(q).join(';')].concat(rows.map(r=>[r.cod,r.nome,r.classif,r.pasta,r.autor,isNaN(r.rev)?'':r.rev,d(r.ult),d(r.prox),d(r.val),r.dias==null?'':r.dias,ST[r.st].l,r.obs?'Obsoleto':'Vigente',r.obs&&r.obsEm?d(r.obsEm):'',r.obs?r.motivo:''].map(q).join(';')));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+out.join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download='lista_mestra_'+S.hoje.toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();
 }
