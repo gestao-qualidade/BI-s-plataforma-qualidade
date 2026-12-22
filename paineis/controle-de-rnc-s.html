@@ -1931,7 +1931,7 @@ window.TV32_CFG={nome:"Indicadores de RNC",cor:"#FC5C65",abas:['geral'],extras:[
       if(!ws) return;
       /* muitos números (muitas cores): vão para a linha de baixo, para não cortar os nomes */
       const nMax = Math.max(...L.map(b => b.querySelectorAll(':scope > .t32seg > span').length));
-      const larg = L[0].clientWidth || 1, embaixo = ws > larg * .3 || (!!root.closest('#tv32') && nMax >= 3);
+      const larg = L[0].clientWidth || 1, embaixo = ws > larg * .3 || (!!root.closest('#tv32') && nMax >= 3 && (ws > larg * .22 || !!root.closest('.n2')));
       L.forEach(b => { b.classList.toggle('t32abaixo', embaixo);
         b.style.gridTemplateColumns = embaixo ? '' : (root.closest('#tv32') ? 'minmax(0,1.5fr) minmax(0,1fr) ' : 'minmax(0,1.1fr) minmax(0,1.35fr) ')+Math.ceil(wv+2)+'px '+Math.ceil(ws+2)+'px'; });
     });
@@ -1949,10 +1949,11 @@ window.TV32_CFG={nome:"Indicadores de RNC",cor:"#FC5C65",abas:['geral'],extras:[
     /* barras empilhadas (status em cores): número de cada cor embaixo da barra */
     linhasDeStatus(cd, cl);
     const bls = [...cl.querySelectorAll('.bl')];
-    if(bls.length > 8){
-      bls.slice(8).forEach(b => b.remove());
-      const nota = document.createElement('div'); nota.className = 't32mais'; nota.textContent = '+ '+(bls.length-8)+' itens (veja no painel)';
-      bls[7].after(nota);
+    const LIM = window.TV32_PERFIL === 'par' ? 6 : 8;   /* meia tela: menos linhas, letras maiores */
+    if(bls.length > LIM){
+      bls.slice(LIM).forEach(b => b.remove());
+      const nota = document.createElement('div'); nota.className = 't32mais'; nota.textContent = '+ '+(bls.length-LIM)+' itens (veja no painel)';
+      bls[LIM-1].after(nota);
     }
     const ren = {};
     cl.querySelectorAll('[id]').forEach(e => { const n = 't32x' + (++T.uid) + '_' + e.id; ren[e.id] = n; e.id = n; });
