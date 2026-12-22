@@ -580,7 +580,7 @@ function gerarDemo(){
     const cod='RNC-'+String(i).padStart(4,'0'), ago=Math.floor(Math.pow(rnd(),.8)*540), dt=iso(-ago);
     const st=ago<20&&rnd()<.3?'Em criação':ago<40&&rnd()<.6?'Aberta':rnd()<.86?'Concluída':rnd()<.5?'Cancelada':'Reprovada';
     const c=pw(cat), cu=rnd()<.6?Math.round(Math.exp(5+rnd()*3.2)):'', ex=c==='Extravio de mercadoria'||rnd()<.12?Math.round(Math.exp(6+rnd()*2.6)):'', fr=rnd()<.3?Math.round(60+rnd()*800):'';
-    rc.push([cod,st,'Execução do plano',dt,'Emissor '+(1+Math.floor(rnd()*5)),'Responsável 0'+(1+Math.floor(rnd()*8)),c,tipo,'', pick(['Matriz','Sanca','Filial']),pw(cli),'',  'Registro de exemplo '+i,'',cu,iso(-ago-Math.floor(rnd()*6)),pick(['Operações','Qualidade','Comercial','TI']),'',pw(oc),pick(tr),ex,fr,'RNC de exemplo '+i+' - '+c]);
+    rc.push([cod,st==='Em criação'?'Aberta':st,st==='Em criação'?'Criação':'Execução do plano',dt,'Emissor '+(1+Math.floor(rnd()*5)),'Responsável 0'+(1+Math.floor(rnd()*8)),c,tipo,'', pick(['Matriz','Sanca','Filial']),pw(cli),'',  'Registro de exemplo '+i,'',cu,iso(-ago-Math.floor(rnd()*6)),pick(['Operações','Qualidade','Comercial','TI']),'',pw(oc),pick(tr),ex,fr,'RNC de exemplo '+i+' - '+c]);
     const n=Math.floor(rnd()*3.2);
     for(let k=0;k<n;k++){
       const fim=-ago+20+Math.floor(rnd()*60), q=rnd(), s2=q<.62?'Concluído':q<.8?'Em execução':q<.9?'Aguardando início':q<.95?'Verificando eficácia':'Cancelado';
@@ -1177,7 +1177,8 @@ function cardPareto(rows){
 
 /* ---------- situação atual (KPIs) e recortes de período ---------- */
 const FIM_ST=['concluida','cancelada','reprovada','encerrada','finalizada'];
-function emCriacao(r){const s=norm(r.status);return s.indexOf('criacao')>=0||(!s&&norm(r.etapa).indexOf('criacao')>=0)}
+/* Em criação = coluna "Etapa atual" do Qualiex com "Criação" */
+function emCriacao(r){return norm(r.etapa).indexOf('criacao')>=0}
 function emAberto(r){const s=norm(r.status);return !emCriacao(r)&&!FIM_ST.some(x=>s.indexOf(x)>=0)}
 /* ano anterior e ano atual (ex.: em 2026 → 2025 e 2026) */
 function anoAntVig(d){return !!d&&d.getFullYear()>=S.hoje.getFullYear()-1}
@@ -1193,7 +1194,7 @@ function kpisSituacao(){
   return kpi('k-venc',nf(o.mes.length),'Em aberto no mês atual',mesLabel(o.mk)+' · abertas no mês e ainda não concluídas','x')
     +kpi('',nf(o.nci.length),'Em aberto · Não conformidade interna','todas as datas · '+pct(o.nci.length,o.ab.length)+'% das em aberto','tipo','nci')
     +kpi('k-v30',nf(o.rc.length),'Em aberto · Reclamação do cliente','todas as datas · '+pct(o.rc.length,o.ab.length)+'% das em aberto','tipo','rc')
-    +kpi('k-acc',nf(o.cri.length),'Em criação','RNCs ainda em criação no Qualiex','x');
+    +kpi('k-acc',nf(o.cri.length),'Em criação','Etapa atual “Criação” no Qualiex','x');
 }
 /* RNCs em aberto por cliente */
 function cliAberto(rows,n){return topN(agrupar(rows.filter(emAberto),'cliente',TIPOS,(r,t)=>r.tipo===t.k?1:0),n,TIPOS)}
