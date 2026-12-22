@@ -1476,7 +1476,8 @@ body.tv32esc>*:not(#tv32esc):not(script):not(dialog){display:none!important}
 body.tv32esc #tv32esc{display:block;padding:0 22px 40px;background:#F3F6FC;min-height:100vh;font-family:inherit;color:#12203A}
 .t32e-top{position:sticky;top:0;z-index:5;display:flex;gap:16px;align-items:center;background:#fff;margin:0 -22px 8px;padding:14px 22px;border-bottom:1px solid #DCE2EB;box-shadow:0 6px 16px -12px rgba(0,0,0,.4)}
 .t32e-top>div:first-child{flex:1}
-.t32e-top b{display:block;color:#0A1F6B;font-size:16px}
+.t32e-top>div>b{display:block;color:#0A1F6B;font-size:16px}
+.t32e-top small strong{color:#0A1F6B}
 .t32e-top small{display:block;color:#6B7A93;font-size:12.5px;margin-top:2px;line-height:1.4}
 .t32e-cnt{font-weight:700;color:#1747B8;background:#EEF3FF;border-radius:99px;padding:6px 14px;font-size:13px;white-space:nowrap}
 .t32e-top button{border:1px solid #CBD7EE;background:#fff;color:#0A1F6B;border-radius:10px;padding:7px 14px;font-weight:600;cursor:pointer}
@@ -1503,6 +1504,12 @@ body.tv32esc #tv32esc{display:block;padding:0 22px 40px;background:#F3F6FC;min-h
 .t32am{font-size:32px;font-weight:700;color:#4A5873;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 .t32am span{color:#fff;font-size:30px;font-weight:800;border-radius:99px;padding:6px 20px}
 .t32x{height:100%}
+.t32atag.um{grid-template-columns:minmax(0,760px);justify-content:center}
+.t32atag.um .t32an{font-size:52px;height:auto;max-height:180px}
+.t32atag.um .t32av{font-size:150px}
+.t32e-md{display:flex;gap:4px;background:#EEF3FF;border-radius:10px;padding:3px}
+.t32e-md span{flex:1;text-align:center;font-size:12px;font-weight:700;color:#1747B8;border-radius:8px;padding:5px 4px;cursor:pointer}
+.t32e-md span.on{background:#2F6BFF;color:#fff}
 
 </style>
 <script>
@@ -1608,11 +1615,15 @@ window.TV32_CFG={nome:"Indicadores de RNC",cor:"#FC5C65",abas:['geral'],extras:[
   /* ---------- monta as telas a partir do que o BI já desenha ---------- */
   /* abas que podem ter gráficos (tira detalhamento/tabelas, acesso, cadastro) */
   function abasDoBI(){
-    const L = [...document.querySelectorAll('nav [data-v]')].map(b => ({v:b.dataset.v, n:limpa(b.textContent)}))
+    const L = [...document.querySelectorAll('nav [data-v]')].map(b => ({v:b.dataset.v, n:nomeDaAba(b.dataset.v)}))
       .filter(x => !/detalh|acesso|cadastro|metas e regras|fornecedor 360/i.test(x.n));
     const vis = new Set(); return L.filter(x => !vis.has(x.v) && vis.add(x.v));
   }
-  function nomeDaAba(ab){ const nav = document.querySelector('nav [data-v="'+ab+'"]'); return limpa(nav ? nav.textContent : ab); }
+  function nomeDaAba(ab){
+    const N = (window.TV32_CFG || {}).nomesAbas || {};   /* nome da aba na TV e na escolha, quando o BI define um */
+    if(N[ab]) return N[ab];
+    const nav = document.querySelector('nav [data-v="'+ab+'"]'); return limpa(nav ? nav.textContent : ab);
+  }
   /* um card do BI vira um gráfico para a TV (sem botões, dicas e com ids próprios) */
   function graficoDoCard(cd, ab){
     if(cd.querySelector('.kpi')) return null;
@@ -1653,28 +1664,37 @@ window.TV32_CFG={nome:"Indicadores de RNC",cor:"#FC5C65",abas:['geral'],extras:[
     try{ if(S0) S0.tab = tab0; (typeof render==='function') && render(); }catch(e){}
     return out;
   }
-  /* gráficos escolhidos no portal (Modo Apresentação > Escolher gráficos) */
+  /* gráficos escolhidos no portal (Modo Apresentação > Escolher gráficos).
+     Cada item: '1:aba|título' = sozinho na tela, '2:aba|título' = lado a lado, sem prefixo = automático */
+  const selItem = x => { const m = /^([12]):(.*)$/.exec(String(x)); return m ? {key:m[2], modo:m[1] === '1' ? 'so' : 'par'} : {key:String(x), modo:''}; };
   let SEL = null;
   try{ const t = new URLSearchParams(location.search).get('tv32graf'); if(t) SEL = JSON.parse(t); }catch(e){}
   /* monta as telas: 2 gráficos lado a lado; gráfico largo (mês a mês, Pareto) sozinho */
   function telas(gs, max){
     const out = []; let par = [];
     const fecha = () => { if(par.length){ out.push({tipo:'g2', titulo: par.length === 1 ? par[0].nomeAba : (par[0].nomeAba === par[1].nomeAba ? par[0].nomeAba : par[0].nomeAba+' · '+par[1].nomeAba), itens:par}); par = []; } };
+    /* fecha o grupo aberto (respeita a ordem escolhida) */
+    const fechaTudo = () => { if(!par.length) return; if(par[0].tile) out.push({tipo:'tiles', um:par.length === 1, titulo:par[0].nomeAba, itens:par}); else fecha(); par = []; };
     gs.forEach(g => {
-      if(g.tile){ par.push(g); if(par.length === 4){ out.push({tipo:'tiles', titulo:g.nomeAba, itens:par}); par = []; } return; }
-      if(g.largo){ out.push({tipo:'g2', titulo:g.nomeAba, itens:[g]}); return; }
-      par.push(g); if(par.length === 2) fecha();
+      const so = g.modo ? g.modo === 'so' : (g.largo && !g.tile);
+      if(so){ fechaTudo(); out.push(g.tile ? {tipo:'tiles', um:true, titulo:g.nomeAba, itens:[g]} : {tipo:'g2', titulo:g.nomeAba, itens:[g]}); return; }
+      if(par.length && !!par[0].tile !== !!g.tile) fechaTudo();     /* velocímetros não se misturam com gráficos */
+      par.push(g);
+      if(g.tile ? par.length === 4 : par.length === 2) fechaTudo();
     });
-    if(par.length){ if(par[0].tile) out.push({tipo:'tiles', titulo:par[0].nomeAba, itens:par}); else fecha(); }
+    fechaTudo();
     return out.slice(0, max);
   }
   function coletar(){
     const cfg = window.TV32_CFG || {};
     if(SEL && SEL.length){
       /* escolha feita no portal: só os gráficos marcados, na ordem escolhida */
-      const abas = [...new Set(SEL.map(k => String(k).split('|')[0]))];
+      /* ordem escolhida; cada gráfico fica sozinho ou lado a lado conforme marcado na escolha
+         (lado a lado: 2 gráficos seguidos dividem a tela; velocímetros, até 4) */
+      const its = SEL.map(selItem);
+      const abas = [...new Set(its.map(x => x.key.split('|')[0]))];
       const todos = graficos(abas), por = new Map(todos.map(g => [g.key, g]));
-      return telas(SEL.map(k => por.get(k)).filter(Boolean), 10);
+      return telas(its.map(x => { const g = por.get(x.key); return g ? Object.assign({}, g, {modo:x.modo || 'so'}) : null; }).filter(Boolean), 15);
     }
     /* automático: gráficos da visão geral e da aba de destaque (sem os cartões de números) */
     const abas = (cfg.abas || []).slice(0, 1).concat(cfg.extras || []);
@@ -1708,7 +1728,7 @@ window.TV32_CFG={nome:"Indicadores de RNC",cor:"#FC5C65",abas:['geral'],extras:[
         +(k.s?'<div class="t32ks">'+escT(k.s)+'</div>':'')+'</div>').join('')+'</div>';
     }
     if(sl.tipo === 'html') return '<div class="t32x">'+sl.html+'</div>';
-    if(sl.tipo === 'tiles') return '<div class="t32x"><div class="t32atag">'+sl.itens.map(g => g.html).join('')+'</div></div>';
+    if(sl.tipo === 'tiles') return '<div class="t32x"><div class="t32atag'+(sl.um?' um':'')+'">'+sl.itens.map(g => g.html).join('')+'</div></div>';
     if(sl.tipo === 'mix') return '<div class="t32mix">'
       +(sl.kpis.length ? '<div class="t32k mini n'+sl.kpis.length+'">'+sl.kpis.map(k =>
         '<div class="t32kc"><div class="t32kv"'+(k.c?' style="color:'+k.c+'"':'')+'>'+escT(k.v)+'</div><div class="t32kl">'+escT(k.l)+'</div></div>').join('')+'</div>' : '')
@@ -1827,17 +1847,23 @@ window.TV32_CFG={nome:"Indicadores de RNC",cor:"#FC5C65",abas:['geral'],extras:[
     document.body.classList.add('tv32esc');
     let el = $t('tv32esc'); if(!el){ el = document.createElement('div'); el.id = 'tv32esc'; document.body.appendChild(el); }
     const grupos = []; L.forEach(g => { let k = grupos.find(x => x.n === g.nomeAba); if(!k) grupos.push(k = {n:g.nomeAba, l:[]}); k.l.push(g); });
+    const pos = k => ESC.findIndex(x => selItem(x).key === k);
+    const modoDe = i => selItem(ESC[i]).modo || 'so';
     const desenha = () => {
-      el.innerHTML = '<div class="t32e-top"><div><b>Escolha os gráficos deste BI para a TV 32″</b><small>Clique nos gráficos na ordem em que devem aparecer. Cada tela mostra 2 lado a lado; os largos (mês a mês, Pareto) ficam sozinhos. Sem nenhum marcado, a TV escolhe sozinha.</small></div>'
+      el.innerHTML = '<div class="t32e-top"><div><b>Escolha os gráficos deste BI para a TV 32″</b><small>Clique nos gráficos na ordem em que devem aparecer. Em cada marcado, escolha <strong>Sozinho na tela</strong> ou <strong>Lado a lado</strong> (dois seguidos marcados como lado a lado dividem a mesma tela). Sem nenhum marcado, a TV escolhe sozinha (2 gráficos por tela).</small></div>'
         +'<div class="t32e-cnt">'+(ESC.length ? ESC.length+' escolhido'+(ESC.length>1?'s':'') : 'automático')+'</div><button data-t32e="limpar">Limpar</button></div>'
-        + grupos.map(gr => '<h3>'+escT(gr.n)+'</h3><div class="t32e-grid">'+gr.l.map(g => { const i = ESC.indexOf(g.key);
-            return '<div role="button" tabindex="0" class="t32e-card'+(i>=0?' on':'')+'" data-t32k="'+escT(g.key)+'"><span class="t32e-n">'+(i>=0?i+1:'')+'</span><span class="t32e-t">'+escT(g.titulo)+(g.largo?' <em>tela inteira</em>':'')+'</span><div class="t32e-prev"><div class="t32gi">'+g.html+'</div></div></div>'; }).join('')+'</div>').join('');
+        + grupos.map(gr => '<h3>'+escT(gr.n)+'</h3><div class="t32e-grid">'+gr.l.map(g => { const i = pos(g.key), md = i >= 0 ? modoDe(i) : '';
+            return '<div role="button" tabindex="0" class="t32e-card'+(i>=0?' on':'')+'" data-t32k="'+escT(g.key)+'"><span class="t32e-n">'+(i>=0?i+1:'')+'</span><span class="t32e-t">'+escT(g.titulo)+'</span>'
+              +(i >= 0 ? '<span class="t32e-md"><span data-t32m="so" class="'+(md==='so'?'on':'')+'">Sozinho na tela</span><span data-t32m="par" class="'+(md==='par'?'on':'')+'">'+(g.tile?'Junto (até 4)':'Lado a lado')+'</span></span>' : '')
+              +'<div class="t32e-prev"><div class="t32gi">'+g.html+'</div></div></div>'; }).join('')+'</div>').join('');
     };
     desenha();
     el.onclick = e => {
       const c = e.target.closest('[data-t32k]'), l = e.target.closest('[data-t32e="limpar"]');
       if(l){ ESC = []; desenha(); }
-      if(c){ const k = c.dataset.t32k, i = ESC.indexOf(k); if(i >= 0) ESC.splice(i, 1); else ESC.push(k); desenha(); }
+      const mb = e.target.closest('[data-t32m]');
+      if(mb && c){ const k = c.dataset.t32k, i = pos(k); if(i >= 0){ ESC[i] = (mb.dataset.t32m === 'so' ? '1:' : '2:') + k; desenha(); } return; }
+      if(c){ const k = c.dataset.t32k, i = pos(k); if(i >= 0) ESC.splice(i, 1); else ESC.push('1:' + k); desenha(); }
     };
   }
   window.tv32Sel = {ler: () => ESC.slice()};
