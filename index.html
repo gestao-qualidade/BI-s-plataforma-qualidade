@@ -956,7 +956,7 @@ async function montarTvConfig() {
   syncFmt();
   $('vTvConfig').onchange = e => { if (e.target.closest('#tvFmt')) syncFmt(); tvLerTela(); tvCfgSalvar(false); };
   $('btnSalvarTv').onclick = () => { tvLerTela(); tvCfgSalvar(true); };
-  $('btnStartTv').onclick = iniciarApresentacaoTv;
+  $('btnStartTv').onclick = () => iniciarApresentacaoTv();
   $('btnCast').onclick = transmitirCast;
   $('btnOutrasTv').onclick = () => ajudaTv('');
   castStatus();
@@ -1128,6 +1128,7 @@ async function tvRetomar() {
 }
 
 function iniciarApresentacaoTv(retomada, idx) {
+  retomada = retomada === true; idx = Number.isFinite(+idx) ? +idx : 0;
   if (!retomada) tvLerTela();
   tvCfgSalvar(false);
   const marcados = tvCfg.sel || [];
