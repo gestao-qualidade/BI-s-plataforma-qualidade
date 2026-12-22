@@ -1230,6 +1230,40 @@ function vGeral(){
 }
 
 
+/* Planos por tipo e situação: uma rosca por tipo, lado a lado.
+   Cada rosca: total no meio, % dentro das fatias que têm espaço e, embaixo, o número e o % de cada situação. */
+function roscasTipos(itens,series){
+  if(!itens.length) return '<div class="empty">Nenhum plano no período.</div>';
+  const T=tvDim(),W=T?T.w:860,n=itens.length,por=(T&&T.w>=1000)?(n<=5?n:Math.ceil(n/2)):(n<=3?n:Math.ceil(n/2)),lin=Math.ceil(n/por),cw=W/por;
+  const k=T?(T.w<1000?.8:1.75):1.15;                 /* escala das letras: painel normal 1 · TV inteira 1.6 · meia tela .75 */
+  const fT=Math.max(12,13*k),fC=24*k,fS=11*k,fL=Math.max(11,12.5*k),fP=Math.max(10,11*k),lh=fL*1.7;
+  const hT=fT*2.6,hL=series.length*lh+6;
+  let R=Math.min(cw*(T&&T.w>=1000?.36:.3),(T?(T.h-40)/lin-hT-hL-24:150)/2);R=Math.max(40,R);
+  const ri=R*.6,hC=hT+2*R+18+hL,H=hC*lin;
+  let s='<svg '+(T?'data-tvn="1" ':'')+'viewBox="0 0 '+W+' '+H.toFixed(0)+'" width="100%" role="img" aria-label="Planos por tipo e situação">';
+  itens.forEach((it,i)=>{
+    const col=i%por,row=Math.floor(i/por),cx=cw*col+cw/2,y0=row*hC,cy=y0+hT+R+6,tot=it.total||1;
+    s+='<g><title>'+esc(it.name)+'</title>'+tvTexto(cx,y0+fT,tvQuebra(it.name,(cw-16)/(fT*.56)),fT,'#0A1F6B',800)+'</g>';
+    let a0=-Math.PI/2;
+    series.forEach(se=>{const v=it.vals[se.k]||0;if(!v)return;const fr=v/tot,a1=a0+fr*2*Math.PI,lg=fr>.5?1:0;
+      const P=(r,a)=>(cx+r*Math.cos(a)).toFixed(2)+' '+(cy+r*Math.sin(a)).toFixed(2);
+      const d=fr>=.9999?'M'+P(R,a0)+' A'+R+' '+R+' 0 1 1 '+P(R,a0+Math.PI)+' A'+R+' '+R+' 0 1 1 '+P(R,a0)+' M'+P(ri,a0)+' A'+ri+' '+ri+' 0 1 0 '+P(ri,a0+Math.PI)+' A'+ri+' '+ri+' 0 1 0 '+P(ri,a0)+'Z'
+        :'M'+P(R,a0)+' A'+R+' '+R+' 0 '+lg+' 1 '+P(R,a1)+' L'+P(ri,a1)+' A'+ri+' '+ri+' 0 '+lg+' 0 '+P(ri,a0)+'Z';
+      s+='<path data-rot="1" d="'+d+'" fill="'+se.cor+'" fill-rule="evenodd" stroke="#fff" stroke-width="'+(1.5*Math.max(1,k*.8)).toFixed(1)+'"><title>'+esc(it.name+' · '+se.l+': '+nf(v)+' ('+Math.round(fr*100)+'%)')+'</title></path>';
+      /* % dentro da fatia, só quando cabe */
+      const am=(a0+a1)/2,rm=(R+ri)/2,arco=fr*2*Math.PI*rm,txt=Math.round(fr*100)+'%';
+      if(arco>txt.length*fP*.62+8&&(R-ri)>fP*1.3)s+=tvTexto(cx+rm*Math.cos(am),cy+rm*Math.sin(am)+fP*.36,[txt],fP,'#fff',800);
+      a0=a1});
+    s+=tvTexto(cx,cy+fC*.18,[nf(it.total)],fC,'#0A1F6B',800)+tvTexto(cx,cy+fC*.18+fS*1.5,['planos'],fS,'#6B7A93',500);
+    /* número e % de cada situação */
+    const lx=cx-Math.min(cw*.42,R+fL*6),rx=cx+Math.min(cw*.42,R+fL*6);
+    series.forEach((se,j)=>{const v=it.vals[se.k]||0,y=cy+R+18+j*lh+fL;
+      s+='<rect x="'+lx.toFixed(1)+'" y="'+(y-fL*.8).toFixed(1)+'" width="'+(fL*.8).toFixed(1)+'" height="'+(fL*.8).toFixed(1)+'" rx="2" fill="'+se.cor+'"'+(v?'':' opacity=".35"')+'/>'
+        +tvTexto(lx+fL*1.15,y,[se.lc||se.l],fL,v?'#3B4A66':'#A9B4C6',500,'start')
+        +tvTexto(rx,y,[nf(v)+(v?' ('+Math.round(v/tot*100)+'%)':'')],fL,v?'#12203A':'#A9B4C6',800,'end')})});
+  return s+'</svg>';
+}
+
 /* ---------- planos de ação ---------- */
 function vPlanos(){
   const rows=filtrar(S.rnc), pls=rows.flatMap(r=>r.planos.filter(planoOk));
@@ -1241,13 +1275,13 @@ function vPlanos(){
     +kpi('k-v30',nf(andam),'Em andamento','sem os suspensos e cancelados','x')
     +kpi('k-venc',nf(atr.length),'Atrasados',pct(atr.length,andam)+'% dos em andamento','x')
     +kpi('',nf(semPl),'RNCs sem plano de ação',pct(semPl,rows.length)+'% das RNCs','x')+'</div>';
-  const SC=[{k:'done',l:'Concluído',cor:'#0E8A7D'},{k:'and',l:'Em andamento',cor:'#2F6BFF'},{k:'atr',l:'Atrasado',cor:'#C0304F'},{k:'ina',l:'Suspenso/Cancelado',cor:'#A9B4C6'}];
+  const SC=[{k:'done',l:'Concluído',cor:'#0E8A7D'},{k:'and',l:'Em andamento',cor:'#2F6BFF'},{k:'atr',l:'Atrasado',cor:'#C0304F'},{k:'ina',l:'Suspenso/Cancelado',lc:'Suspenso/Canc.',cor:'#A9B4C6'}];
   const est=p=>p.done?'done':p.inativo?'ina':p.atrasado?'atr':'and';
   const plsAno=pls.filter(p=>anoAntVig(p.ini||(p.rnc&&dt(p.rnc))));
   const porTipo=agrupar(plsAno,'tipoPlano',SC,(p,s)=>est(p)===s.k?1:0);
   const resp=topN(agrupar(atr,'resp',[SC[2]],()=>1),10,[SC[2]]).filter(x=>x.total>0);
   h+='<div class="grid g11">'
-    +card('Planos por tipo e situação','planos iniciados em '+anosTxt()+' (ano anterior e atual)',barrasStack(porTipo,SC,nf,'x')+'<div class="leg">'+SC.map(s=>'<span><i style="background:'+s.cor+'"></i>'+s.l+'</span>').join('')+'</div>')
+    +card('Planos por tipo e situação','planos iniciados em '+anosTxt()+' (ano anterior e atual)',roscasTipos(porTipo,SC))
     +card('Planos atrasados por responsável','10 maiores',barrasStack(resp,[SC[2]],nf,'x'))+'</div>';
   const listaAll=atr.slice().sort((a,b)=>b.diasAtraso-a.diasAtraso),PA=pag('plAtr',listaAll),lista=PA.rows;
   h+=card('Planos de ação atrasados',nf(listaAll.length)+' planos · mais antigos primeiro · cruzados com a RNC de origem',listaAll.length?'<div class="tw"><table class="tbd" style="min-width:1100px"><colgroup><col style="width:8%"><col style="width:22%"><col style="width:15%"><col style="width:13%"><col style="width:9%"><col style="width:9%"><col style="width:13%"><col style="width:11%"></colgroup><thead><tr><th>RNC</th><th>Plano de ação</th><th>Cliente</th><th>Responsável</th><th>Término</th><th class="num">Atraso</th><th>Status</th><th>Progresso</th></tr></thead><tbody>'
