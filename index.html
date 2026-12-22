@@ -327,9 +327,10 @@ main{
 .tvopt.on{border-color:var(--azure);background:#EEF3FF;box-shadow:0 0 0 3px rgba(47,107,255,.15)}
 @media (max-width:640px){.tvfmt{grid-template-columns:1fr}}
 .tvlist{display:grid;gap:6px}
-.tvp{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:10px;align-items:center;background:#fff;border:1px solid #DCE5F5;border-radius:12px;padding:8px 10px}
+.tvp{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:4px 10px;align-items:center;background:#fff;border:1px solid #DCE5F5;border-radius:12px;padding:8px 10px}
 .tvp .chk{border:0;padding:4px 2px;background:none;font-size:14px;font-weight:600;color:var(--navy);justify-content:flex-start}
 .tvp input[type=checkbox]{width:auto;flex:none}
+.tvgs{grid-column:2}
 .tvp span{margin:0}
 .tvp .chk:has(input:checked){background:none}
 .tvst{font-size:12px;color:var(--mute)}.tvst.on{color:#0A6F64;font-weight:600}
@@ -856,7 +857,7 @@ let tvFormato = fmtOk(localStorage.getItem('bi_tv_formato'));
    Se o script da plataforma ainda não tiver essa função, guarda neste navegador. */
 let tvCfg = null, tvCfgServidor = true, tvCfgTimer = null;
 const TV_CFG_LOCAL = 'bi_tv_config';
-function tvCfgPadrao() { return { formato: tvFormato, tempo: 60, rolar: true, vel: 'auto', sel: null, filtros: {} }; }
+function tvCfgPadrao() { return { formato: tvFormato, tempo: 60, rolar: true, vel: 'auto', sel: null, filtros: {}, graficos: {} }; }
 async function tvCfgCarregar() {
   try {
     const j = await chamar({ acao: 'admin', op: 'tvLer' });
@@ -887,6 +888,10 @@ function tvLerTela() {
   tvCfg.vel = $('tvVel').value;
   tvFormato = tvCfg.formato; localStorage.setItem('bi_tv_formato', tvFormato);
 }
+function tvGrafTxt(id) {
+  const g = tvCfg.graficos && tvCfg.graficos[id];
+  return g && g.length ? '<span class="tvst on">TV 32″: ' + g.length + (g.length === 1 ? ' gráfico escolhido' : ' gráficos escolhidos') + '</span>' : '<span class="tvst">TV 32″: gráficos automáticos</span>';
+}
 function tvFiltroTxt(id) {
   const f = tvCfg.filtros[id];
   if (!f || !f.estado || !f.ativos) return '<span class="tvst">sem filtro · mostra tudo</span>';
@@ -896,6 +901,7 @@ function tvFiltroTxt(id) {
 async function montarTvConfig() {
   $('vTvConfig').innerHTML = '<div class="pg"><h1>Modo Apresentação TV (Loop)</h1><div class="sub">Carregando a configuração…</div></div>';
   tvCfg = await tvCfgCarregar();
+  if (!tvCfg.graficos) tvCfg.graficos = {};
   tvFormato = fmtOk(tvCfg.formato);
   const pSelec = (eu.paineis || []).filter(p => FORA_TV.indexOf(p.id) < 0);
   const marcado = id => !tvCfg.sel || tvCfg.sel.indexOf(id) >= 0;
@@ -908,7 +914,9 @@ async function montarTvConfig() {
     + pSelec.map(p => '<div class="tvp"><label class="chk"><input type="checkbox" data-tvid="' + esc(p.id) + '"' + (marcado(p.id) ? ' checked' : '') + '> ' + esc(p.nome) + '</label>'
         + '<span class="tvfs" data-tvfs="' + esc(p.id) + '">' + tvFiltroTxt(p.id) + '</span>'
         + '<span class="tvpa"><button class="b s" data-tvf="' + esc(p.id) + '">Escolher filtros</button>'
-        + '<button class="b s" data-tvlimpa="' + esc(p.id) + '" title="Voltar a mostrar tudo"' + (tvCfg.filtros[p.id] ? '' : ' disabled') + '>Limpar</button></span></div>').join('')
+        + '<button class="b s" data-tvlimpa="' + esc(p.id) + '" title="Voltar a mostrar tudo"' + (tvCfg.filtros[p.id] ? '' : ' disabled') + '>Limpar</button>'
+        + (p.id === ATA_ID ? '' : '<button class="b s tvg" data-tvg="' + esc(p.id) + '" title="Escolher quais gráficos deste BI aparecem no formato TV 32″">📺 Gráficos</button>') + '</span>'
+        + (p.id === ATA_ID ? '' : '<span class="tvgs" data-tvgs="' + esc(p.id) + '">' + tvGrafTxt(p.id) + '</span>') + '</div>').join('')
     + '</div></div>'
     + '<div class="fld"><span>Formato de exibição:</span><div class="tvfmt" id="tvFmt">'
     + '<label class="tvopt"><input type="radio" name="tvfmt" value="normal"' + (tvFormato === 'normal' ? ' checked' : '') + '><b>Normal</b><small>Cada BI completo, como na tela do portal, com rolagem automática para mostrar o que fica abaixo.</small></label>'
@@ -952,10 +960,22 @@ async function montarTvConfig() {
   $('btnOutrasTv').onclick = () => ajudaTv('');
   castStatus();
   $('vTvConfig').onclick = async e => {
-    const bf = e.target.closest('[data-tvf]'), bl = e.target.closest('[data-tvlimpa]');
+    const bf = e.target.closest('[data-tvf]'), bl = e.target.closest('[data-tvlimpa]'), bg = e.target.closest('[data-tvg]');
     if (bf) tvAbrirFiltros(bf.dataset.tvf);
+    if (bg) tvAbrirGraficos(bg.dataset.tvg);
     if (bl && !bl.disabled) { delete tvCfg.filtros[bl.dataset.tvlimpa]; tvAtualizaLinha(bl.dataset.tvlimpa); tvCfgSalvar(true); }
     if (e.target.id === 'tvfCancelar') tvFecharFiltros();
+    if (e.target.id === 'tvfSalvar' && tvGrafAtual) {
+      const b = e.target; b.disabled = true; b.textContent = 'Salvando…';
+      try {
+        const sel = await tvLerGraficosFrame($('tvfFrame'));
+        if (sel.length) tvCfg.graficos[tvGrafAtual] = sel; else delete tvCfg.graficos[tvGrafAtual];
+        const st = $('tvPaineisCheck').querySelector('[data-tvgs="' + CSS.escape(tvGrafAtual) + '"]'); if (st) st.innerHTML = tvGrafTxt(tvGrafAtual);
+        tvLerTela(); tvCfgSalvar(true); tvFecharFiltros();
+      } catch (err) { toast(err.message, true); }
+      b.disabled = false; b.textContent = 'Salvar filtros';
+      return;
+    }
     if (e.target.id === 'tvfSalvar') {
       const b = e.target; b.disabled = true; b.textContent = 'Salvando…';
       try {
@@ -978,11 +998,35 @@ function tvAbrirFiltros(id) {
   tvFiltroAtual = id;
   const f = tvCfg.filtros[id];
   $('tvfTit').textContent = 'Filtros da apresentação · ' + p.nome;
+  tvGrafAtual = null; $('tvfSalvar').textContent = 'Salvar filtros';
+  $('tvfModal').querySelector('.tvf-hd small').innerHTML = 'Use os filtros do próprio painel. Quando ele estiver mostrando só o que deve aparecer na TV, clique em <b>Salvar filtros</b>.';
   if (id === ATA_ID) ataFiltroTv = f ? { estado: f.estado, ativos: f.ativos } : { estado: '', ativos: 0 };
   $('tvfFrame').src = urlPainel(p, 'normal', 'tvcfg=1' + (id === ATA_ID ? '&apresentacao=1' : '') + (f && f.estado ? '&filtros=' + encodeURIComponent(f.estado) : ''));
   $('tvfModal').classList.add('on');
 }
-function tvFecharFiltros() { $('tvfModal').classList.remove('on'); $('tvfFrame').src = 'about:blank'; tvFiltroAtual = null; }
+function tvFecharFiltros() { $('tvfModal').classList.remove('on'); $('tvfFrame').src = 'about:blank'; tvFiltroAtual = null; tvGrafAtual = null; $('tvfSalvar').textContent = 'Salvar filtros'; }
+/* Escolha dos gráficos do formato TV 32″: abre o BI numa tela onde se marcam os gráficos (na ordem da TV) */
+let tvGrafAtual = null;
+function tvAbrirGraficos(id) {
+  const p = eu.paineis.find(x => x.id === id); if (!p) return;
+  tvGrafAtual = id; tvFiltroAtual = null;
+  const f = tvCfg.filtros[id], g = tvCfg.graficos[id];
+  $('tvfTit').textContent = 'Gráficos da TV 32″ · ' + p.nome;
+  $('tvfModal').querySelector('.tvf-hd small').innerHTML = 'Clique nos gráficos na <b>ordem</b> em que devem aparecer na TV (os filtros salvos já estão aplicados). Depois clique em <b>Salvar gráficos</b>.';
+  $('tvfSalvar').textContent = 'Salvar gráficos';
+  $('tvfFrame').src = urlPainel(p, 'normal', 'tv32escolher=1' + (f && f.estado ? '&filtros=' + encodeURIComponent(f.estado) : '') + (g && g.length ? '&tv32graf=' + encodeURIComponent(JSON.stringify(g)) : ''));
+  $('tvfModal').classList.add('on');
+}
+function tvLerGraficosFrame(fr) {
+  return new Promise((ok, falha) => {
+    try { const api = fr.contentWindow.tv32Sel; if (api) { ok(api.ler()); return; } } catch (e) {}
+    const id = Math.random().toString(36).slice(2);
+    const fim = setTimeout(() => { removeEventListener('message', h); falha(new Error('Este painel ainda não tem a escolha de gráficos. Atualize o HTML do painel.')); }, 5000);
+    function h(e) { const d = e.data || {}; if (d.bi === 'tv32-sel' && d.id === id) { clearTimeout(fim); removeEventListener('message', h); ok(Array.isArray(d.sel) ? d.sel : []); } }
+    addEventListener('message', h);
+    try { fr.contentWindow.postMessage({ bi: 'tv32-sel-ler', id: id }, '*'); } catch (e) {}
+  });
+}
 /* Pergunta ao painel quais filtros estão ligados (mesmo site: direto; outro site: por mensagem). */
 function tvLerFiltrosFrame(fr) {
   if (tvFiltroAtual === ATA_ID) return Promise.resolve(ataFiltroTv);   // a Ata já avisou os filtros por mensagem
@@ -1056,7 +1100,7 @@ function ajudaTv(aviso) {
 async function tvAuto() {
   if (!eu || eu.papel !== 'admin') { toast('A apresentação automática é só para administradores.', true); return; }
   history.replaceState(null, '', '#/');
-  tvCfg = await tvCfgCarregar();
+  tvCfg = await tvCfgCarregar(); if (!tvCfg.graficos) tvCfg.graficos = {};
   if (!tvCfg.sel) tvCfg.sel = eu.paineis.map(p => p.id);   // sem seleção salva = todos os painéis
   tvFormato = fmtOk(tvCfg.formato);
   iniciarApresentacaoTv();
@@ -1093,7 +1137,9 @@ function tvCriaFrame(p) {
   f.title = p.nome;
   f.dataset.id = p.id;
   const fl = tvCfg && tvCfg.filtros[p.id];
-  const extra = [p.id === ATA_ID ? 'apresentacao=1' : '', fl && fl.estado ? 'filtros=' + encodeURIComponent(fl.estado) : ''].filter(Boolean).join('&');
+  const gr = tvFormato === 'tv32' && tvCfg && tvCfg.graficos && tvCfg.graficos[p.id];
+  const extra = [p.id === ATA_ID ? 'apresentacao=1' : '', fl && fl.estado ? 'filtros=' + encodeURIComponent(fl.estado) : '',
+    gr && gr.length ? 'tv32graf=' + encodeURIComponent(JSON.stringify(gr)) : ''].filter(Boolean).join('&');
   f.src = urlPainel(p, tvFormato, extra);
   return f;
 }
@@ -1522,7 +1568,7 @@ if (RECEPTOR && navigator.presentation && navigator.presentation.receiver) {
           const j = await chamar({ acao: 'eu' }); eu = j.usuario;
           history.replaceState(null, '', '#/');
           tela('tApp'); renderApp();
-          tvCfg = Object.assign(tvCfgPadrao(), d.cfg || {});
+          tvCfg = Object.assign(tvCfgPadrao(), d.cfg || {}); if (!tvCfg.graficos) tvCfg.graficos = {};
           if (!tvCfg.sel) tvCfg.sel = eu.paineis.map(p => p.id);
           tvFormato = fmtOk(tvCfg.formato);
           iniciarApresentacaoTv();
