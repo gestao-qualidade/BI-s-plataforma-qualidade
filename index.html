@@ -691,6 +691,7 @@ function entrar() {
   if (auto) history.replaceState(null, '', '#/');
   tela('tApp'); renderApp(); initSidebarToggle();
   if (auto) tvAuto();
+  else tvRetomar();
 }
 
 /* ---------- Navegação e Rotas ---------- */
@@ -734,7 +735,7 @@ function renderApp() {
   $('sbUser').innerHTML = '<div class="av">' + esc(ini) + '</div>'
     + '<div class="n"><b>' + esc(eu.nome || eu.email) + '</b><small>' + (eu.papel === 'admin' ? 'Administrador' : 'Usuário') + '</small></div>'
     + '<button class="mini" data-go="#/senha" title="Alterar minha senha">Senha</button><button class="mini" id="btnSair">Sair</button>';
-  $('btnSair').onclick = () => sairLocal('');
+  $('btnSair').onclick = () => { try { localStorage.removeItem('bi_tv_rodando'); } catch (e) {} sairLocal(''); };
 
   $('vHome').classList.toggle('on', r.t === 'home');
   $('vSenha').classList.toggle('on', r.t === 'senha');
@@ -1106,15 +1107,36 @@ async function tvAuto() {
   iniciarApresentacaoTv();
 }
 
-function iniciarApresentacaoTv() {
-  tvLerTela(); tvCfgSalvar(false);
+/* A apresentação continua depois de recarregar a página (F5, queda de energia, TV que reinicia):
+   enquanto ela roda, fica marcado neste navegador; só "Sair" (✕) desmarca. */
+const TV_RODANDO = 'bi_tv_rodando';
+function tvQuem() { return String(eu && (eu.id || eu.email || eu.nome) || ''); }
+function tvMarcar(on) {
+  try { if (on) localStorage.setItem(TV_RODANDO, JSON.stringify({ u: tvQuem(), i: tvIndex || 0, t: Date.now() })); else localStorage.removeItem(TV_RODANDO); } catch (e) {}
+}
+async function tvRetomar() {
+  let m = null; try { m = JSON.parse(localStorage.getItem(TV_RODANDO) || 'null'); } catch (e) {}
+  if (!m || !eu || m.u !== tvQuem()) return;
+  tvCfg = await tvCfgCarregar(); if (!tvCfg.graficos) tvCfg.graficos = {};
+  if (!tvCfg.sel || !tvCfg.sel.length) { tvMarcar(false); return; }
+  tvFormato = fmtOk(tvCfg.formato);
+  iniciarApresentacaoTv(true, m.i || 0);
+  /* o navegador só deixa entrar em tela cheia depois de um toque: o primeiro clique ou tecla na apresentação liga a tela cheia */
+  const cheia = () => { removeEventListener('pointerdown', cheia, true); removeEventListener('keydown', cheia, true);
+    try { const ov = $('tvOverlay'); if (ov.classList.contains('on') && !document.fullscreenElement && ov.requestFullscreen) { const f = ov.requestFullscreen(); if (f && f.catch) f.catch(() => {}); } } catch (e) {} };
+  addEventListener('pointerdown', cheia, true); addEventListener('keydown', cheia, true);
+}
+
+function iniciarApresentacaoTv(retomada, idx) {
+  if (!retomada) tvLerTela();
+  tvCfgSalvar(false);
   const marcados = tvCfg.sel || [];
   if (!marcados.length) { toast('Selecione ao menos um painel para apresentar.', true); return; }
   
   tvLista = eu.paineis.filter(p => marcados.includes(p.id) && FORA_TV.indexOf(p.id) < 0);
   tvTempoAuto = tvFormato === 'tv32' && tvCfg.tempo === 'auto';
   tvTempo = tvTempoAuto ? 60 : (parseInt(tvCfg.tempo, 10) || 60);
-  tvIndex = 0;
+  tvIndex = retomada ? (idx % Math.max(1, tvLista.length)) : 0;
   tvPausado = false;
   tvRolar = tvFormato !== 'normal' ? false : tvCfg.rolar !== false;
   tvVel = tvCfg.vel || 'auto';
@@ -1125,6 +1147,7 @@ function iniciarApresentacaoTv() {
 
   tvMontaFrames();
   rodarTvStep();
+  tvMarcar(true);
 }
 
 /* Os painéis são carregados UMA vez e ficam na memória; a rotação só alterna qual aparece.
@@ -1231,6 +1254,7 @@ function rodarTvStep() {
   clearInterval(tvProgTimer);
   
   if (tvIndex >= tvLista.length) tvIndex = 0;
+  tvMarcar(true);
   const p = tvLista[tvIndex];
 
   tvMostra(p);
@@ -1277,6 +1301,7 @@ $('tvPrev').onclick = () => { tvIndex = (tvIndex - 1 + tvLista.length) % tvLista
 $('tvExit').onclick = fecharTv;
 
 function fecharTv() {
+  tvMarcar(false);
   clearTimeout(tvTimer); clearInterval(tv32Pede);
   clearInterval(tvProgTimer);
   $('tvOverlay').classList.remove('on');
