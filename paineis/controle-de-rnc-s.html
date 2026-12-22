@@ -670,6 +670,37 @@ function chips(){
 function rgLab(m){return ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+m.slice(5)-1]+'/'+m.slice(2,4)}
 function rgUlt(n){const o=[],d=new Date();for(let i=n-1;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);o.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'))}return o}
 const rgMes=d=>d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'):'';
+/* Barras por mês (empilhadas) + linha, com rótulos nas barras e nos pontos da linha.
+   bars: [{l,cor,v:{mes:valor}}]  linha: {l,cor,v:{mes:valor},pct:true (eixo 0–100% à direita) | proprio:true (eixo próprio à direita, ex.: dias) | nenhum (mesmo eixo das barras)} */
+function rgBarLinha(meses,bars,linha,fmtL){
+  if(!meses.length) return '<div class="empty">Sem dados no período.</div>';
+  const lp=linha&&(linha.pct||linha.proprio),W=860,H=290,pl=40,pr=lp?52:14,pt=40,pb=30;
+  const tot=m=>bars.reduce((a,b)=>a+(b.v[m]||0),0);
+  let mx=Math.max(1,...meses.map(tot));if(linha&&!linha.pct)meses.forEach(m=>{const v=linha.v[m];if(v!=null&&v>mx)mx=v});
+  mx=Math.max(4,Math.ceil(mx*1.2/4)*4);   /* eixo com marcas inteiras */
+  let ml=100;if(linha&&linha.proprio){ml=0;meses.forEach(m=>{const v=linha.v[m];if(v!=null&&v>ml)ml=v});ml=Math.max(4,Math.ceil(ml*1.2/4)*4)}
+  const sl=(W-pl-pr)/meses.length,bw=Math.min(46,sl*.66),X=i=>pl+sl*i+sl/2,Y=v=>H-pb-(H-pb-pt)*v/mx,YL=v=>H-pb-(H-pb-pt)*v/ml;
+  let g='';
+  for(let i=0;i<=4;i++){const v=mx*i/4,y=Y(v);g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="#E3EAF7"/><text x="'+(pl-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="10" fill="#6B7A93">'+Math.round(v)+'</text>'
+    +(lp?'<text x="'+(W-pr+6)+'" y="'+(YL(ml*i/4)+4)+'" font-size="10" fill="#6B7A93">'+(linha.pct?(i*25)+'%':fmtL(ml*i/4))+'</text>':'')}
+  meses.forEach((m,i)=>{let y0=H-pb;
+    bars.forEach(b=>{const v=b.v[m]||0;if(!v)return;const h=(H-pb-pt)*v/mx;y0-=h;
+      g+='<rect x="'+(X(i)-bw/2).toFixed(1)+'" y="'+y0.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="3" fill="'+b.cor+'"><title>'+esc(b.l+' · '+rgLab(m)+': '+v)+'</title></rect>'});
+    /* rótulo da barra: dentro dela, perto da base (a linha fica com o espaço de cima) */
+    const t=tot(m),hb=(H-pb-pt)*t/mx;
+    if(t)g+=hb>=24?'<text x="'+X(i)+'" y="'+(H-pb-8)+'" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">'+t+'</text>'
+               :'<text x="'+X(i)+'" y="'+(H-pb-hb-6)+'" text-anchor="middle" font-size="16" font-weight="800" fill="#12203A">'+t+'</text>';
+    g+='<text x="'+X(i)+'" y="'+(H-10)+'" text-anchor="middle" font-size="10.5" fill="#6B7A93">'+rgLab(m)+'</text>'});
+  if(linha){const YY=lp?YL:Y,P=meses.map((m,i)=>linha.v[m]==null?null:[X(i),YY(linha.v[m]),m]);let d='';
+    P.forEach((p,i)=>{if(!p)return;d+=(d&&P[i-1]?' L':' M')+p[0].toFixed(1)+' '+p[1].toFixed(1)});
+    g+='<path d="'+d+'" fill="none" stroke="'+linha.cor+'" stroke-width="3.5" stroke-linejoin="round"/>'
+      +P.filter(Boolean).map(p=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="4.5" fill="#fff" stroke="'+linha.cor+'" stroke-width="2.2"><title>'+esc(linha.l+' · '+rgLab(p[2])+': '+fmtL(linha.v[p[2]]))+'</title></circle>'
+        +(()=>{const tx=fmtL(linha.v[p[2]]),w=tx.length*8.4+12,y=Math.max(4,p[1]-30);
+          return '<rect x="'+(p[0]-w/2).toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+w.toFixed(1)+'" height="21" rx="10.5" fill="'+linha.cor+'"/>'
+            +'<text x="'+p[0]+'" y="'+(y+15.5).toFixed(1)+'" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">'+tx+'</text>'})()).join('')}
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img">'+g+'</svg><div class="leg">'+bars.map(b=>'<span><i style="background:'+b.cor+'"></i>'+esc(b.l)+'</span>').join('')
+    +(linha?'<span><i style="background:'+linha.cor+';height:3px;border-radius:2px"></i>'+esc(linha.l)+'</span>':'')+'</div>';
+}
 function rgLinha(meses,series,fmt,pct){
   if(!meses.length||!series.length) return '<div class="empty">Sem dados no período.</div>';
   const W=860,H=230,pl=44,pb=30,pt=16,pr=14;let mx=0;series.forEach(s=>meses.forEach(m=>{const v=s.v[m];if(v!=null&&v>mx)mx=v}));
@@ -856,10 +887,13 @@ function vPrazo(){
       RL.map(o=>'<tr><td><b>'+esc(o.n)+'</b></td><td class="num">'+nf(o.t)+'</td><td class="num">'+nf(o.a)+'</td><td class="num">'+rgPc(o.a/o.t*100)+'</td>'+PZ_ETAPAS.map(e=>'<td class="num">'+(o.ea[e.k]?nf(o.ea[e.k]):'—')+'</td>').join('')+'<td class="num" style="'+(o.ag?'color:var(--venc);font-weight:700':'')+'">'+nf(o.ag)+'</td></tr>'),'Nenhuma etapa atrasada.',15),' style="margin-top:14px"');
   /* evolução mensal (histórico inteiro, respeitando os outros filtros) */
   const sv=[S.f.ano,S.f.mesNum];S.f.ano='';S.f.mesNum='';let H;try{H=filtrar(S.rnc).filter(pzConcl)}finally{S.f.ano=sv[0];S.f.mesNum=sv[1]}
-  const ms=rgUlt(12),vp={},vt={},vl={};ms.forEach(k=>{const l=H.filter(r=>rgMes(r.oc.fim)===k&&pzNoPrazo(r)!=null);vp[k]=l.length?l.filter(pzNoPrazo).length/l.length*100:null;
-    const d=l.filter(r=>!r.oc.lote).map(r=>pzDias(dt(r)||r.emissao,r.oc.fim)).filter(x=>x>=0);vt[k]=d.length?d.reduce((a,b)=>a+b,0)/d.length:null;vl[k]=l.filter(r=>r.oc.lote).length||null});
-  h+='<div class="grid g11" style="margin-top:14px">'+card('Concluídas no prazo, mês a mês','pelo mês de encerramento · últimos 12 meses',rgLinha(ms,[{l:'% no prazo',cor:'#0E8A7D',v:vp}],rgPc,true))
-    +card('Tempo médio de tratamento, mês a mês','dias da emissão ao encerramento · sem lote',rgLinha(ms,[{l:'Dias',cor:'#1747B8',v:vt}],v=>Math.round(v)+' d'))+'</div>';
+  const ms=rgUlt(12),vp={},vt={},vl={},vok={},vat={},vqt={};ms.forEach(k=>{const l=H.filter(r=>rgMes(r.oc.fim)===k&&pzNoPrazo(r)!=null);vp[k]=l.length?l.filter(pzNoPrazo).length/l.length*100:null;
+    vok[k]=l.filter(pzNoPrazo).length;vat[k]=l.length-vok[k];
+    const d=l.filter(r=>!r.oc.lote).map(r=>pzDias(dt(r)||r.emissao,r.oc.fim)).filter(x=>x>=0);vt[k]=d.length?d.reduce((a,b)=>a+b,0)/d.length:null;vl[k]=l.filter(r=>r.oc.lote).length||null;vqt[k]=d.length});
+  h+='<div class="grid g11" style="margin-top:14px">'+card('Concluídas no prazo, mês a mês','pelo mês de encerramento · barras = concluídas (no prazo e com atraso) · linha = % no prazo · últimos 12 meses',
+      rgBarLinha(ms,[{l:'Concluídas no prazo',cor:'#0E8A7D',v:vok},{l:'Concluídas com atraso',cor:'#C0304F',v:vat}],{l:'% no prazo',cor:'#0A1F6B',v:vp,pct:true},v=>Math.round(v)+'%'))
+    +card('Tempo médio de tratamento, mês a mês','barras = RNCs encerradas no mês (sem lote) · linha = dias da emissão ao encerramento (média)',
+      rgBarLinha(ms,[{l:'RNCs encerradas (sem lote)',cor:'#5B8DEF',v:vqt}],{l:'Tempo médio (dias)',cor:'#0A1F6B',v:vt,proprio:true},v=>Math.round(v)+' d'))+'</div>';
   /* causas raiz */
   const CR=new Map(),CN=new Map();C.forEach(r=>{const c=String(r.oc.causa||'').trim();if(!/[a-zA-Zà-úÀ-Ú]{2}/.test(c))return;const k=norm(c).replace(/\s+/g,' ');if(!CN.has(k))CN.set(k,c.charAt(0).toUpperCase()+c.slice(1).toLowerCase());CR.set(k,(CR.get(k)||0)+1)});const CRL=[...CR.entries()].map(([k,n])=>[CN.get(k),n]).sort((a,b)=>b[1]-a[1]);const tC=CRL.reduce((a,b)=>a+b[1],0);let ac=0;
   h+='<div class="grid g11" style="margin-top:14px">'+card('Causas raiz mais frequentes','RNCs concluídas no período · ★ = 80% do total',rgBarras(CRL.slice(0,14).map(([k,n])=>{ac+=n;return {l:(ac/tC<=.8?'★ ':'')+k,v:n,cor:'#7B5CE0',extra:' · '+Math.round(n/tC*100)+'%'}}),nf,'Nenhuma causa raiz registrada.'))
@@ -1412,6 +1446,7 @@ window.CBX_ESTADO={fAno:()=>S.f.ano,fMes:()=>S.f.mesNum,fTipo:()=>S.f.tipo,fClie
 .tvw.t32 .tvnav{display:flex;justify-content:center;gap:14px;align-items:center}
 .tvw.t32 .tvnav button{font:600 24px 'IBM Plex Sans',Arial,sans-serif;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);border-radius:99px;padding:10px 26px;cursor:pointer}
 .tvw.t32 .tvnav button[aria-current=true]{background:#fff;color:#0A1F6B}
+
 /* ===== MODO TV 32″ (leitura a 5 m) ===== */
 #tv32{display:none}
 body.tv32{overflow:hidden;height:100vh;background:#06153F}
