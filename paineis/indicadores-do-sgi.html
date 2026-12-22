@@ -2778,7 +2778,23 @@ window.TV32_CFG={nome:"Indicadores do SGI",cor:"#FFC53D",abas:['ata'],
     const tile=o=>{const t=o.v!=null&&o.st!=='nd',cor=!t?'#6B7A93':o.st==='verde'?CV():CR();
       return '<div class="t32ata"><div class="t32an">'+e(o.n)+'</div><div class="t32ag">'+gaugeAta(o).replace(/\s(width|height)="[^"]*"/,'').replace(/\s(width|height)="[^"]*"/,'')+'</div><div class="t32av" style="color:'+cor+'">'+(t?e(fmtV(o,o.v)):'—')+'</div>'
         +'<div class="t32am"><span style="background:'+cor+'">'+(!t?'Sem dado':o.st==='verde'?'Meta atingida':'Fora da meta')+'</span>Meta '+(o.t==='max'?'≥ ':'≤ ')+e(fmtV(o,o.meta))+'</div></div>'};
-    return S.A.map(o=>({key:'ata|'+o.id,aba:'ata',nomeAba:'Indicadores da ATA · resultado × meta',titulo:o.n,html:tile(o),tile:true}));
+    const out=S.A.map(o=>({key:'ata|'+o.id,aba:'ata',nomeAba:'Indicadores da ATA · resultado × meta',titulo:o.n,html:tile(o),tile:true}));
+    /* também os gráficos de cada aba da ATA (Treinamentos, Fornecedores, RNC, Inspeção interna, Auditoria interna, Riscos…) */
+    if(window.TV32&&TV32.graficoDoCard&&typeof render==='function'){
+      const tab0=S.tab,at0=S.atab;
+      try{
+        S.tab='ata';render();
+        const abs=[...document.querySelectorAll('[data-a="atab"]')].map(b=>({v:b.dataset.v,n:b.textContent.replace(/\s+/g,' ').trim()}))
+          .filter((x,i,a)=>x.v&&x.v!=='resumo'&&!/abrir/i.test(x.n)&&a.findIndex(y=>y.v===x.v)===i);
+        const vistos=new Set();
+        abs.forEach(a=>{S.atab=a.v;render();
+          document.querySelectorAll('#main .ata-p').forEach(cd=>{
+            const g=TV32.graficoDoCard(cd,'ata-'+a.v);if(!g||vistos.has(g.key))return;vistos.add(g.key);
+            g.nomeAba='ATA · '+a.n.replace(/^[^A-Za-zÀ-ú]+/,'');out.push(g)})});
+      }catch(e){}
+      S.tab=tab0;S.atab=at0;try{render()}catch(e){}
+    }
+    return out;
   }};
 /* =====================================================================
    MODO TV 32″ — leitura a 5 metros
@@ -2818,7 +2834,7 @@ window.TV32_CFG={nome:"Indicadores do SGI",cor:"#FFC53D",abas:['ata'],
   function graficoDoCard(cd, ab){
     if(cd.querySelector('.kpi')) return null;
     if(!cd.querySelector('svg, .bl, .sr')) return null;           // só cards com gráfico
-    const cl = cd.cloneNode(true), ct = cl.querySelector('.ct'), h2 = cl.querySelector('h2');
+    const cl = cd.cloneNode(true), ct = cl.querySelector('.ct, .ata-ph'), h2 = cl.querySelector('h2, .ata-ph h5, h5');
     const titulo = h2 ? h2.textContent.replace(/\s+/g,' ').trim() : nomeDaAba(ab);
     if(ct) ct.remove();
     cl.querySelectorAll('button.btn, .shotb, [data-a="csv"], [data-a="rgcsv"], [data-a="lmcsv"], .pg, .pager, input, select, .seg').forEach(b => b.remove());
@@ -2987,7 +3003,7 @@ window.TV32_CFG={nome:"Indicadores do SGI",cor:"#FFC53D",abas:['ata'],
     try{ document.fullscreenElement && document.exitFullscreen(); }catch(e){}
     try{ (typeof render==='function') && render(); }catch(e){}
   }
-  window.TV32 = {ligar, desligar, coletar};
+  window.TV32 = {ligar, desligar, coletar, graficoDoCard};
 
   /* Portal de BI (Modo Apresentação · formato TV 32″): quando este painel entra na tela, o portal manda
      'tv32-inicio'; o painel volta para a 1ª tela e responde quantas telas tem e quantos segundos cada uma fica,
@@ -3020,6 +3036,11 @@ window.TV32_CFG={nome:"Indicadores do SGI",cor:"#FFC53D",abas:['ata'],
   function escolherMontar(){
     const L = graficos(abasDoBI().map(x => x.v));
     if(!L.length){ if((T.tent = (T.tent||0)+1) < 30) setTimeout(escolherMontar, 1500); return; }
+    /* algumas abas buscam os dados só quando abertas: confere de novo por 30 s e acrescenta o que aparecer */
+    clearTimeout(T.escT);
+    const conferir = () => { if((T.escN = (T.escN||0)+1) > 12) return;
+      if(graficos(abasDoBI().map(x => x.v)).length !== L.length) escolherMontar(); else T.escT = setTimeout(conferir, 3000); };
+    T.escT = setTimeout(conferir, 3000);
     document.body.classList.add('tv32esc');
     let el = $t('tv32esc'); if(!el){ el = document.createElement('div'); el.id = 'tv32esc'; document.body.appendChild(el); }
     const grupos = []; L.forEach(g => { let k = grupos.find(x => x.n === g.nomeAba); if(!k) grupos.push(k = {n:g.nomeAba, l:[]}); k.l.push(g); });
