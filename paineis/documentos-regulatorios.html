@@ -1920,7 +1920,8 @@ window.CBX_ESTADO={fEtapa:()=>S.f.etapa,fSeg:()=>S.f.seg,fResp:()=>S.f.resp,fApr
 })();
 </script>
 <script>
-window.TV32_CFG={nome:"Documentos Regulatórios",cor:"#3DDC97",abas:['geral'],extras:['lm']};
+window.TV32_CFG={nome:"Documentos Regulatórios",cor:"#3DDC97",abas:['geral'],extras:['lm'],
+  nomesAbas:{geral:"Documentos regulatórios de fornecedores",lm:"Documentos regulatórios · Matriz e Sanca"}};
 /* =====================================================================
    MODO TV 32″ — leitura a 5 metros
    Telas que passam sozinhas: até 3 números gigantes por tela, ou 1 gráfico
@@ -1950,11 +1951,15 @@ window.TV32_CFG={nome:"Documentos Regulatórios",cor:"#3DDC97",abas:['geral'],ex
   /* ---------- monta as telas a partir do que o BI já desenha ---------- */
   /* abas que podem ter gráficos (tira detalhamento/tabelas, acesso, cadastro) */
   function abasDoBI(){
-    const L = [...document.querySelectorAll('nav [data-v]')].map(b => ({v:b.dataset.v, n:limpa(b.textContent)}))
+    const L = [...document.querySelectorAll('nav [data-v]')].map(b => ({v:b.dataset.v, n:nomeDaAba(b.dataset.v)}))
       .filter(x => !/detalh|acesso|cadastro|metas e regras|fornecedor 360/i.test(x.n));
     const vis = new Set(); return L.filter(x => !vis.has(x.v) && vis.add(x.v));
   }
-  function nomeDaAba(ab){ const nav = document.querySelector('nav [data-v="'+ab+'"]'); return limpa(nav ? nav.textContent : ab); }
+  function nomeDaAba(ab){
+    const N = (window.TV32_CFG || {}).nomesAbas || {};   /* nome da aba na TV e na escolha, quando o BI define um */
+    if(N[ab]) return N[ab];
+    const nav = document.querySelector('nav [data-v="'+ab+'"]'); return limpa(nav ? nav.textContent : ab);
+  }
   /* um card do BI vira um gráfico para a TV (sem botões, dicas e com ids próprios) */
   function graficoDoCard(cd, ab){
     if(cd.querySelector('.kpi')) return null;
