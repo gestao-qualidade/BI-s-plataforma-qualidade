@@ -413,6 +413,36 @@ function rgLinha(meses,series,fmt,pct){
     g+='<path d="'+d+'" fill="none" stroke="'+s.cor+'" stroke-width="2.5" stroke-linejoin="round"/>'+P.filter(Boolean).map(p=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="4.5" fill="#fff" stroke="'+s.cor+'" stroke-width="2.2"><title>'+s.l+' · '+rgLab(p[2])+'\n'+fmt(s.v[p[2]])+(s.t&&s.t[p[2]]?'\n'+s.t[p[2]]:'')+'</title></circle>').join('')});
   return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img">'+g+'</svg><div class="leg">'+series.map(s=>'<span><i style="background:'+s.cor+'"></i>'+s.l+'</span>').join('')+'</div>';
 }
+/* Barras por mês (empilhadas) + linha, com rótulos nas barras e nos pontos da linha.
+   bars: [{l,cor,v:{mes:valor}}]  linha: {l,cor,v:{mes:valor},pct:true (eixo 0–100% à direita) | false (mesmo eixo das barras)} */
+function rgBarLinha(meses,bars,linha,fmtL){
+  if(!meses.length) return '<div class="empty">Sem dados no período.</div>';
+  const W=860,H=270,pl=40,pr=linha&&linha.pct?46:14,pt=30,pb=30;
+  const tot=m=>bars.reduce((a,b)=>a+(b.v[m]||0),0);
+  let mx=Math.max(1,...meses.map(tot));if(linha&&!linha.pct)meses.forEach(m=>{const v=linha.v[m];if(v!=null&&v>mx)mx=v});
+  mx=Math.max(4,Math.ceil(mx*1.2/4)*4);   /* eixo com marcas inteiras */
+  const sl=(W-pl-pr)/meses.length,bw=Math.min(40,sl*.58),X=i=>pl+sl*i+sl/2,Y=v=>H-pb-(H-pb-pt)*v/mx,YL=v=>H-pb-(H-pb-pt)*v/100;
+  let g='';
+  for(let i=0;i<=4;i++){const v=mx*i/4,y=Y(v);g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="#E3EAF7"/><text x="'+(pl-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="10" fill="#6B7A93">'+Math.round(v)+'</text>'
+    +(linha&&linha.pct?'<text x="'+(W-pr+6)+'" y="'+(YL(i*25)+4)+'" font-size="10" fill="#6B7A93">'+(i*25)+'%</text>':'')}
+  meses.forEach((m,i)=>{let y0=H-pb;
+    bars.forEach(b=>{const v=b.v[m]||0;if(!v)return;const h=(H-pb-pt)*v/mx;y0-=h;
+      g+='<rect x="'+(X(i)-bw/2).toFixed(1)+'" y="'+y0.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="3" fill="'+b.cor+'"><title>'+esc(b.l+' · '+rgLab(m)+': '+v)+'</title></rect>'});
+    /* rótulo da barra: dentro dela, perto da base (a linha fica com o espaço de cima) */
+    const t=tot(m),hb=(H-pb-pt)*t/mx;
+    if(t)g+=hb>=20?'<text x="'+X(i)+'" y="'+(H-pb-7)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">'+t+'</text>'
+               :'<text x="'+X(i)+'" y="'+(H-pb-hb-5)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#12203A">'+t+'</text>';
+    g+='<text x="'+X(i)+'" y="'+(H-10)+'" text-anchor="middle" font-size="10.5" fill="#6B7A93">'+rgLab(m)+'</text>'});
+  if(linha){const YY=linha.pct?YL:Y,P=meses.map((m,i)=>linha.v[m]==null?null:[X(i),YY(linha.v[m]),m]);let d='';
+    P.forEach((p,i)=>{if(!p)return;d+=(d&&P[i-1]?' L':' M')+p[0].toFixed(1)+' '+p[1].toFixed(1)});
+    g+='<path d="'+d+'" fill="none" stroke="'+linha.cor+'" stroke-width="2.5" stroke-linejoin="round"/>'
+      +P.filter(Boolean).map(p=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="4.5" fill="#fff" stroke="'+linha.cor+'" stroke-width="2.2"><title>'+esc(linha.l+' · '+rgLab(p[2])+': '+fmtL(linha.v[p[2]]))+'</title></circle>'
+        +(()=>{const tx=fmtL(linha.v[p[2]]),w=tx.length*6.6+10,y=Math.max(10,p[1]-24);
+          return '<rect x="'+(p[0]-w/2).toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+w.toFixed(1)+'" height="16" rx="8" fill="#fff" stroke="'+linha.cor+'" stroke-width="1.4"/>'
+            +'<text x="'+p[0]+'" y="'+(y+12).toFixed(1)+'" text-anchor="middle" font-size="11" font-weight="700" fill="'+linha.cor+'">'+tx+'</text>'})()).join('')}
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img">'+g+'</svg><div class="leg">'+bars.map(b=>'<span><i style="background:'+b.cor+'"></i>'+esc(b.l)+'</span>').join('')
+    +(linha?'<span><i style="background:'+linha.cor+';height:3px;border-radius:2px"></i>'+esc(linha.l)+'</span>':'')+'</div>';
+}
 function rgBarras(it,fmt,vazio){
   if(!it.length) return '<div class="empty">'+(vazio||'Nada para mostrar.')+'</div>';
   const mx=Math.max(1e-9,...it.map(o=>o.v));
@@ -477,9 +507,14 @@ function vPrazoG(){
     +'</div>';
   h+='<div class="grid g11">'+gzCard('Tempo em cada etapa','média real × prazo previsto (dias)',rgBarras(ET.filter(x=>x.med!=null).map(x=>({l:x.e.l,v:x.med,extra:x.prev!=null?' · previsto '+Math.round(x.prev):'',seg:[{l:'Dentro do previsto',v:Math.min(x.med,x.prev||x.med),cor:'#0E8A7D'},{l:'Além do previsto',v:Math.max(0,x.med-(x.prev||x.med)),cor:'#C0304F'}]})),v=>Math.round(v)+' d')+rgLeg([['Dentro do previsto','#0E8A7D'],['Além do previsto','#C0304F']]))
     +gzCard('Onde as GMUDs abertas estão','etapa atual · atrasadas em vermelho',rgBarras(ET.filter(x=>x.ag).map(x=>({l:x.e.l,v:x.ag,seg:[{l:'Etapa atrasada',v:x.agA,cor:'#C0304F'},{l:'No prazo da etapa',v:x.ag-x.agA,cor:'#2F6BFF'}]})),nf,'Nenhuma GMUD aberta.')+rgLeg([['Etapa atrasada','#C0304F'],['No prazo da etapa','#2F6BFF']]))+'</div>';
-  const ms=rgUlt(12),vp={},vn={};ms.forEach(k=>{const l=(S.gz||[]).filter(o=>o.noPrazo!=null&&rgMes(o.fim)===k);vp[k]=l.length?l.filter(o=>o.noPrazo).length/l.length*100:null;vn[k]=(S.gz||[]).filter(o=>!o.fora&&rgMes(o.emi)===k).length});
-  h+='<div class="grid g11">'+gzCard('Concluídas no prazo, mês a mês','pelo mês de conclusão · últimos 12 meses',rgLinha(ms,[{l:'% no prazo',cor:'#0E8A7D',v:vp}],rgPc,true))
-    +gzCard('GMUDs abertas por mês','novas mudanças registradas · últimos 12 meses',rgLinha(ms,[{l:'Abertas no mês',cor:'#1747B8',v:vn}],v=>Math.round(v)))+'</div>';
+  const ms=rgUlt(12),vp={},vn={},vok={},vat={},vmm={};ms.forEach(k=>{const l=(S.gz||[]).filter(o=>o.noPrazo!=null&&rgMes(o.fim)===k);vp[k]=l.length?l.filter(o=>o.noPrazo).length/l.length*100:null;
+    vok[k]=l.filter(o=>o.noPrazo).length;vat[k]=l.length-vok[k];vn[k]=(S.gz||[]).filter(o=>!o.fora&&rgMes(o.emi)===k).length});
+  /* média móvel de 3 meses das abertas (tendência) */
+  ms.forEach((k,i)=>{const j=ms.slice(Math.max(0,i-2),i+1);vmm[k]=j.reduce((a,x)=>a+vn[x],0)/j.length});
+  h+='<div class="grid g11">'+gzCard('Concluídas no prazo, mês a mês','pelo mês de conclusão · barras = concluídas (no prazo e com atraso) · linha = % no prazo · últimos 12 meses',
+      rgBarLinha(ms,[{l:'Concluídas no prazo',cor:'#0E8A7D',v:vok},{l:'Concluídas com atraso',cor:'#C0304F',v:vat}],{l:'% no prazo',cor:'#14213D',v:vp,pct:true},v=>Math.round(v)+'%'))
+    +gzCard('GMUDs abertas por mês','novas mudanças registradas · linha = média dos últimos 3 meses · últimos 12 meses',
+      rgBarLinha(ms,[{l:'Abertas no mês',cor:'#2F6BFF',v:vn}],{l:'Média de 3 meses',cor:'#E3A008',v:vmm,pct:false},v=>(Math.round(v*10)/10).toLocaleString('pt-BR')))+'</div>';
   const RM=new Map();L.forEach(o=>{let x=RM.get(o.resp);if(!x){x={n:o.resp,t:0,ab:0,atr:0,c:0,ok:0,d:[]};RM.set(o.resp,x)}x.t++;if(o.aberta)x.ab++;if(o.atr)x.atr++;if(o.noPrazo!=null){x.c++;if(o.noPrazo)x.ok++}if(o.dur!=null)x.d.push(o.dur)});
   h+=gzCard('Por responsável da GMUD','',rgTb([['Responsável'],['GMUDs',1],['Em aberto',1],['Prazo vencido',1],['Concluídas no prazo',1],['Tempo p/ implantar (mediana)',1]],
     [...RM.values()].sort((a,b)=>b.atr-a.atr||b.t-a.t).map(x=>'<tr><td><b>'+esc(x.n)+'</b></td><td class="num">'+nf(x.t)+'</td><td class="num">'+nf(x.ab)+'</td><td class="num" style="'+(x.atr?'color:var(--venc);font-weight:700':'')+'">'+nf(x.atr)+'</td><td class="num">'+(x.c?Math.round(x.ok/x.c*100)+'%':'—')+'</td><td class="num">'+(x.d.length?nf(gzMed(x.d))+' d':'—')+'</td></tr>'),'Sem dados.',15));
