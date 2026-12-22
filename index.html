@@ -1018,11 +1018,19 @@ async function transmitirCast() {
     const req = new PresentationRequest([location.origin + location.pathname + '#/tv-cast']);
     const con = await req.start();
     castConexao = con;
-    const enviar = () => { try { con.send(JSON.stringify({ bi: 'tv-cast', sessao: sessao, cfg: tvCfg })); } catch (e) {} };
-    if (con.state === 'connected') enviar();
-    con.onconnect = () => { enviar(); castStatus(); };
-    con.onmessage = ev => { try { const d = JSON.parse(ev.data); if (d.bi === 'tv-cast-ok') castStatus('📡 A TV recebeu a apresentação.'); if (d.bi === 'tv-cast-erro') toast('TV: ' + d.erro, true); } catch (e) {} };
-    con.onclose = con.onterminate = () => { castConexao = null; castStatus(); };
+    /* A TV demora alguns segundos para abrir a página: a primeira mensagem pode chegar antes de ela estar pronta.
+       Por isso o computador reenvia o login e a configuração a cada 2 s até a TV confirmar (ou pedir de novo). */
+    let recebeu = false, tent = 0, reenvio = null;
+    const enviar = () => { if (con.state !== 'connected') return; try { con.send(JSON.stringify({ bi: 'tv-cast', sessao: sessao, cfg: tvCfg })); } catch (e) {} };
+    const insistir = () => { clearInterval(reenvio); tent = 0; reenvio = setInterval(() => { if (recebeu || ++tent > 30) { clearInterval(reenvio); return; } enviar(); }, 2000); enviar(); };
+    if (con.state === 'connected') insistir();
+    con.onconnect = () => { insistir(); castStatus(); };
+    con.onmessage = ev => { try { const d = JSON.parse(ev.data);
+      if (d.bi === 'tv-cast-pronto') { recebeu = false; insistir(); }
+      if (d.bi === 'tv-cast-ok') { recebeu = true; clearInterval(reenvio); castStatus('📡 A TV recebeu a apresentação.'); }
+      if (d.bi === 'tv-cast-erro') { recebeu = true; clearInterval(reenvio); toast('TV: ' + d.erro, true); }
+    } catch (e) {} };
+    con.onclose = con.onterminate = () => { clearInterval(reenvio); castConexao = null; castStatus(); };
     castStatus();
   } catch (e) {
     if (e && e.name === 'NotFoundError') ajudaTv('Nenhuma TV com Chromecast foi encontrada na rede. Confira se a TV e o computador estão no mesmo Wi-Fi.');
@@ -1069,7 +1077,7 @@ function iniciarApresentacaoTv() {
 
   const ov = $('tvOverlay');
   ov.classList.add('on');
-  if (ov.requestFullscreen) ov.requestFullscreen();
+  try { const fs = ov.requestFullscreen && ov.requestFullscreen(); if (fs && fs.catch) fs.catch(() => {}); } catch (e) {}
 
   tvMontaFrames();
   rodarTvStep();
@@ -1494,11 +1502,21 @@ async function iniciar() {
 const RECEPTOR = !!(navigator.presentation && navigator.presentation.receiver);
 if (RECEPTOR && navigator.presentation && navigator.presentation.receiver) {
   tela('tCarga');
+  let castIniciado = false;
+  /* se nada chegar em 20 s, mostra na TV o que fazer (em vez de só a bolinha girando) */
+  setTimeout(() => {
+    if (castIniciado) return;
+    $('tCarga').innerHTML = '<div style="text-align:center;color:#fff;max-width:900px;padding:20px"><div class="spin" style="margin:0 auto 24px"></div>'
+      + '<div style="font-size:42px;font-weight:700">Aguardando o computador…</div>'
+      + '<div style="font-size:26px;color:#C9D7F5;margin-top:14px">No computador, clique em <b>Parar transmissão</b> e depois em <b>📡 Transmitir para TV</b> de novo. Confira se o login do portal está ativo no computador.</div></div>';
+  }, 20000);
   navigator.presentation.receiver.connectionList.then(lista => {
     const ouvir = con => {
       con.onmessage = async ev => {
         let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
         if (d.bi !== 'tv-cast') return;
+        if (castIniciado) { try { con.send(JSON.stringify({ bi: 'tv-cast-ok' })); } catch (x) {} return; }   /* reenvio repetido: só confirma */
+        castIniciado = true;
         try {
           sessao = d.sessao || '';
           const j = await chamar({ acao: 'eu' }); eu = j.usuario;
@@ -1509,8 +1527,10 @@ if (RECEPTOR && navigator.presentation && navigator.presentation.receiver) {
           tvFormato = fmtOk(tvCfg.formato);
           iniciarApresentacaoTv();
           con.send(JSON.stringify({ bi: 'tv-cast-ok' }));
-        } catch (e) { try { con.send(JSON.stringify({ bi: 'tv-cast-erro', erro: e.message })); } catch (x) {} }
+        } catch (e) { castIniciado = false; try { con.send(JSON.stringify({ bi: 'tv-cast-erro', erro: e.message })); } catch (x) {} }
       };
+      /* avisa o computador que a página da TV já está pronta para receber */
+      try { con.send(JSON.stringify({ bi: 'tv-cast-pronto' })); } catch (e) {}
     };
     lista.connections.forEach(ouvir);
     lista.onconnectionavailable = e => ouvir(e.connection);
