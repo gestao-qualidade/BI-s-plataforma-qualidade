@@ -331,6 +331,62 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
 .rg-sel button{font:inherit;font-size:13px;padding:6px 14px;border-radius:99px;border:1px solid #D3DAE6;background:#fff;color:#12203A;cursor:pointer}
 .rg-sel button[aria-pressed="true"]{background:#12203A;color:#fff;border-color:#12203A}.rg-sel button b{margin-left:4px}
 .rg-nota{flex-basis:100%;font-size:12px;color:#6B7A93;margin-top:4px}.pill.p-obs{background:#E8ECF2;color:#6B7A93;margin-top:4px;display:inline-block}.rg-obs td{color:#7A869A}
+/* ===== MODO TV 32″ (leitura a 5 m) ===== */
+#tv32{display:none}
+body.tv32{overflow:hidden;height:100vh;background:#06153F}
+body.tv32>*:not(#tv32):not(script):not(dialog){display:none!important}
+body.tv32 #tv32{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;z-index:50}
+.t32w{width:1920px;height:1080px;display:grid;grid-template-rows:180px minmax(0,1fr) 70px 8px;grid-template-columns:minmax(0,1fr);background:radial-gradient(1200px 700px at 85% -10%,#1E4FD8 0%,transparent 60%),linear-gradient(160deg,#0A1F6B 0%,#06153F 70%);color:#fff;font-family:inherit;overflow:hidden}
+/* topo: nome do BI grande + assunto da tela */
+.t32top{display:flex;align-items:center;justify-content:space-between;gap:40px;padding:18px 50px 0}
+.t32tt{flex:1;min-width:0}
+.t32bi{display:inline-flex;align-items:center;gap:20px;font-size:72px;font-weight:900;line-height:1;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;letter-spacing:-1px}
+.t32bi::before{content:"";flex:none;width:18px;height:72px;border-radius:7px;background:var(--t32cor,#FFC53D)}
+.t32h{font-size:46px;font-weight:700;line-height:1.1;color:#C9D6F5;margin-top:12px;padding-left:38px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t32clk{font-size:80px;font-weight:800;font-variant-numeric:tabular-nums;color:#fff;flex:none}
+/* números */
+.t32k{display:grid;gap:30px;padding:20px 50px 16px;min-height:0}
+.t32k.n1{grid-template-columns:minmax(0,1fr)}.t32k.n2{grid-template-columns:repeat(2,minmax(0,1fr))}.t32k.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.t32k.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.t32kc{background:#fff;border-radius:28px;padding:34px 34px 28px;display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:0;box-shadow:0 24px 50px -28px rgba(0,0,0,.6)}
+.t32kv{font-size:170px;font-weight:900;line-height:.95;color:#0A1F6B;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums;letter-spacing:-3px}
+.t32k.n4 .t32kv{font-size:140px}
+.t32kl{font-size:52px;font-weight:800;line-height:1.1;color:#0A1F6B;margin-top:16px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.t32k.n4 .t32kl{font-size:46px}
+.t32ks{font-size:34px;font-weight:500;line-height:1.2;color:#4A5873;margin-top:12px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+/* gráficos: tela dividida em 2 */
+.t32g2{display:grid;gap:30px;padding:20px 50px 16px;min-height:0}
+.t32g2.n1{grid-template-columns:minmax(0,1fr)}.t32g2.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.t32p{background:#fff;border-radius:28px;display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0;overflow:hidden;box-shadow:0 24px 50px -28px rgba(0,0,0,.6)}
+.t32pt{font-size:40px;font-weight:800;line-height:1.15;color:#0A1F6B;padding:24px 30px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t32g{display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:0;padding:6px 18px 16px}
+.t32gi{width:560px;color:#12203A;flex:none}
+.t32gi svg{max-width:100%;height:auto}
+.t32gi .bl{cursor:default}
+.t32gi .tw{overflow:visible;max-height:none}
+.t32gi .bl .bn,.t32gi .bl .bv{font-size:max(14px,1em)}
+.t32gi .leg{font-size:max(13px,1em)}
+.t32mais{font-size:12px;color:#6B7A99;padding:4px 0 2px;text-align:right}
+.t32x{margin:18px 50px 14px;min-height:0;overflow:hidden}
+.t32vazio{display:flex;align-items:center;justify-content:center;font-size:64px;font-weight:700;color:#C9D6F5}
+/* rodapé */
+.t32foot{display:flex;align-items:center;gap:26px;padding:0 50px}
+.t32dots{display:flex;gap:10px;flex-wrap:wrap;flex:1;min-width:0}
+.t32dots i{width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,.28)}
+.t32dots i.on{background:#fff;width:40px;border-radius:10px}
+.t32pg{font-size:38px;font-weight:800;color:#C9D6F5;font-variant-numeric:tabular-nums}
+.t32sair{font:inherit;font-size:22px;font-weight:700;color:#C9D6F5;background:transparent;border:2px solid rgba(255,255,255,.35);border-radius:99px;padding:6px 20px;cursor:pointer}
+.t32bar{background:rgba(255,255,255,.12)}
+.t32bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#6FA0FF,#fff)}
+.t32g2.pilha{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:22px}
+.t32g2.pilha .t32pt{font-size:34px;padding:16px 30px 0}
+.t32g2.pilha .t32g{padding:2px 18px 8px}
+.t32mix{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}
+.t32mix .t32k.mini{padding:16px 50px 0;gap:24px}
+.t32mix .t32k.mini .t32kc{padding:16px 26px;flex-direction:row;align-items:center;justify-content:flex-start;gap:22px}
+.t32mix .t32k.mini .t32kv{font-size:88px;letter-spacing:-2px;flex:none}
+.t32mix .t32k.mini .t32kl{font-size:34px;margin-top:0;-webkit-line-clamp:3;flex:1;min-width:0}
+.t32mix .t32g2{padding-top:18px}
+
 </style>
 </head>
 <body>
@@ -343,6 +399,7 @@ body.tv #tv{display:block;position:fixed;left:0;top:0;width:1920px;height:1080px
     <div class="hr">
       <span id="src"></span>
       <button class="btn sec" data-a="modo" data-v="tv" title="Tela única para TV ou monitor 1920×1080">Modo TV 1920×1080</button>
+      <button class="btn sec" data-a="tv32" title="Telas grandes que passam sozinhas, para ler de até 5 metros numa TV de 32 polegadas">📺 TV 32″ (5 m)</button>
       <button class="btn" id="btnRefresh" data-a="refresh">Atualizar</button>
     </div>
   </div>
@@ -1016,6 +1073,262 @@ window.CBX_ESTADO={fClassif:()=>S.f.classif,fPasta:()=>S.f.pasta,fAutor:()=>S.f.
  addEventListener('mousemove',e=>{ult={x:e.clientX,y:e.clientY};if(!raf)raf=requestAnimationFrame(mostra)},{passive:true});
  const some=()=>{ult=null;tip.classList.remove('on')};addEventListener('scroll',some,true);addEventListener('mousedown',some,true);document.addEventListener('mouseleave',some);
 })();
+</script>
+<script>
+window.TV32_CFG={nome:"Controle de Informação Documentada",cor:"#7FB2FF",abas:['geral'],extras:['estrutura']};
+/* =====================================================================
+   MODO TV 32″ — leitura a 5 metros
+   Telas que passam sozinhas: até 3 números gigantes por tela, ou 1 gráfico
+   ampliado na tela inteira. Não mexe no Modo TV 1920×1080 que já existe.
+   Abre pelo botão "📺 TV 32″ (5 m)" ou com ?modo=tv32 no endereço.
+   Cada BI define window.TV32_CFG = { abas:[...], slides:function(){...} }.
+   ===================================================================== */
+(function(){
+  const SEG = 20;                 // segundos por tela
+  const T = {on:false, i:0, slides:[], timer:null, ini:0, raf:null, uid:0};
+  const $t = id => document.getElementById(id);
+  const tx = (el, sel) => { const e = el.querySelector(sel); return e ? e.textContent.replace(/\s+/g,' ').trim() : ''; };
+  const limpa = s => String(s||'').replace(/^\s*\d+\s*·\s*/,'').replace(/\s+/g,' ').trim();
+  const escT = s => String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+  function stage(){
+    let el = $t('tv32');
+    if(!el){ el = document.createElement('div'); el.id = 'tv32'; document.body.appendChild(el); }
+    return el;
+  }
+  function escala(){
+    const el = $t('tv32'); if(!el || !T.on) return;
+    const s = Math.min(innerWidth/1920, innerHeight/1080);
+    el.style.transform = 'translate('+Math.max(0,(innerWidth-1920*s)/2)+'px,'+Math.max(0,(innerHeight-1080*s)/2)+'px) scale('+s+')';
+  }
+
+  /* ---------- monta as telas a partir do que o BI já desenha ---------- */
+  function coletar(){
+    const cfg = window.TV32_CFG || {};
+    if(typeof cfg.slides === 'function'){ try{ return cfg.slides() || []; }catch(e){ console.warn('TV32', e); return []; } }
+    const out = [], S0 = (typeof S!=='undefined') ? S : null, tab0 = S0 && S0.tab;
+    const abas = ((cfg.telas || 2) === 2 && cfg.abas) ? cfg.abas.slice(0, 1).concat(cfg.extras || []) : (cfg.abas || (S0 ? [S0.tab] : []));
+    abas.forEach(ab => {
+      try{ if(S0){ S0.tab = ab; } (typeof render==='function') && render(); }catch(e){ return; }
+      const main = $t('main'); if(!main) return;
+      const nav = document.querySelector('nav [data-v="'+ab+'"]'), nomeAba = limpa(nav ? nav.textContent : '');
+      /* números (cards de indicador) */
+      const ks = [...main.querySelectorAll('.kpi')].map(k => {
+        const kv = k.querySelector('.kv'); let c = '';
+        try{
+          const m = (kv ? getComputedStyle(kv).color : '').match(/[\d.]+/g);
+          /* só usa a cor do BI se for visível e escura o bastante para o fundo branco */
+          if(m && (m[3] === undefined || +m[3] > .5) && (0.299*m[0] + 0.587*m[1] + 0.114*m[2]) < 150) c = 'rgb('+m[0]+','+m[1]+','+m[2]+')';
+        }catch(e){}
+        return {v: tx(k,'.kv'), l: tx(k,'.kl'), s: tx(k,'.ks'), c};
+      }).filter(k => k.v && k.l);
+      const POR = ks.length === 5 || ks.length === 6 ? 3 : 4;   /* 5 ou 6 números: 3 + 3, senão até 4 por tela */
+      for(let i = 0; i < ks.length; i += POR) out.push({tipo:'kpi', aba:ab, titulo:nomeAba, itens:ks.slice(i, i+POR)});
+      const gr = [];
+      /* gráficos: cada card com gráfico vira uma tela */
+      main.querySelectorAll('.card').forEach(cd => {
+        if(cd.querySelector('.kpi')) return;
+        if(!cd.querySelector('svg, .bl, .sr')) return;           // só cards com gráfico
+        const cl = cd.cloneNode(true), ct = cl.querySelector('.ct'), h2 = cl.querySelector('h2');
+        const titulo = h2 ? h2.textContent.replace(/\s+/g,' ').trim() : nomeAba;
+        if(ct) ct.remove();
+        cl.querySelectorAll('button.btn, .shotb, [data-a="csv"], [data-a="rgcsv"], [data-a="lmcsv"], .pg, .pager, input, select').forEach(b => b.remove());
+        /* tira dicas de clique (na TV ninguém clica) */
+        cl.querySelectorAll('p, div, span, small').forEach(e => { if(!e.children.length && /^\s*(clique|toque|passe o mouse)/i.test(e.textContent)) e.remove(); });
+        [...cl.querySelectorAll('svg text')].forEach(t => { if(/^\s*clique/i.test(t.textContent)) t.remove(); });
+        /* listas de barras: na TV mostra só as 8 primeiras para ficarem grandes */
+        const bls = [...cl.querySelectorAll('.bl')];
+        if(bls.length > 8){
+          bls.slice(8).forEach(b => b.remove());
+          const nota = document.createElement('div'); nota.className = 't32mais'; nota.textContent = '+ '+(bls.length-8)+' itens (veja no painel)';
+          bls[7].after(nota);
+        }
+        /* ids internos (degradês, padrões) ganham nome próprio: os originais estão escondidos e não pintam */
+        const ren = {};
+        cl.querySelectorAll('[id]').forEach(e => { const n = 't32x' + (++T.uid) + '_' + e.id; ren[e.id] = n; e.id = n; });
+        if(Object.keys(ren).length) cl.querySelectorAll('*').forEach(e => [...e.attributes].forEach(a => {
+          if(a.value.indexOf('#') < 0) return;
+          const v = a.value.replace(/url\(#([^)]+)\)/g, (m, id) => ren[id] ? 'url(#'+ren[id]+')' : m).replace(/^#(.+)$/, (m, id) => ren[id] ? '#'+ren[id] : m);
+          if(v !== a.value) e.setAttribute(a.name, v);
+        }));
+        /* gráfico largo e baixo (ex.: mês a mês, Pareto) fica sozinho na tela */
+        let largo = false;
+        cl.querySelectorAll('svg').forEach(sv => { const vb = sv.viewBox && sv.viewBox.baseVal; if(vb && vb.height && vb.width / vb.height > 2.2) largo = true; });
+        gr.push({titulo, html:cl.innerHTML, largo});
+      });
+      /* tela dividida em 2: dois gráficos lado a lado */
+      let par = [];
+      gr.forEach(g => {
+        if(g.largo){ out.push({tipo:'g2', aba:ab, titulo:nomeAba, itens:[g]}); return; }
+        par.push(g); if(par.length === 2){ out.push({tipo:'g2', aba:ab, titulo:nomeAba, itens:par}); par = []; }
+      });
+      if(par.length) out.push({tipo:'g2', aba:ab, titulo:nomeAba, itens:par});
+    });
+    try{ if(S0) S0.tab = tab0; (typeof render==='function') && render(); }catch(e){}
+    /* resumo em no máximo 4 telas: números principais, 2 gráficos principais e até 2 gráficos largos (evolução, Pareto) */
+    if((cfg.telas || 2) === 2){
+      const juntar = ab => { const ks = [], gs = []; out.filter(sl => sl.aba === ab).forEach(sl => { if(sl.tipo === 'kpi') ks.push(...sl.itens); else gs.push(...sl.itens); }); return {ks, gs}; };
+      const {ks, gs} = juntar(abas[0]);
+      const res = [];
+      if(ks.length) res.push({tipo:'kpi', titulo:'Indicadores principais', itens:ks.slice(0, 4)});
+      const nl = gs.filter(x => !x.largo), lg = gs.filter(x => x.largo);
+      /* 2ª tela: os 2 gráficos principais lado a lado */
+      const g = nl.slice(0, 2);
+      if(g.length < 2 && lg.length) g.push(lg.shift());
+      if(g.length) res.push({tipo:'g2', titulo:'Gráficos principais', itens:g});
+            /* 3ª e 4ª telas (só se existirem): os gráficos largos (evolução, Pareto), um por tela */
+      lg.slice(0, 2).forEach(x => res.push({tipo:'g2', titulo:x.titulo, itens:[x]}));
+      /* abas extras (ex.: Planos de ação): uma tela com os números em cima e 2 gráficos embaixo */
+      (cfg.extras || []).forEach(ab => {
+        const e = juntar(ab); if(!e.ks.length && !e.gs.length) return;
+        const nav = document.querySelector('nav [data-v="'+ab+'"]');
+        const gx = e.gs.filter(x => !x.largo).concat(e.gs.filter(x => x.largo)).slice(0, 2);
+        res.push({tipo:'mix', titulo:limpa(nav ? nav.textContent : ab), kpis:e.ks.slice(0, 4), itens:gx});
+      });
+      /* sobrou espaço? completa com os outros gráficos da visão geral (2 por tela) */
+      const resto = nl.slice(2);
+      for(let i = 0; i < resto.length && res.length < 5; i += 2) res.push({tipo:'g2', titulo:'Mais indicadores', itens:resto.slice(i, i+2)});
+      lg.slice(2).forEach(x => { if(res.length < 5) res.push({tipo:'g2', titulo:x.titulo, itens:[x]}); });
+      return res.slice(0, 5);   /* no máximo 5 telas por BI */
+    }
+    return out;
+  }
+
+  /* ---------- desenho de cada tela ---------- */
+  function relogio(){
+    const a = new Date(), p = n => String(n).padStart(2,'0');
+    return p(a.getHours())+':'+p(a.getMinutes());
+  }
+  function topo(sl){
+    const cfg = window.TV32_CFG || {};
+    return '<div class="t32top"'+(cfg.cor?' style="--t32cor:'+cfg.cor+'"':'')+'><div class="t32tt"><div class="t32bi">'+escT(cfg.nome || document.title)+'</div>'
+      +'<div class="t32h">'+escT(sl.titulo || '')+'</div></div><div class="t32clk">'+relogio()+'</div></div>';
+  }
+  function rodape(){
+    const n = T.slides.length;
+    return '<div class="t32foot"><div class="t32dots">'+T.slides.map((_,k) => '<i'+(k===T.i?' class="on"':'')+'></i>').join('')+'</div>'
+      +'<div class="t32pg">'+(T.i+1)+' / '+n+'</div>'+(window.parent !== window ? '' : '<button class="t32sair" data-a="tv32sair">Sair ✕</button>')+'</div><div class="t32bar"><i id="t32prog"></i></div>';
+  }
+  function corpo(sl){
+    if(sl.tipo === 'kpi'){
+      return '<div class="t32k n'+sl.itens.length+'">'+sl.itens.map(k =>
+        '<div class="t32kc"><div class="t32kv"'+(k.c?' style="color:'+k.c+'"':'')+'>'+escT(k.v)+'</div><div class="t32kl">'+escT(k.l)+'</div>'
+        +(k.s?'<div class="t32ks">'+escT(k.s)+'</div>':'')+'</div>').join('')+'</div>';
+    }
+    if(sl.tipo === 'html') return '<div class="t32x">'+sl.html+'</div>';
+    if(sl.tipo === 'mix') return '<div class="t32mix">'
+      +(sl.kpis.length ? '<div class="t32k mini n'+sl.kpis.length+'">'+sl.kpis.map(k =>
+        '<div class="t32kc"><div class="t32kv"'+(k.c?' style="color:'+k.c+'"':'')+'>'+escT(k.v)+'</div><div class="t32kl">'+escT(k.l)+'</div></div>').join('')+'</div>' : '')
+      +(sl.itens.length ? corpo({tipo:'g2', itens:sl.itens}) : '')+'</div>';
+    return '<div class="t32g2 n'+sl.itens.length+(sl.pilha?' pilha':'')+'">'+sl.itens.map(g =>
+      '<div class="t32p"><div class="t32pt">'+escT(g.titulo)+'</div><div class="t32g"><div class="t32gi">'+g.html+'</div></div></div>').join('')+'</div>';
+  }
+  function ajustar(){
+    const el = $t('tv32');
+    /* nome do BI: diminui só se não couber */
+    el.querySelectorAll('.t32bi').forEach(e => { let f = 72; while(e.scrollWidth > e.clientWidth + 2 && f > 48){ f -= 4; e.style.fontSize = f+'px'; } });
+    /* números: diminui só se não couber */
+    el.querySelectorAll('.t32kv').forEach(e => { let f = parseFloat(getComputedStyle(e).fontSize); while(e.scrollWidth > e.clientWidth + 2 && f > 70){ f -= 6; e.style.fontSize = f+'px'; } });
+    el.querySelectorAll('.t32kl').forEach(e => { let f = parseFloat(getComputedStyle(e).fontSize); while((e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2) && f > 24){ f -= 2; e.style.fontSize = f+'px'; } });
+    /* gráficos: cada painel amplia até ocupar o seu espaço, sem exagero */
+    el.querySelectorAll('.t32g').forEach(box => {
+      const gi = box.querySelector('.t32gi'); if(!gi) return;
+      const W = box.clientWidth - 16, H = box.clientHeight - 8, MAX = 2.4;
+      /* gráfico SVG que acompanha a largura: vale o tamanho final na tela; lista de barras: vale o zoom */
+      const fluido = !!gi.querySelector('svg[width="100%"], svg:not([width])');
+      let melhor = {nota:0, z:1, w:560};
+      [380, 460, 560, 680, 820, 980].forEach(bw => {
+        gi.style.zoom = 1; gi.style.width = bw+'px';
+        const z = Math.min(W / gi.scrollWidth, H / gi.scrollHeight, MAX), nota = fluido ? z * bw : z;
+        if(nota > melhor.nota * 1.03) melhor = {nota, z, w:bw};
+      });
+      gi.style.width = melhor.w+'px'; gi.style.zoom = Math.max(1, melhor.z);
+      /* textos dentro dos gráficos SVG: tamanho de leitura (até 2× o original) */
+      gi.querySelectorAll('svg').forEach(sv => {
+        const vb = sv.viewBox && sv.viewBox.baseVal, r = sv.getBoundingClientRect();
+        const esc = vb && vb.width ? r.width / vb.width : 1;
+        sv.querySelectorAll('text').forEach(t => {
+          const fs = parseFloat(getComputedStyle(t).fontSize) || 11, real = fs * esc;
+          const girado = /rotate/.test((t.getAttribute('transform')||'') + (t.parentNode.getAttribute && t.parentNode.getAttribute('transform')||''));
+          if(real < 26) t.style.fontSize = Math.min(fs * (girado ? 1.4 : 2), 26 / esc) + 'px';
+        });
+        /* rótulos ampliados que encostam uns nos outros voltam ao tamanho original */
+        const linhas = new Map();
+        sv.querySelectorAll('text').forEach(t => { if(!t.style.fontSize) return; const r = t.getBoundingClientRect(); const k = Math.round(r.top / 6); if(!linhas.has(k)) linhas.set(k, []); linhas.get(k).push({t, r}); });
+        linhas.forEach(L => {
+          L.sort((a,b) => a.r.left - b.r.left);
+          for(let i = 1; i < L.length; i++) if(L[i].r.left < L[i-1].r.right + 2){ L.forEach(o => o.t.style.fontSize = ''); break; }
+        });
+      });
+    });
+  }
+  function mostrar(){
+    const el = stage();
+    if(!T.slides.length){
+      el.innerHTML = '<div class="t32w">'+topo({titulo:'Carregando os dados…'})+'<div class="t32vazio">Carregando os dados do painel…</div>'+rodape()+'</div>';
+      clearTimeout(T.timer); T.timer = setTimeout(() => { T.slides = coletar(); T.i = 0; mostrar(); }, 4000); return;
+    }
+    const sl = T.slides[T.i];
+    el.innerHTML = '<div class="t32w">'+topo(sl)+corpo(sl)+rodape()+'</div>';
+    escala(); ajustar();
+    T.ini = Date.now(); cancelAnimationFrame(T.raf);
+    const prog = () => { const p = $t('t32prog'); if(p) p.style.width = Math.min(100, (Date.now()-T.ini)/(SEG*10))+'%'; if(T.on) T.raf = requestAnimationFrame(prog); };
+    prog();
+    clearTimeout(T.timer);
+    T.timer = setTimeout(proxima, SEG*1000);
+  }
+  function proxima(){
+    T.i++;
+    if(T.i >= T.slides.length){ T.i = 0; T.slides = coletar(); }   // a cada volta, relê os dados atualizados
+    mostrar();
+  }
+  function ligar(){
+    T.on = true; document.body.classList.add('tv32');
+    T.slides = coletar(); T.i = 0; mostrar();
+    try{ document.documentElement.requestFullscreen && !document.fullscreenElement && document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){}
+  }
+  function desligar(){
+    T.on = false; clearTimeout(T.timer); cancelAnimationFrame(T.raf);
+    document.body.classList.remove('tv32'); const el = $t('tv32'); if(el) el.innerHTML = '';
+    try{ document.fullscreenElement && document.exitFullscreen(); }catch(e){}
+    try{ (typeof render==='function') && render(); }catch(e){}
+  }
+  window.TV32 = {ligar, desligar, coletar};
+
+  /* Portal de BI (Modo Apresentação · formato TV 32″): quando este painel entra na tela, o portal manda
+     'tv32-inicio'; o painel volta para a 1ª tela e responde quantas telas tem e quantos segundos cada uma fica,
+     para o portal só passar para o próximo BI depois de mostrar todas. */
+  function avisarPortal(){
+    try{ if(window.parent !== window) window.parent.postMessage({bi:'tv32-telas', n:T.slides.length, seg:SEG}, '*'); }catch(e){}
+  }
+  addEventListener('message', e => {
+    const d = e.data || {};
+    if(d.bi !== 'tv32-inicio') return;
+    if(!T.on) ligar(); else { T.slides = coletar(); T.i = 0; mostrar(); }
+    avisarPortal();
+  });
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-a="tv32"],[data-a="tv32sair"]'); if(!b) return;
+    e.preventDefault(); e.stopPropagation();
+    if(b.dataset.a === 'tv32') ligar(); else desligar();
+  }, true);
+  document.addEventListener('keydown', e => {
+    if(!T.on) return;
+    if(e.key === 'Escape') desligar();
+    else if(e.key === 'ArrowRight'){ clearTimeout(T.timer); proxima(); }
+    else if(e.key === 'ArrowLeft'){ clearTimeout(T.timer); T.i = (T.i - 1 + T.slides.length) % T.slides.length; mostrar(); }
+  });
+  addEventListener('resize', escala);
+
+  /* ?modo=tv32 no endereço (o portal de BI usa isso) */
+  let m = '';
+  try{ m = new URLSearchParams(location.search).get('modo') || ''; }catch(e){}
+  const iniciar = () => setTimeout(ligar, 2500);    // dá tempo de os dados chegarem
+  if(m === 'tv32') iniciar();
+  try{ if(!m && window.google && google.script && google.script.url) google.script.url.getLocation(l => { if(l && l.parameter && l.parameter.modo === 'tv32') iniciar(); }); }catch(e){}
+})();
+
 </script>
 </body>
 </html>
