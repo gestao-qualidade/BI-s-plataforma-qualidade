@@ -673,8 +673,99 @@ function rgUlt(n){const o=[],d=new Date();for(let i=n-1;i>=0;i--){const x=new Da
 const rgMes=d=>d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'):'';
 /* Barras por mês (empilhadas) + linha, com rótulos nas barras e nos pontos da linha.
    bars: [{l,cor,v:{mes:valor}}]  linha: {l,cor,v:{mes:valor},pct:true (eixo 0–100% à direita) | proprio:true (eixo próprio à direita, ex.: dias) | nenhum (mesmo eixo das barras)} */
+/* ===================== TV 32″: gráficos desenhados no tamanho real da tela =====================
+   Quando a TV 32″ monta as telas, ela pede cada gráfico no tamanho em que vai aparecer
+   (tela inteira ou meia tela). Assim as letras têm tamanho fixo de leitura e nada é ampliado. */
+function tvDim(){const p=window.TV32_PERFIL;return p?(p==='par'?{w:860,h:680}:p==='mix'?{w:1780,h:560}:{w:1780,h:680}):null}
+const TVFN=' font-family="IBM Plex Sans Condensed,Arial"';
+/* quebra um nome em até 2 linhas de no máximo "max" letras (sem cortar palavra no meio, quando dá) */
+function tvQuebra(t,max,nl){
+  const w=String(t).split(/\s+/).filter(Boolean),out=[];max=Math.max(4,Math.floor(max));nl=nl||2;let i=0;
+  while(i<w.length&&out.length<nl){let l='';
+    while(i<w.length&&(l+(l?' ':'')+w[i]).length<=max){l+=(l?' ':'')+w[i];i++}
+    if(!l){l=w[i].length>max?w[i].slice(0,max-1)+'…':w[i];i++}
+    out.push(l)}
+  if(i<w.length){let u=out[out.length-1]+' '+w.slice(i).join(' ');out[out.length-1]=u.slice(0,max-1).trim()+'…'}
+  return out;
+}
+function tvTexto(x,y,linhas,fs,cor,peso,anc,dy){return linhas.map((l,k)=>'<text x="'+x.toFixed(1)+'" y="'+(y+k*(dy||fs*1.15)).toFixed(1)+'" text-anchor="'+(anc||'middle')+'" font-size="'+fs.toFixed(1)+'" font-weight="'+(peso||400)+'" fill="'+cor+'"'+TVFN+'>'+esc(l)+'</text>').join('')}
+/* mês em duas linhas: "jan" e "26" */
+function tvMes(x,y,m,fs){const l=(m.length===7?rgLab(m):mesLabel(m)).split('/');return tvTexto(x,y,[l[0]],fs,'#3B4A66',600)+tvTexto(x,y+fs*1.2,[l[1]],fs*.88,'#6B7A93',400)}
+/* colunas por mês, uma coluna por série, lado a lado, com o número em cima de cada uma */
+function colunasTV(meses,series,val,fmt,T){
+  if(T.w<1000)meses=meses.slice(-12);
+  const n=meses.length,W=T.w,H=T.h-64,mb=64,mt=42,ch=H-mt-mb,sl=W/n,ns=series.length,gap=4,gw=Math.min(sl*.84,ns*90),bw=(gw-gap*(ns-1))/ns;
+  let mx=1;meses.forEach(m=>series.forEach(se=>{mx=Math.max(mx,val(m,se))}));
+  const dig=Math.max(...meses.flatMap(m=>series.map(se=>String(fmt(val(m,se))).length))),fsV=Math.max(15,Math.min(25,bw/(dig*.58))),fsM=Math.min(20,sl/2.1);
+  let s='<svg data-tvn="1" viewBox="0 0 '+W+' '+H+'" width="100%" role="img"><line x1="0" x2="'+W+'" y1="'+(mt+ch)+'" y2="'+(mt+ch)+'" stroke="#DCE2EB" stroke-width="2"/>';
+  meses.forEach((m,k)=>{const x0=k*sl+(sl-gw)/2;
+    series.forEach((se,j)=>{const v=val(m,se);if(!v)return;const h=Math.max(2,v/mx*ch),x=x0+j*(bw+gap),y=mt+ch-h;
+      s+='<rect data-rot="1" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="3" fill="'+se.cor+'"><title>'+mesLabel(m)+' · '+se.l+': '+fmt(v)+'</title></rect>'
+        +tvTexto(x+bw/2,y-8,[fmt(v)],fsV,'#12203A',800)});
+    s+=tvMes(k*sl+sl/2,mt+ch+fsM+6,m,fsM)});
+  return s+'</svg>';
+}
+/* barras por mês + linha com etiquetas (versão TV do rgBarLinha) */
+function rgBarLinhaTV(meses,bars,linha,fmtL,T){
+  const lp=linha&&(linha.pct||linha.proprio),W=T.w,H=T.h-64,pl=46,pr=lp?66:12,pt=62,pb=64,n=meses.length,sl=(W-pl-pr)/n,ch=H-pt-pb;
+  const nb=bars.filter(b=>meses.some(m=>b.v[m])).length||1,gap=4,gw=Math.min(sl*.72,nb*90),bw=(gw-gap*(nb-1))/nb;
+  let mx=1;meses.forEach(m=>bars.forEach(b=>{mx=Math.max(mx,b.v[m]||0)}));if(linha&&!lp)meses.forEach(m=>{const v=linha.v[m];if(v!=null&&v>mx)mx=v});
+  mx=Math.max(4,Math.ceil(mx*1.15/4)*4);
+  let ml=100;if(linha&&linha.proprio){ml=0;meses.forEach(m=>{const v=linha.v[m];if(v!=null&&v>ml)ml=v});ml=Math.max(4,Math.ceil(ml*1.2/4)*4)}
+  const X=i=>pl+sl*i+sl/2,Y=v=>pt+ch-ch*v/mx,YL=v=>pt+ch-ch*v/ml,fsA=17,fsM=Math.min(20,sl/2.1);
+  const dig=Math.max(1,...meses.flatMap(m=>bars.map(b=>String(b.v[m]||'').length))),fsV=Math.max(15,Math.min(25,bw/(dig*.58)));
+  let g='';
+  for(let i=0;i<=4;i++){const y=Y(mx*i/4);g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="#E3EAF7"/>'+tvTexto(pl-8,y+5,[Math.round(mx*i/4)],fsA,'#6B7A93',400,'end')
+    +(lp?tvTexto(W-pr+8,YL(ml*i/4)+5,[linha.pct?(i*25)+'%':fmtL(ml*i/4)],fsA,'#6B7A93',400,'start'):'')}
+  const usadas=bars.filter(b=>meses.some(m=>b.v[m]));
+  meses.forEach((m,i)=>{const x0=X(i)-gw/2;
+    usadas.forEach((b,j)=>{const v=b.v[m]||0;if(!v)return;const h=ch*v/mx,x=x0+j*(bw+gap),y=pt+ch-h;
+      g+='<rect data-rot="1" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="3" fill="'+b.cor+'"><title>'+esc(b.l+' · '+rgLab(m)+': '+v)+'</title></rect>'
+        +(h>=fsV+12?tvTexto(x+bw/2,pt+ch-10,[v],fsV,'#fff',800):tvTexto(x+bw/2,y-8,[v],fsV,'#12203A',800))});
+    g+=tvMes(X(i),pt+ch+fsM+6,m,fsM)});
+  if(linha){const YY=lp?YL:Y,P=meses.map((m,i)=>linha.v[m]==null?null:[X(i),YY(linha.v[m]),m]);let d='';
+    P.forEach((p,i)=>{if(!p)return;d+=(d&&P[i-1]?' L':' M')+p[0].toFixed(1)+' '+p[1].toFixed(1)});
+    const maxL=Math.max(...P.filter(Boolean).map(p=>fmtL(linha.v[p[2]]).length)),fsP=Math.max(14,Math.min(21,(sl-10)/(maxL*.6+1.3)));
+    g+='<path d="'+d+'" fill="none" stroke="'+linha.cor+'" stroke-width="4" stroke-linejoin="round"/>'
+      +P.filter(Boolean).map(p=>{const tx=fmtL(linha.v[p[2]]),w=tx.length*fsP*.6+fsP*1.2,hP=fsP*1.55,y=Math.max(2,p[1]-hP-10);
+        return '<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="6" fill="#fff" stroke="'+linha.cor+'" stroke-width="3"><title>'+esc(linha.l+' · '+rgLab(p[2])+': '+tx)+'</title></circle>'
+          +'<rect x="'+(p[0]-w/2).toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+hP.toFixed(1)+'" rx="'+(hP/2).toFixed(1)+'" fill="'+linha.cor+'"/>'
+          +tvTexto(p[0],y+hP*.72,[tx],fsP,'#fff',800)}).join('')}
+  return '<svg data-tvn="1" viewBox="0 0 '+W+' '+H+'" width="100%" role="img">'+g+'</svg>';
+}
+/* Pareto na TV: nomes inteiros em até 2 linhas, número na barra sem bater na linha do acumulado */
+function paretoTV(items,total,corDe,unid,T,extraH){
+  const W=T.w,H=T.h-(extraH||130),ml=60,mr=70,mt=36,mb=86,n=items.length,sl=(W-ml-mr)/n,bw=Math.min(110,sl*.62),ch=H-mt-mb;
+  const mx=Math.max(4,Math.ceil(Math.max(...items.map(i=>i.v))/4)*4),fsN=sl>=110?18:16,maxC=(sl-8)/(fsN*.56),fsV=Math.min(26,Math.max(15,bw/(String(mx).length*.6+.4)));
+  let acc=0,pts=[],s='<svg data-tvn="1" viewBox="0 0 '+W+' '+H+'" width="100%" role="img">';
+  [0,.25,.5,.75,1].forEach(q=>{const y=mt+ch-q*ch;s+='<line x1="'+ml+'" x2="'+(W-mr)+'" y1="'+y+'" y2="'+y+'" stroke="#E4EAF4"/>'+tvTexto(W-mr+8,y+6,[Math.round(q*100)+'%'],17,'#6B7A93',400,'start')+tvTexto(ml-8,y+6,[nf(Math.round(mx*q))],17,'#6B7A93',400,'end')});
+  const y80=mt+ch-.8*ch;s+='<line x1="'+ml+'" x2="'+(W-mr)+'" y1="'+y80+'" y2="'+y80+'" stroke="#C0304F" stroke-width="2" stroke-dasharray="7 5"/>'+tvTexto(W-mr-6,y80-9,['80%'],18,'#C0304F',800,'end');
+  items.forEach((it,i)=>{const x=ml+i*sl+(sl-bw)/2,h=Math.max(2,it.v/mx*ch),y=mt+ch-h;acc+=it.v;const cum=acc/total,py=mt+ch-cum*ch;pts.push([x+bw/2,py,cum]);
+    s+='<rect data-rot="1" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="4" fill="'+corDe(it)+'"><title>'+esc(it.nome)+'\n'+nf(it.v)+' '+unid+' ('+Math.round(it.v/total*100)+'%) · acumulado '+Math.round(cum*100)+'%</title></rect>';
+    const alto=h>=fsV+16, pTopo=py>y-fsV-12&&py<y+fsV+24, pBase=py>y+h-fsV-26;
+    s+=alto&&!pTopo?tvTexto(x+bw/2,y+fsV+6,[nf(it.v)],fsV,'#fff',800):alto&&!pBase?tvTexto(x+bw/2,y+h-10,[nf(it.v)],fsV,'#fff',800):tvTexto(x+bw/2,y-9,[nf(it.v)],fsV,'#12203A',800);
+    s+='<g><title>'+esc(it.nome)+'</title>'+tvTexto(x+bw/2,mt+ch+fsN+8,tvQuebra(it.nome,maxC,3),fsN,'#3B4A66',600)+'</g>'});
+  s+='<polyline fill="none" stroke="#0A1F6B" stroke-width="3" points="'+pts.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')+'"/>';
+  pts.forEach(q=>{s+='<circle cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="5.5" fill="#fff" stroke="#0A1F6B" stroke-width="3"><title>Acumulado: '+Math.round(q[2]*100)+'%</title></circle>'});
+  return s+'</svg>';
+}
+/* mapa de calor na TV: nomes inteiros (até 2 linhas), mês em duas linhas, quadrados grandes */
+function rgHeatTV(linhas,meses,V,mx,tip,rgb,T){
+  const W=T.w,n=linhas.length,fsL=T.w<1000?17:19,maxLen=Math.max(...linhas.map(l=>l.l.length));
+  const lw=Math.min(W*(T.w<1000?.36:.3),Math.max(120,Math.min(maxLen,26)*fsL*.58+24)),maxC=(lw-20)/(fsL*.58);
+  const hd=54,rh=Math.max(44,Math.min(62,(T.h-hd-10)/n)),cw=(W-lw)/meses.length,H=hd+n*rh,gap=5,fsC=Math.min(26,rh*.46,cw*.42),fsM=Math.min(19,cw/2.2);
+  let s='<svg data-tvn="1" viewBox="0 0 '+W+' '+H+'" width="100%" role="img">';
+  meses.forEach((m,j)=>{s+=tvMes(lw+j*cw+cw/2,fsM+2,m,fsM)});
+  linhas.forEach((l,i)=>{const y=hd+i*rh,ls=tvQuebra(l.l,maxC),y0=y+rh/2+fsL*.36-(ls.length-1)*fsL*.58;
+    s+='<g><title>'+esc(l.l)+'</title>'+tvTexto(lw-14,y0,ls,fsL,'#12203A',600,'end',fsL*1.12)+'</g>';
+    meses.forEach((m,j)=>{const v=V[i][j],a=v?Math.min(1,.18+.82*v/mx):0,x=lw+j*cw;
+      s+='<rect data-rot="1" x="'+(x+gap/2).toFixed(1)+'" y="'+(y+gap/2).toFixed(1)+'" width="'+(cw-gap).toFixed(1)+'" height="'+(rh-gap).toFixed(1)+'" rx="6" fill="'+(v?'rgba('+rgb+','+a.toFixed(2)+')':'#F1F4F9')+'"><title>'+esc(tip(l,m,v))+'</title></rect>'
+        +tvTexto(x+cw/2,y+rh/2+fsC*.36,[v||'·'],v?fsC:fsC*.8,v?(a>(rgb.indexOf('240')===0?.86:.55)?'#fff':(rgb.indexOf('240')===0?'#6B3500':'#5B1426')):'#B9C3D3',v?800:400)})});
+  return s+'</svg>';
+}
 function rgBarLinha(meses,bars,linha,fmtL){
   if(!meses.length) return '<div class="empty">Sem dados no período.</div>';
+  {const T=tvDim();if(T)return rgBarLinhaTV(meses,bars,linha,fmtL,T)+rgBarLinhaLeg(bars,linha)}
   const lp=linha&&(linha.pct||linha.proprio),W=860,H=290,pl=40,pr=lp?52:14,pt=40,pb=30;
   const tot=m=>bars.reduce((a,b)=>a+(b.v[m]||0),0);
   let mx=Math.max(1,...meses.map(tot));if(linha&&!linha.pct)meses.forEach(m=>{const v=linha.v[m];if(v!=null&&v>mx)mx=v});
@@ -702,9 +793,10 @@ function rgBarLinha(meses,bars,linha,fmtL){
         +(()=>{const tx=fmtL(linha.v[p[2]]),w=tx.length*7.6+12,y=Math.max(4,p[1]-28);
           return '<rect x="'+(p[0]-w/2).toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+w.toFixed(1)+'" height="19" rx="9.5" fill="'+linha.cor+'"/>'
             +'<text x="'+p[0]+'" y="'+(y+14).toFixed(1)+'" text-anchor="middle" font-size="12.5" font-weight="800" fill="#fff">'+tx+'</text>'})()).join('')}
-  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img">'+g+'</svg><div class="leg">'+bars.map(b=>'<span><i style="background:'+b.cor+'"></i>'+esc(b.l)+'</span>').join('')
-    +(linha?'<span><i style="background:'+linha.cor+';height:3px;border-radius:2px"></i>'+esc(linha.l)+'</span>':'')+'</div>';
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img">'+g+'</svg>'+rgBarLinhaLeg(bars,linha);
 }
+function rgBarLinhaLeg(bars,linha){return '<div class="leg">'+bars.map(b=>'<span><i style="background:'+b.cor+'"></i>'+esc(b.l)+'</span>').join('')
+    +(linha?'<span><i style="background:'+linha.cor+';height:3px;border-radius:2px"></i>'+esc(linha.l)+'</span>':'')+'</div>'}
 function rgLinha(meses,series,fmt,pct){
   if(!meses.length||!series.length) return '<div class="empty">Sem dados no período.</div>';
   const W=860,H=230,pl=44,pb=30,pt=16,pr=14;let mx=0;series.forEach(s=>meses.forEach(m=>{const v=s.v[m];if(v!=null&&v>mx)mx=v}));
@@ -764,6 +856,7 @@ function reiParetoRnc(l,cor,unid,sing,plur){
   const total=l.reduce((a,x)=>a+x.v,0);
   if(!total) return '<div class="empty">Nenhum caso no período. 🎉</div>';
   const MAXB=10,items=l.slice(0,MAXB),rest=l.slice(MAXB),restV=rest.reduce((a,x)=>a+x.v,0);
+  const T=tvDim();
   const W=860,H=330,mt=30,mb=92,ml=46,mr=44,n=items.length,sl=(W-ml-mr)/n,bw=Math.min(54,sl-14),ch=H-mt-mb,mx=Math.max(4,Math.ceil(Math.max(...items.map(i=>i.v))/4)*4);
   let acc=0,pts=[],s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Pareto">';
   [0,.25,.5,.75,1].forEach(q=>{const y=mt+ch-q*ch;s+='<line x1="'+ml+'" x2="'+(W-mr)+'" y1="'+y+'" y2="'+y+'" stroke="#E4EAF4"/><text x="'+(W-mr+6)+'" y="'+(y+4)+'" font-size="10" fill="#6B7A93">'+Math.round(q*100)+'%</text><text x="'+(ml-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="10" fill="#6B7A93">'+nf(Math.round(mx*q))+'</text>'});
@@ -779,6 +872,7 @@ function reiParetoRnc(l,cor,unid,sing,plur){
   s+='<polyline fill="none" stroke="#0A1F6B" stroke-width="2.2" points="'+pts.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')+'"/>';
   pts.forEach(q=>{s+='<circle cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="3.6" fill="#fff" stroke="#0A1F6B" stroke-width="2"><title>Acumulado: '+Math.round(q[2]*100)+'%</title></circle>'});
   let a2=0,n80=l.length;for(let q=0;q<l.length;q++){a2+=l[q].v;if(a2/total>=.8){n80=q+1;break}}
+  if(T)s=paretoTV(items.map(x=>({k:x.k,v:x.v,nome:x.k})),total,()=>cor,unid,T).replace(/<\/svg>$/,'');
   return '<p class="ks3"><b>'+n80+' de '+l.length+'</b> '+(l.length>1?plur:sing)+' concentram 80% dos casos ('+nf(total)+' '+unid+'). Maior: <b>'+esc(l[0].k)+'</b> ('+Math.round(l[0].v/total*100)+'%).'+(rest.length?' Mostra os '+MAXB+' maiores; os outros '+nf(rest.length)+' somam '+nf(restV)+'.':'')+'</p>'+s+'</svg>'
     +'<div class="leg"><span><i style="background:'+cor+'"></i>'+unid.charAt(0).toUpperCase()+unid.slice(1)+'</span><span><i style="background:#0A1F6B;height:3px;vertical-align:3px"></i>% acumulado</span><span><i style="background:#C0304F;height:2px;vertical-align:3px"></i>linha de 80%</span></div>';
 }
@@ -786,6 +880,7 @@ function reiParetoRnc(l,cor,unid,sing,plur){
 function rgHeatSvg(linhas,meses,val,tip,rgb,vazio){
   if(!linhas.length) return '<div class="empty">'+(vazio||'Nada para mostrar.')+'</div>';
   let mx=1;const V=linhas.map(l=>meses.map(m=>{const v=val(l,m);if(v>mx)mx=v;return v}));
+  {const T=tvDim();if(T)return rgHeatTV(linhas,meses,V,mx,tip,rgb,T)}
   const W=1300,lw=260,hd=32,rh=46,gap=5,cw=(W-lw)/meses.length,H=hd+linhas.length*rh;
   let s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Mapa de calor">';
   meses.forEach((m,j)=>{s+='<text x="'+(lw+j*cw+cw/2).toFixed(1)+'" y="20" text-anchor="middle" font-size="13.5" fill="#6B7A93">'+rgLab(m)+'</text>'});
@@ -793,7 +888,7 @@ function rgHeatSvg(linhas,meses,val,tip,rgb,vazio){
     s+='<text x="'+(lw-10)+'" y="'+(y+rh/2+5)+'" text-anchor="end" font-size="15" font-weight="600" fill="#12203A"><title>'+esc(l.l)+'</title>'+esc(lb)+'</text>';
     meses.forEach((m,j)=>{const v=V[i][j],a=v?Math.min(1,.18+.82*v/mx):0,x=lw+j*cw;
       s+='<rect data-rot="1" x="'+(x+gap/2).toFixed(1)+'" y="'+(y+gap/2)+'" width="'+(cw-gap).toFixed(1)+'" height="'+(rh-gap)+'" rx="4" fill="'+(v?'rgba('+rgb+','+a.toFixed(2)+')':'#F1F4F9')+'"><title>'+esc(tip(l,m,v))+'</title></rect>';
-      s+='<text x="'+(x+cw/2).toFixed(1)+'" y="'+(y+rh/2+6)+'" text-anchor="middle" font-size="'+(v?17:13)+'" font-weight="'+(v?800:400)+'" fill="'+(v?(a>.55?'#fff':'#5B1426'):'#B9C3D3')+'" pointer-events="none">'+(v||'·')+'</text>'})});
+      s+='<text x="'+(x+cw/2).toFixed(1)+'" y="'+(y+rh/2+6)+'" text-anchor="middle" font-size="'+(v?17:13)+'" font-weight="'+(v?800:400)+'" fill="'+(v?(a>(rgb.indexOf('240')===0?.86:.55)?'#fff':(rgb.indexOf('240')===0?'#6B3500':'#5B1426')):'#B9C3D3')+'" pointer-events="none">'+(v||'·')+'</text>'})});
   return s+'</svg>';
 }
 function vRei(){
@@ -992,6 +1087,7 @@ function mesesDe(rows,limite){
 }
 function colunas(meses,series,val,fmt){
   if(!meses.length) return '<div class="empty">Sem dados no período.</div>';
+  {const T=tvDim();if(T)return colunasTV(meses,series,val,fmt,T)}
   const n=meses.length,W=860,mb=44,ml=8,sl=(W-ml*2)/n,bw=Math.min(46,sl-10);
   const tot=meses.map(m=>series.reduce((a,s)=>a+val(m,s),0)), mx=Math.max(1e-9,...tot);
   const rot=Math.max(...tot.map(t=>fmt(t).length))*6.8>sl-2, H=rot?340:280, mt=rot?92:26, ch=H-mt-mb;
@@ -1045,6 +1141,8 @@ function pareto(rows){
   if(!l.length) return '<div class="empty">Sem dados para o Pareto com os filtros atuais.</div>';
   const MAXB=10; let items=l.slice(0,MAXB); if(l.length>MAXB){const rest=l.slice(MAXB);items.push({k:null,v:rest.reduce((a,x)=>a+x.v,0),nome:'Demais ('+rest.length+')'})}
   const fmt=met==='qtd'?nf:brlc;
+  {const T=tvDim();if(T){let a=0,k80=items.length;items.forEach(it=>{it.nome=it.k==null?it.nome:it.k});for(let q=0;q<items.length;q++){a+=items[q].v;if(a/total>=.8){k80=q+1;break}}
+    return {svg:paretoTV(items,total,it=>it.k==null?'#A9B4C6':'#2F6BFF','RNCs',T),n80:k80,total,itens:l.length,top:l[0]}}}
   const W=860,H=330,mt=30,mb=92,ml=58,mr=44,n=items.length,sl=(W-ml-mr)/n,bw=Math.min(54,sl-14),ch=H-mt-mb,mx=Math.max(...items.map(i=>i.v));
   let acc=0,pts=[];
   let s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Gráfico de Pareto">';
@@ -1643,6 +1741,12 @@ body.tv .bl>.t32seg i,body.tv .rgr>.t32seg i{width:9px;height:9px}
 #tv32 .t32gi .bl>.t32seg i,#tv32 .t32gi .rgr>.t32seg i{width:.75em;height:.75em}
 .bl.t32abaixo,.rgr.t32abaixo{grid-template-columns:minmax(0,1.25fr) minmax(0,1.5fr) auto!important;row-gap:1px}
 .bl.t32abaixo>.t32seg,.rgr.t32abaixo>.t32seg{grid-column:2 / 4;flex-wrap:wrap;margin-top:-2px}
+/* TV 32″: nomes das listas inteiros (até 2 linhas), coluna do nome maior */
+#tv32 .t32gi .bl{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto}
+#tv32 .t32gi .bl .bn,#tv32 .t32gi .rgr .rgn{white-space:normal;overflow:hidden;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.15;word-break:break-word}
+#tv32 .t32gi .bl.t32abaixo{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto!important}
+#tv32 .t32gi .leg i{width:.75em;height:.75em;border-radius:3px;vertical-align:-1px}
+#tv32 .t32gi .leg span{margin-right:28px}
 
 </style>
 <script>
@@ -1794,7 +1898,7 @@ window.TV32_CFG={nome:"Indicadores de RNC",cor:"#FC5C65",abas:['geral'],extras:[
       const nMax = Math.max(...L.map(b => b.querySelectorAll(':scope > .t32seg > span').length));
       const larg = L[0].clientWidth || 1, embaixo = ws > larg * .3 || (!!root.closest('#tv32') && nMax >= 3);
       L.forEach(b => { b.classList.toggle('t32abaixo', embaixo);
-        b.style.gridTemplateColumns = embaixo ? '' : 'minmax(0,1.1fr) minmax(0,1.35fr) '+Math.ceil(wv+2)+'px '+Math.ceil(ws+2)+'px'; });
+        b.style.gridTemplateColumns = embaixo ? '' : (root.closest('#tv32') ? 'minmax(0,1.5fr) minmax(0,1fr) ' : 'minmax(0,1.1fr) minmax(0,1.35fr) ')+Math.ceil(wv+2)+'px '+Math.ceil(ws+2)+'px'; });
     });
   }
   /* um card do BI vira um gráfico para a TV (sem botões, dicas e com ids próprios) */
@@ -1836,8 +1940,12 @@ window.TV32_CFG={nome:"Indicadores de RNC",cor:"#FC5C65",abas:['geral'],extras:[
     return {key: ab+'|kpi|'+l, kpi:true, aba: ab, nomeAba: nomeDaAba(ab), titulo: l, v: kv.textContent.replace(/\s+/g,' ').trim(), l, s: ks ? ks.textContent.replace(/\s+/g,' ').trim() : '', c};
   }
   /* todos os gráficos das abas pedidas (respeita os filtros que estiverem aplicados no BI) */
-  function graficos(abas){
+  function graficos(abas, perfil){
     const cfg = window.TV32_CFG || {};
+    window.TV32_PERFIL = perfil || null;   /* o BI pode desenhar no tamanho da TV: 'so' (tela inteira) ou 'par' (meia tela) */
+    try{ return graficosX(abas, cfg); } finally { window.TV32_PERFIL = null; }
+  }
+  function graficosX(abas, cfg){
     if(typeof cfg.opcoes === 'function'){ try{ return cfg.opcoes() || []; }catch(e){ return []; } }
     const S0 = (typeof S!=='undefined') ? S : null, tab0 = S0 && S0.tab, out = [], vistos = new Set();
     abas.forEach(ab => {
@@ -1847,6 +1955,7 @@ window.TV32_CFG={nome:"Indicadores de RNC",cor:"#FC5C65",abas:['geral'],extras:[
       /* cartões de números (KPIs): também podem ir para a TV, numa faixa em cima de uma tela ou numa tela só deles */
       main.querySelectorAll('.kpi').forEach(k => { const g = kpiDoCard(k, ab); if(g && !vistos.has(g.key)){ vistos.add(g.key); out.push(g); } });
     });
+    window.TV32_PERFIL = null;
     try{ if(S0) S0.tab = tab0; (typeof render==='function') && render(); }catch(e){}
     return out;
   }
@@ -1882,6 +1991,16 @@ window.TV32_CFG={nome:"Indicadores de RNC",cor:"#FC5C65",abas:['geral'],extras:[
     if(faixa.length) out.push({tipo:'kpi', titulo:faixa[0].nomeAba, itens:faixa});
     return out.slice(0, max);
   }
+  /* cada gráfico desenhado duas vezes: para a tela inteira e para meia tela */
+  function duplo(abas){
+    const so = graficos(abas, 'so'), mp = new Map(graficos(abas, 'par').map(g => [g.key, g])), mm = new Map(graficos(abas, 'mix').map(g => [g.key, g]));
+    return new Map(so.map(g => [g.key, Object.assign({}, g, {htmlSo:g.html, htmlPar:(mp.get(g.key) || g).html, htmlMix:(mm.get(g.key) || g).html})]));
+  }
+  function encaixa(sls){
+    sls.forEach(sl => { if(!sl.itens || sl.tipo === 'kpi' || sl.tipo === 'tiles') return;
+      const dois = sl.itens.length === 2; sl.itens = sl.itens.map(g => Object.assign({}, g, {html: (dois ? g.htmlPar : sl.tipo === 'mix' ? g.htmlMix : g.htmlSo) || g.html})); });
+    return sls;
+  }
   function coletar(){
     const cfg = window.TV32_CFG || {};
     const ESCOLHA = (SEL && SEL.length) ? SEL : (Array.isArray(cfg.padrao) && cfg.padrao.length ? cfg.padrao : null);
@@ -1891,13 +2010,14 @@ window.TV32_CFG={nome:"Indicadores de RNC",cor:"#FC5C65",abas:['geral'],extras:[
          (lado a lado: 2 gráficos seguidos dividem a tela; velocímetros, até 4) */
       const its = ESCOLHA.map(selItem);
       const abas = [...new Set(its.map(x => x.key.split('|')[0]))];
-      const todos = graficos(abas), por = new Map(todos.map(g => [g.key, g]));
-      return telas(its.map(x => { const g = por.get(x.key); return g ? Object.assign({}, g, {modo:x.modo || (g.kpi ? 'faixa' : 'so')}) : null; }).filter(Boolean), 15);
+      const por = duplo(abas);
+      return encaixa(telas(its.map(x => { const g = por.get(x.key); return g ? Object.assign({}, g, {modo:x.modo || (g.kpi ? 'faixa' : 'so')}) : null; }).filter(Boolean), 15));
     }
     /* automático: gráficos da visão geral e da aba de destaque (sem os cartões de números) */
     const abas = (cfg.abas || []).slice(0, 1).concat(cfg.extras || []);
-    const todos = graficos(abas.length ? abas : abasDoBI().slice(0, 1).map(x => x.v)).filter(g => !g.kpi);
-    return telas(todos, 5);
+    const ab2 = abas.length ? abas : abasDoBI().slice(0, 1).map(x => x.v);
+    const por = duplo(ab2);
+    return encaixa(telas([...por.values()].filter(g => !g.kpi), 5));
   }
   /* número de cada parte nas colunas/barras empilhadas de um SVG (vale para o painel normal, o Modo TV e o TV 32″).
      Dentro da parte quando couber; parte baixa demais: ao lado da coluna, na cor dela, sem encostar em outro número. */
@@ -2012,6 +2132,12 @@ window.TV32_CFG={nome:"Indicadores de RNC",cor:"#FC5C65",abas:['geral'],extras:[
       const gi = box.querySelector('.t32gi'); if(!gi) return;
       alinharListas(gi);
       const W = box.clientWidth - 16, H = box.clientHeight - 8, MAX = box.closest('.n1') ? 3.2 : 2.4;
+      if(gi.querySelector('svg[data-tvn]')){
+        gi.style.zoom = 1; gi.style.width = W+'px';
+        gi.querySelectorAll('.leg, .ks3, p').forEach(e => { if(!e.closest('svg')) e.style.fontSize = '22px'; });
+        if(gi.scrollHeight > H) gi.style.zoom = (H / gi.scrollHeight).toFixed(3);
+        return;
+      }
       /* gráfico SVG que acompanha a largura: vale o tamanho final na tela; lista de barras: vale o zoom */
       const fluido = !!gi.querySelector('svg[width="100%"], svg:not([width])');
       let melhor = {nota:0, z:1, w:560};
