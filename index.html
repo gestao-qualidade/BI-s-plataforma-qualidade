@@ -890,7 +890,7 @@ function tvLerTela() {
 }
 function tvGrafTxt(id) {
   const g = tvCfg.graficos && tvCfg.graficos[id];
-  return g && g.length ? '<span class="tvst on">TV 32″: ' + g.length + (g.length === 1 ? ' gráfico escolhido' : ' gráficos escolhidos') + '</span>' : '<span class="tvst">TV 32″: gráficos automáticos</span>';
+  return g && g.length ? '<span class="tvst on">TV 32″: ' + g.length + (g.length === 1 ? ' item escolhido' : ' itens escolhidos') + '</span>' : '<span class="tvst">TV 32″: seleção padrão do BI</span>';
 }
 function tvFiltroTxt(id) {
   const f = tvCfg.filtros[id];
@@ -915,7 +915,7 @@ async function montarTvConfig() {
         + '<span class="tvfs" data-tvfs="' + esc(p.id) + '">' + tvFiltroTxt(p.id) + '</span>'
         + '<span class="tvpa"><button class="b s" data-tvf="' + esc(p.id) + '">Escolher filtros</button>'
         + '<button class="b s" data-tvlimpa="' + esc(p.id) + '" title="Voltar a mostrar tudo"' + (tvCfg.filtros[p.id] ? '' : ' disabled') + '>Limpar</button>'
-        + (p.id === ATA_ID ? '' : '<button class="b s tvg" data-tvg="' + esc(p.id) + '" title="Escolher quais gráficos deste BI aparecem no formato TV 32″">📺 Gráficos</button>') + '</span>'
+        + (p.id === ATA_ID ? '' : '<button class="b s tvg" data-tvg="' + esc(p.id) + '" title="Escolher quais gráficos e números (KPIs) deste BI aparecem no formato TV 32″, e onde">📺 Gráficos e KPIs</button>') + '</span>'
         + (p.id === ATA_ID ? '' : '<span class="tvgs" data-tvgs="' + esc(p.id) + '">' + tvGrafTxt(p.id) + '</span>') + '</div>').join('')
     + '</div></div>'
     + '<div class="fld"><span>Formato de exibição:</span><div class="tvfmt" id="tvFmt">'
@@ -1012,8 +1012,8 @@ function tvAbrirGraficos(id) {
   tvGrafAtual = id; tvFiltroAtual = null;
   const f = tvCfg.filtros[id], g = tvCfg.graficos[id];
   $('tvfTit').textContent = 'Gráficos da TV 32″ · ' + p.nome;
-  $('tvfModal').querySelector('.tvf-hd small').innerHTML = 'Clique nos gráficos na <b>ordem</b> em que devem aparecer na TV (os filtros salvos já estão aplicados). Depois clique em <b>Salvar gráficos</b>.';
-  $('tvfSalvar').textContent = 'Salvar gráficos';
+  $('tvfModal').querySelector('.tvf-hd small').innerHTML = 'Clique nos gráficos e nos números (KPIs) na <b>ordem</b> em que devem aparecer na TV e escolha onde cada um fica (os filtros salvos já estão aplicados). Depois clique em <b>Salvar</b>.';
+  $('tvfSalvar').textContent = 'Salvar';
   $('tvfFrame').src = urlPainel(p, 'normal', 'tv32escolher=1' + (f && f.estado ? '&filtros=' + encodeURIComponent(f.estado) : '') + (g && g.length ? '&tv32graf=' + encodeURIComponent(JSON.stringify(g)) : ''));
   $('tvfModal').classList.add('on');
 }
