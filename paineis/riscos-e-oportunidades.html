@@ -478,6 +478,12 @@ body.tv .bl>.t32seg i,body.tv .rgr>.t32seg i{width:9px;height:9px}
 #tv32 .t32gi .bl>.t32seg i,#tv32 .t32gi .rgr>.t32seg i{width:.75em;height:.75em}
 .bl.t32abaixo,.rgr.t32abaixo{grid-template-columns:minmax(0,1.25fr) minmax(0,1.5fr) auto!important;row-gap:1px}
 .bl.t32abaixo>.t32seg,.rgr.t32abaixo>.t32seg{grid-column:2 / 4;flex-wrap:wrap;margin-top:-2px}
+/* TV 32″: nomes das listas inteiros (até 2 linhas), coluna do nome maior */
+#tv32 .t32gi .bl{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto}
+#tv32 .t32gi .bl .bn,#tv32 .t32gi .rgr .rgn{white-space:normal;overflow:hidden;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.15;word-break:break-word}
+#tv32 .t32gi .bl.t32abaixo{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto!important}
+#tv32 .t32gi .leg i{width:.75em;height:.75em;border-radius:3px;vertical-align:-1px}
+#tv32 .t32gi .leg span{margin-right:28px}
 
 </style>
 </head>
@@ -1178,9 +1184,9 @@ window.TV32_CFG={nome:"Riscos e Oportunidades",cor:"#FF9F43",abas:['geral'],extr
       if(!ws) return;
       /* muitos números (muitas cores): vão para a linha de baixo, para não cortar os nomes */
       const nMax = Math.max(...L.map(b => b.querySelectorAll(':scope > .t32seg > span').length));
-      const larg = L[0].clientWidth || 1, embaixo = ws > larg * .3 || (!!root.closest('#tv32') && nMax >= 3);
+      const larg = L[0].clientWidth || 1, embaixo = ws > larg * .3 || (!!root.closest('#tv32') && nMax >= 3 && (ws > larg * .22 || !!root.closest('.n2')));
       L.forEach(b => { b.classList.toggle('t32abaixo', embaixo);
-        b.style.gridTemplateColumns = embaixo ? '' : 'minmax(0,1.1fr) minmax(0,1.35fr) '+Math.ceil(wv+2)+'px '+Math.ceil(ws+2)+'px'; });
+        b.style.gridTemplateColumns = embaixo ? '' : (root.closest('#tv32') ? 'minmax(0,1.5fr) minmax(0,1fr) ' : 'minmax(0,1.1fr) minmax(0,1.35fr) ')+Math.ceil(wv+2)+'px '+Math.ceil(ws+2)+'px'; });
     });
   }
   /* um card do BI vira um gráfico para a TV (sem botões, dicas e com ids próprios) */
@@ -1196,10 +1202,11 @@ window.TV32_CFG={nome:"Riscos e Oportunidades",cor:"#FF9F43",abas:['geral'],extr
     /* barras empilhadas (status em cores): número de cada cor embaixo da barra */
     linhasDeStatus(cd, cl);
     const bls = [...cl.querySelectorAll('.bl')];
-    if(bls.length > 8){
-      bls.slice(8).forEach(b => b.remove());
-      const nota = document.createElement('div'); nota.className = 't32mais'; nota.textContent = '+ '+(bls.length-8)+' itens (veja no painel)';
-      bls[7].after(nota);
+    const LIM = window.TV32_PERFIL === 'par' ? 6 : 8;   /* meia tela: menos linhas, letras maiores */
+    if(bls.length > LIM){
+      bls.slice(LIM).forEach(b => b.remove());
+      const nota = document.createElement('div'); nota.className = 't32mais'; nota.textContent = '+ '+(bls.length-LIM)+' itens (veja no painel)';
+      bls[LIM-1].after(nota);
     }
     const ren = {};
     cl.querySelectorAll('[id]').forEach(e => { const n = 't32x' + (++T.uid) + '_' + e.id; ren[e.id] = n; e.id = n; });
@@ -1222,8 +1229,12 @@ window.TV32_CFG={nome:"Riscos e Oportunidades",cor:"#FF9F43",abas:['geral'],extr
     return {key: ab+'|kpi|'+l, kpi:true, aba: ab, nomeAba: nomeDaAba(ab), titulo: l, v: kv.textContent.replace(/\s+/g,' ').trim(), l, s: ks ? ks.textContent.replace(/\s+/g,' ').trim() : '', c};
   }
   /* todos os gráficos das abas pedidas (respeita os filtros que estiverem aplicados no BI) */
-  function graficos(abas){
+  function graficos(abas, perfil){
     const cfg = window.TV32_CFG || {};
+    window.TV32_PERFIL = perfil || null;   /* o BI pode desenhar no tamanho da TV: 'so' (tela inteira) ou 'par' (meia tela) */
+    try{ return graficosX(abas, cfg); } finally { window.TV32_PERFIL = null; }
+  }
+  function graficosX(abas, cfg){
     if(typeof cfg.opcoes === 'function'){ try{ return cfg.opcoes() || []; }catch(e){ return []; } }
     const S0 = (typeof S!=='undefined') ? S : null, tab0 = S0 && S0.tab, out = [], vistos = new Set();
     abas.forEach(ab => {
@@ -1233,6 +1244,7 @@ window.TV32_CFG={nome:"Riscos e Oportunidades",cor:"#FF9F43",abas:['geral'],extr
       /* cartões de números (KPIs): também podem ir para a TV, numa faixa em cima de uma tela ou numa tela só deles */
       main.querySelectorAll('.kpi').forEach(k => { const g = kpiDoCard(k, ab); if(g && !vistos.has(g.key)){ vistos.add(g.key); out.push(g); } });
     });
+    window.TV32_PERFIL = null;
     try{ if(S0) S0.tab = tab0; (typeof render==='function') && render(); }catch(e){}
     return out;
   }
@@ -1268,6 +1280,16 @@ window.TV32_CFG={nome:"Riscos e Oportunidades",cor:"#FF9F43",abas:['geral'],extr
     if(faixa.length) out.push({tipo:'kpi', titulo:faixa[0].nomeAba, itens:faixa});
     return out.slice(0, max);
   }
+  /* cada gráfico desenhado duas vezes: para a tela inteira e para meia tela */
+  function duplo(abas){
+    const so = graficos(abas, 'so'), mp = new Map(graficos(abas, 'par').map(g => [g.key, g])), mm = new Map(graficos(abas, 'mix').map(g => [g.key, g]));
+    return new Map(so.map(g => [g.key, Object.assign({}, g, {htmlSo:g.html, htmlPar:(mp.get(g.key) || g).html, htmlMix:(mm.get(g.key) || g).html})]));
+  }
+  function encaixa(sls){
+    sls.forEach(sl => { if(!sl.itens || sl.tipo === 'kpi' || sl.tipo === 'tiles') return;
+      const dois = sl.itens.length === 2; sl.itens = sl.itens.map(g => Object.assign({}, g, {html: (dois ? g.htmlPar : sl.tipo === 'mix' ? g.htmlMix : g.htmlSo) || g.html})); });
+    return sls;
+  }
   function coletar(){
     const cfg = window.TV32_CFG || {};
     const ESCOLHA = (SEL && SEL.length) ? SEL : (Array.isArray(cfg.padrao) && cfg.padrao.length ? cfg.padrao : null);
@@ -1277,13 +1299,14 @@ window.TV32_CFG={nome:"Riscos e Oportunidades",cor:"#FF9F43",abas:['geral'],extr
          (lado a lado: 2 gráficos seguidos dividem a tela; velocímetros, até 4) */
       const its = ESCOLHA.map(selItem);
       const abas = [...new Set(its.map(x => x.key.split('|')[0]))];
-      const todos = graficos(abas), por = new Map(todos.map(g => [g.key, g]));
-      return telas(its.map(x => { const g = por.get(x.key); return g ? Object.assign({}, g, {modo:x.modo || (g.kpi ? 'faixa' : 'so')}) : null; }).filter(Boolean), 15);
+      const por = duplo(abas);
+      return encaixa(telas(its.map(x => { const g = por.get(x.key); return g ? Object.assign({}, g, {modo:x.modo || (g.kpi ? 'faixa' : 'so')}) : null; }).filter(Boolean), 15));
     }
     /* automático: gráficos da visão geral e da aba de destaque (sem os cartões de números) */
     const abas = (cfg.abas || []).slice(0, 1).concat(cfg.extras || []);
-    const todos = graficos(abas.length ? abas : abasDoBI().slice(0, 1).map(x => x.v)).filter(g => !g.kpi);
-    return telas(todos, 5);
+    const ab2 = abas.length ? abas : abasDoBI().slice(0, 1).map(x => x.v);
+    const por = duplo(ab2);
+    return encaixa(telas([...por.values()].filter(g => !g.kpi), 5));
   }
   /* número de cada parte nas colunas/barras empilhadas de um SVG (vale para o painel normal, o Modo TV e o TV 32″).
      Dentro da parte quando couber; parte baixa demais: ao lado da coluna, na cor dela, sem encostar em outro número. */
@@ -1398,6 +1421,12 @@ window.TV32_CFG={nome:"Riscos e Oportunidades",cor:"#FF9F43",abas:['geral'],extr
       const gi = box.querySelector('.t32gi'); if(!gi) return;
       alinharListas(gi);
       const W = box.clientWidth - 16, H = box.clientHeight - 8, MAX = box.closest('.n1') ? 3.2 : 2.4;
+      if(gi.querySelector('svg[data-tvn]')){
+        gi.style.zoom = 1; gi.style.width = W+'px';
+        gi.querySelectorAll('.leg, .ks3, p').forEach(e => { if(!e.closest('svg')) e.style.fontSize = '22px'; });
+        if(gi.scrollHeight > H) gi.style.zoom = (H / gi.scrollHeight).toFixed(3);
+        return;
+      }
       /* gráfico SVG que acompanha a largura: vale o tamanho final na tela; lista de barras: vale o zoom */
       const fluido = !!gi.querySelector('svg[width="100%"], svg:not([width])');
       let melhor = {nota:0, z:1, w:560};
