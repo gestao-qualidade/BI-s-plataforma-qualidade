@@ -1123,7 +1123,7 @@ window.TV32_CFG={nome:"Riscos e Oportunidades",cor:"#FF9F43",abas:['geral'],extr
   function graficoDoCard(cd, ab){
     if(cd.querySelector('.kpi')) return null;
     if(!cd.querySelector('svg, .bl, .sr')) return null;           // só cards com gráfico
-    const cl = cd.cloneNode(true), ct = cl.querySelector('.ct'), h2 = cl.querySelector('h2');
+    const cl = cd.cloneNode(true), ct = cl.querySelector('.ct, .ata-ph'), h2 = cl.querySelector('h2, .ata-ph h5, h5');
     const titulo = h2 ? h2.textContent.replace(/\s+/g,' ').trim() : nomeDaAba(ab);
     if(ct) ct.remove();
     cl.querySelectorAll('button.btn, .shotb, [data-a="csv"], [data-a="rgcsv"], [data-a="lmcsv"], .pg, .pager, input, select, .seg').forEach(b => b.remove());
@@ -1292,7 +1292,7 @@ window.TV32_CFG={nome:"Riscos e Oportunidades",cor:"#FF9F43",abas:['geral'],extr
     try{ document.fullscreenElement && document.exitFullscreen(); }catch(e){}
     try{ (typeof render==='function') && render(); }catch(e){}
   }
-  window.TV32 = {ligar, desligar, coletar};
+  window.TV32 = {ligar, desligar, coletar, graficoDoCard};
 
   /* Portal de BI (Modo Apresentação · formato TV 32″): quando este painel entra na tela, o portal manda
      'tv32-inicio'; o painel volta para a 1ª tela e responde quantas telas tem e quantos segundos cada uma fica,
@@ -1325,6 +1325,11 @@ window.TV32_CFG={nome:"Riscos e Oportunidades",cor:"#FF9F43",abas:['geral'],extr
   function escolherMontar(){
     const L = graficos(abasDoBI().map(x => x.v));
     if(!L.length){ if((T.tent = (T.tent||0)+1) < 30) setTimeout(escolherMontar, 1500); return; }
+    /* algumas abas buscam os dados só quando abertas: confere de novo por 30 s e acrescenta o que aparecer */
+    clearTimeout(T.escT);
+    const conferir = () => { if((T.escN = (T.escN||0)+1) > 12) return;
+      if(graficos(abasDoBI().map(x => x.v)).length !== L.length) escolherMontar(); else T.escT = setTimeout(conferir, 3000); };
+    T.escT = setTimeout(conferir, 3000);
     document.body.classList.add('tv32esc');
     let el = $t('tv32esc'); if(!el){ el = document.createElement('div'); el.id = 'tv32esc'; document.body.appendChild(el); }
     const grupos = []; L.forEach(g => { let k = grupos.find(x => x.n === g.nomeAba); if(!k) grupos.push(k = {n:g.nomeAba, l:[]}); k.l.push(g); });
