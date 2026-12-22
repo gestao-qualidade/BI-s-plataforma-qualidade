@@ -429,6 +429,42 @@ body.tv32 #tv32{display:block;position:fixed;left:0;top:0;width:1920px;height:10
 .t32mix .t32k.mini .t32kv{font-size:88px;letter-spacing:-2px;flex:none}
 .t32mix .t32k.mini .t32kl{font-size:34px;margin-top:0;-webkit-line-clamp:3;flex:1;min-width:0}
 .t32mix .t32g2{padding-top:18px}
+.t32filt{display:inline-block;font-size:30px;font-weight:700;color:#06153F;background:#FFC53D;border-radius:99px;padding:4px 18px;margin-left:16px;vertical-align:middle}
+.t32atag{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px;height:100%}
+/* escolha dos gráficos */
+body.tv32esc{overflow:auto}
+body.tv32esc>*:not(#tv32esc):not(script):not(dialog){display:none!important}
+#tv32esc{display:none}
+body.tv32esc #tv32esc{display:block;padding:0 22px 40px;background:#F3F6FC;min-height:100vh;font-family:inherit;color:#12203A}
+.t32e-top{position:sticky;top:0;z-index:5;display:flex;gap:16px;align-items:center;background:#fff;margin:0 -22px 8px;padding:14px 22px;border-bottom:1px solid #DCE2EB;box-shadow:0 6px 16px -12px rgba(0,0,0,.4)}
+.t32e-top>div:first-child{flex:1}
+.t32e-top b{display:block;color:#0A1F6B;font-size:16px}
+.t32e-top small{display:block;color:#6B7A93;font-size:12.5px;margin-top:2px;line-height:1.4}
+.t32e-cnt{font-weight:700;color:#1747B8;background:#EEF3FF;border-radius:99px;padding:6px 14px;font-size:13px;white-space:nowrap}
+.t32e-top button{border:1px solid #CBD7EE;background:#fff;color:#0A1F6B;border-radius:10px;padding:7px 14px;font-weight:600;cursor:pointer}
+#tv32esc h3{margin:18px 0 8px;color:#0A1F6B;font-size:15px}
+.t32e-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.t32e-card{position:relative;display:flex;flex-direction:column;gap:6px;text-align:left;background:#fff;border:2px solid #DCE2EB;border-radius:14px;padding:10px;cursor:pointer;font:inherit;color:inherit;min-width:0}
+.t32e-card:hover{border-color:#7FA6F0}
+.t32e-card.on{border-color:#2F6BFF;box-shadow:0 0 0 3px rgba(47,107,255,.18);background:#F7FAFF}
+.t32e-n{position:absolute;top:-10px;right:-10px;width:30px;height:30px;border-radius:50%;background:#2F6BFF;color:#fff;font-weight:800;display:none;place-items:center;font-size:14px;box-shadow:0 4px 10px -4px rgba(0,0,0,.5)}
+.t32e-card.on .t32e-n{display:grid}
+.t32e-t{font-weight:700;font-size:13px;color:#0A1F6B;line-height:1.3}
+.t32e-t em{font-style:normal;font-weight:600;font-size:11px;color:#1747B8;background:#EEF3FF;border-radius:99px;padding:1px 7px;margin-left:4px}
+.t32e-prev{display:block;height:150px;overflow:hidden;pointer-events:none;border-radius:8px;background:#fff}
+.t32e-prev .t32gi{display:block;width:560px;zoom:.42}
+.t32e-prev .t32ata{box-shadow:none;border:1px solid #DCE2EB;height:340px}
+/* cartões de indicador com velocímetro (SGI) */
+.t32ata{background:#fff;border-radius:28px;padding:24px 24px 20px;display:flex;flex-direction:column;min-width:0;min-height:0;color:#0A1F6B;box-shadow:0 24px 50px -28px rgba(0,0,0,.6)}
+.t32an{font-size:38px;font-weight:800;line-height:1.12;height:128px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.t32ag{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.t32ag .gauge{width:100%!important;max-width:none!important;margin:0!important;display:flex;justify-content:center}
+.t32ag svg{width:92%!important;height:auto!important;max-width:none!important;max-height:100%!important}
+.t32ag svg text{display:none}
+.t32av{font-size:96px;font-weight:900;line-height:1;text-align:center;margin:4px 0 14px;font-variant-numeric:tabular-nums;letter-spacing:-2px}
+.t32am{font-size:32px;font-weight:700;color:#4A5873;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.t32am span{color:#fff;font-size:30px;font-weight:800;border-radius:99px;padding:6px 20px}
+.t32x{height:100%}
 
 </style>
 </head>
@@ -1912,106 +1948,95 @@ window.TV32_CFG={nome:"Documentos Regulatórios",cor:"#3DDC97",abas:['geral'],ex
   }
 
   /* ---------- monta as telas a partir do que o BI já desenha ---------- */
-  function coletar(){
+  /* abas que podem ter gráficos (tira detalhamento/tabelas, acesso, cadastro) */
+  function abasDoBI(){
+    const L = [...document.querySelectorAll('nav [data-v]')].map(b => ({v:b.dataset.v, n:limpa(b.textContent)}))
+      .filter(x => !/detalh|acesso|cadastro|metas e regras|fornecedor 360/i.test(x.n));
+    const vis = new Set(); return L.filter(x => !vis.has(x.v) && vis.add(x.v));
+  }
+  function nomeDaAba(ab){ const nav = document.querySelector('nav [data-v="'+ab+'"]'); return limpa(nav ? nav.textContent : ab); }
+  /* um card do BI vira um gráfico para a TV (sem botões, dicas e com ids próprios) */
+  function graficoDoCard(cd, ab){
+    if(cd.querySelector('.kpi')) return null;
+    if(!cd.querySelector('svg, .bl, .sr')) return null;           // só cards com gráfico
+    const cl = cd.cloneNode(true), ct = cl.querySelector('.ct'), h2 = cl.querySelector('h2');
+    const titulo = h2 ? h2.textContent.replace(/\s+/g,' ').trim() : nomeDaAba(ab);
+    if(ct) ct.remove();
+    cl.querySelectorAll('button.btn, .shotb, [data-a="csv"], [data-a="rgcsv"], [data-a="lmcsv"], .pg, .pager, input, select, .seg').forEach(b => b.remove());
+    cl.querySelectorAll('p, div, span, small').forEach(e => { if(!e.children.length && /^\s*(clique|toque|passe o mouse)/i.test(e.textContent)) e.remove(); });
+    [...cl.querySelectorAll('svg text')].forEach(t => { if(/^\s*clique/i.test(t.textContent)) t.remove(); });
+    const bls = [...cl.querySelectorAll('.bl')];
+    if(bls.length > 8){
+      bls.slice(8).forEach(b => b.remove());
+      const nota = document.createElement('div'); nota.className = 't32mais'; nota.textContent = '+ '+(bls.length-8)+' itens (veja no painel)';
+      bls[7].after(nota);
+    }
+    const ren = {};
+    cl.querySelectorAll('[id]').forEach(e => { const n = 't32x' + (++T.uid) + '_' + e.id; ren[e.id] = n; e.id = n; });
+    if(Object.keys(ren).length) cl.querySelectorAll('*').forEach(e => [...e.attributes].forEach(a => {
+      if(a.value.indexOf('#') < 0) return;
+      const v = a.value.replace(/url\(#([^)]+)\)/g, (m, id) => ren[id] ? 'url(#'+ren[id]+')' : m).replace(/^#(.+)$/, (m, id) => ren[id] ? '#'+ren[id] : m);
+      if(v !== a.value) e.setAttribute(a.name, v);
+    }));
+    let largo = false;
+    cl.querySelectorAll('svg').forEach(sv => { const vb = sv.viewBox && sv.viewBox.baseVal; if(vb && vb.height && vb.width / vb.height > 2.2) largo = true; });
+    return {key: ab+'|'+titulo, aba: ab, nomeAba: nomeDaAba(ab), titulo, html: cl.innerHTML, largo};
+  }
+  /* todos os gráficos das abas pedidas (respeita os filtros que estiverem aplicados no BI) */
+  function graficos(abas){
     const cfg = window.TV32_CFG || {};
-    if(typeof cfg.slides === 'function'){ try{ return cfg.slides() || []; }catch(e){ console.warn('TV32', e); return []; } }
-    const out = [], S0 = (typeof S!=='undefined') ? S : null, tab0 = S0 && S0.tab;
-    const abas = ((cfg.telas || 2) === 2 && cfg.abas) ? cfg.abas.slice(0, 1).concat(cfg.extras || []) : (cfg.abas || (S0 ? [S0.tab] : []));
+    if(typeof cfg.opcoes === 'function'){ try{ return cfg.opcoes() || []; }catch(e){ return []; } }
+    const S0 = (typeof S!=='undefined') ? S : null, tab0 = S0 && S0.tab, out = [], vistos = new Set();
     abas.forEach(ab => {
-      try{ if(S0){ S0.tab = ab; } (typeof render==='function') && render(); }catch(e){ return; }
+      try{ if(S0) S0.tab = ab; (typeof render==='function') && render(); }catch(e){ return; }
       const main = $t('main'); if(!main) return;
-      const nav = document.querySelector('nav [data-v="'+ab+'"]'), nomeAba = limpa(nav ? nav.textContent : '');
-      /* números (cards de indicador) */
-      const ks = [...main.querySelectorAll('.kpi')].map(k => {
-        const kv = k.querySelector('.kv'); let c = '';
-        try{
-          const m = (kv ? getComputedStyle(kv).color : '').match(/[\d.]+/g);
-          /* só usa a cor do BI se for visível e escura o bastante para o fundo branco */
-          if(m && (m[3] === undefined || +m[3] > .5) && (0.299*m[0] + 0.587*m[1] + 0.114*m[2]) < 150) c = 'rgb('+m[0]+','+m[1]+','+m[2]+')';
-        }catch(e){}
-        return {v: tx(k,'.kv'), l: tx(k,'.kl'), s: tx(k,'.ks'), c};
-      }).filter(k => k.v && k.l);
-      const POR = ks.length === 5 || ks.length === 6 ? 3 : 4;   /* 5 ou 6 números: 3 + 3, senão até 4 por tela */
-      for(let i = 0; i < ks.length; i += POR) out.push({tipo:'kpi', aba:ab, titulo:nomeAba, itens:ks.slice(i, i+POR)});
-      const gr = [];
-      /* gráficos: cada card com gráfico vira uma tela */
-      main.querySelectorAll('.card').forEach(cd => {
-        if(cd.querySelector('.kpi')) return;
-        if(!cd.querySelector('svg, .bl, .sr')) return;           // só cards com gráfico
-        const cl = cd.cloneNode(true), ct = cl.querySelector('.ct'), h2 = cl.querySelector('h2');
-        const titulo = h2 ? h2.textContent.replace(/\s+/g,' ').trim() : nomeAba;
-        if(ct) ct.remove();
-        cl.querySelectorAll('button.btn, .shotb, [data-a="csv"], [data-a="rgcsv"], [data-a="lmcsv"], .pg, .pager, input, select').forEach(b => b.remove());
-        /* tira dicas de clique (na TV ninguém clica) */
-        cl.querySelectorAll('p, div, span, small').forEach(e => { if(!e.children.length && /^\s*(clique|toque|passe o mouse)/i.test(e.textContent)) e.remove(); });
-        [...cl.querySelectorAll('svg text')].forEach(t => { if(/^\s*clique/i.test(t.textContent)) t.remove(); });
-        /* listas de barras: na TV mostra só as 8 primeiras para ficarem grandes */
-        const bls = [...cl.querySelectorAll('.bl')];
-        if(bls.length > 8){
-          bls.slice(8).forEach(b => b.remove());
-          const nota = document.createElement('div'); nota.className = 't32mais'; nota.textContent = '+ '+(bls.length-8)+' itens (veja no painel)';
-          bls[7].after(nota);
-        }
-        /* ids internos (degradês, padrões) ganham nome próprio: os originais estão escondidos e não pintam */
-        const ren = {};
-        cl.querySelectorAll('[id]').forEach(e => { const n = 't32x' + (++T.uid) + '_' + e.id; ren[e.id] = n; e.id = n; });
-        if(Object.keys(ren).length) cl.querySelectorAll('*').forEach(e => [...e.attributes].forEach(a => {
-          if(a.value.indexOf('#') < 0) return;
-          const v = a.value.replace(/url\(#([^)]+)\)/g, (m, id) => ren[id] ? 'url(#'+ren[id]+')' : m).replace(/^#(.+)$/, (m, id) => ren[id] ? '#'+ren[id] : m);
-          if(v !== a.value) e.setAttribute(a.name, v);
-        }));
-        /* gráfico largo e baixo (ex.: mês a mês, Pareto) fica sozinho na tela */
-        let largo = false;
-        cl.querySelectorAll('svg').forEach(sv => { const vb = sv.viewBox && sv.viewBox.baseVal; if(vb && vb.height && vb.width / vb.height > 2.2) largo = true; });
-        gr.push({titulo, html:cl.innerHTML, largo});
-      });
-      /* tela dividida em 2: dois gráficos lado a lado */
-      let par = [];
-      gr.forEach(g => {
-        if(g.largo){ out.push({tipo:'g2', aba:ab, titulo:nomeAba, itens:[g]}); return; }
-        par.push(g); if(par.length === 2){ out.push({tipo:'g2', aba:ab, titulo:nomeAba, itens:par}); par = []; }
-      });
-      if(par.length) out.push({tipo:'g2', aba:ab, titulo:nomeAba, itens:par});
+      main.querySelectorAll('.card').forEach(cd => { const g = graficoDoCard(cd, ab); if(g && !vistos.has(g.key)){ vistos.add(g.key); out.push(g); } });
     });
     try{ if(S0) S0.tab = tab0; (typeof render==='function') && render(); }catch(e){}
-    /* resumo em no máximo 4 telas: números principais, 2 gráficos principais e até 2 gráficos largos (evolução, Pareto) */
-    if((cfg.telas || 2) === 2){
-      const juntar = ab => { const ks = [], gs = []; out.filter(sl => sl.aba === ab).forEach(sl => { if(sl.tipo === 'kpi') ks.push(...sl.itens); else gs.push(...sl.itens); }); return {ks, gs}; };
-      const {ks, gs} = juntar(abas[0]);
-      const res = [];
-      if(ks.length) res.push({tipo:'kpi', titulo:'Indicadores principais', itens:ks.slice(0, 4)});
-      const nl = gs.filter(x => !x.largo), lg = gs.filter(x => x.largo);
-      /* 2ª tela: os 2 gráficos principais lado a lado */
-      const g = nl.slice(0, 2);
-      if(g.length < 2 && lg.length) g.push(lg.shift());
-      if(g.length) res.push({tipo:'g2', titulo:'Gráficos principais', itens:g});
-            /* 3ª e 4ª telas (só se existirem): os gráficos largos (evolução, Pareto), um por tela */
-      lg.slice(0, 2).forEach(x => res.push({tipo:'g2', titulo:x.titulo, itens:[x]}));
-      /* abas extras (ex.: Planos de ação): uma tela com os números em cima e 2 gráficos embaixo */
-      (cfg.extras || []).forEach(ab => {
-        const e = juntar(ab); if(!e.ks.length && !e.gs.length) return;
-        const nav = document.querySelector('nav [data-v="'+ab+'"]');
-        const gx = e.gs.filter(x => !x.largo).concat(e.gs.filter(x => x.largo)).slice(0, 2);
-        res.push({tipo:'mix', titulo:limpa(nav ? nav.textContent : ab), kpis:e.ks.slice(0, 4), itens:gx});
-      });
-      /* sobrou espaço? completa com os outros gráficos da visão geral (2 por tela) */
-      const resto = nl.slice(2);
-      for(let i = 0; i < resto.length && res.length < 5; i += 2) res.push({tipo:'g2', titulo:'Mais indicadores', itens:resto.slice(i, i+2)});
-      lg.slice(2).forEach(x => { if(res.length < 5) res.push({tipo:'g2', titulo:x.titulo, itens:[x]}); });
-      return res.slice(0, 5);   /* no máximo 5 telas por BI */
-    }
     return out;
   }
-
+  /* gráficos escolhidos no portal (Modo Apresentação > Escolher gráficos) */
+  let SEL = null;
+  try{ const t = new URLSearchParams(location.search).get('tv32graf'); if(t) SEL = JSON.parse(t); }catch(e){}
+  /* monta as telas: 2 gráficos lado a lado; gráfico largo (mês a mês, Pareto) sozinho */
+  function telas(gs, max){
+    const out = []; let par = [];
+    const fecha = () => { if(par.length){ out.push({tipo:'g2', titulo: par.length === 1 ? par[0].nomeAba : (par[0].nomeAba === par[1].nomeAba ? par[0].nomeAba : par[0].nomeAba+' · '+par[1].nomeAba), itens:par}); par = []; } };
+    gs.forEach(g => {
+      if(g.tile){ par.push(g); if(par.length === 4){ out.push({tipo:'tiles', titulo:g.nomeAba, itens:par}); par = []; } return; }
+      if(g.largo){ out.push({tipo:'g2', titulo:g.nomeAba, itens:[g]}); return; }
+      par.push(g); if(par.length === 2) fecha();
+    });
+    if(par.length){ if(par[0].tile) out.push({tipo:'tiles', titulo:par[0].nomeAba, itens:par}); else fecha(); }
+    return out.slice(0, max);
+  }
+  function coletar(){
+    const cfg = window.TV32_CFG || {};
+    if(SEL && SEL.length){
+      /* escolha feita no portal: só os gráficos marcados, na ordem escolhida */
+      const abas = [...new Set(SEL.map(k => String(k).split('|')[0]))];
+      const todos = graficos(abas), por = new Map(todos.map(g => [g.key, g]));
+      return telas(SEL.map(k => por.get(k)).filter(Boolean), 10);
+    }
+    /* automático: gráficos da visão geral e da aba de destaque (sem os cartões de números) */
+    const abas = (cfg.abas || []).slice(0, 1).concat(cfg.extras || []);
+    const todos = graficos(abas.length ? abas : abasDoBI().slice(0, 1).map(x => x.v));
+    return telas(todos, 5);
+  }
   /* ---------- desenho de cada tela ---------- */
   function relogio(){
     const a = new Date(), p = n => String(n).padStart(2,'0');
     return p(a.getHours())+':'+p(a.getMinutes());
   }
+  /* mostra na TV quando o BI está com filtro (os gráficos já vêm filtrados) */
+  function filtroTxt(){
+    try{ const f = window.biFiltros && window.biFiltros.ler(); if(f && f.ativos) return ' <span class="t32filt">🔎 '+f.ativos+(f.ativos === 1 ? ' filtro' : ' filtros')+'</span>'; }catch(e){}
+    return '';
+  }
   function topo(sl){
     const cfg = window.TV32_CFG || {};
     return '<div class="t32top"'+(cfg.cor?' style="--t32cor:'+cfg.cor+'"':'')+'><div class="t32tt"><div class="t32bi">'+escT(cfg.nome || document.title)+'</div>'
-      +'<div class="t32h">'+escT(sl.titulo || '')+'</div></div><div class="t32clk">'+relogio()+'</div></div>';
+      +'<div class="t32h">'+escT(sl.titulo || '')+filtroTxt()+'</div></div><div class="t32clk">'+relogio()+'</div></div>';
   }
   function rodape(){
     const n = T.slides.length;
@@ -2025,6 +2050,7 @@ window.TV32_CFG={nome:"Documentos Regulatórios",cor:"#3DDC97",abas:['geral'],ex
         +(k.s?'<div class="t32ks">'+escT(k.s)+'</div>':'')+'</div>').join('')+'</div>';
     }
     if(sl.tipo === 'html') return '<div class="t32x">'+sl.html+'</div>';
+    if(sl.tipo === 'tiles') return '<div class="t32x"><div class="t32atag">'+sl.itens.map(g => g.html).join('')+'</div></div>';
     if(sl.tipo === 'mix') return '<div class="t32mix">'
       +(sl.kpis.length ? '<div class="t32k mini n'+sl.kpis.length+'">'+sl.kpis.map(k =>
         '<div class="t32kc"><div class="t32kv"'+(k.c?' style="color:'+k.c+'"':'')+'>'+escT(k.v)+'</div><div class="t32kl">'+escT(k.l)+'</div></div>').join('')+'</div>' : '')
@@ -2042,7 +2068,7 @@ window.TV32_CFG={nome:"Documentos Regulatórios",cor:"#3DDC97",abas:['geral'],ex
     /* gráficos: cada painel amplia até ocupar o seu espaço, sem exagero */
     el.querySelectorAll('.t32g').forEach(box => {
       const gi = box.querySelector('.t32gi'); if(!gi) return;
-      const W = box.clientWidth - 16, H = box.clientHeight - 8, MAX = 2.4;
+      const W = box.clientWidth - 16, H = box.clientHeight - 8, MAX = box.closest('.n1') ? 3.2 : 2.4;
       /* gráfico SVG que acompanha a largura: vale o tamanho final na tela; lista de barras: vale o zoom */
       const fluido = !!gi.querySelector('svg[width="100%"], svg:not([width])');
       let melhor = {nota:0, z:1, w:560};
@@ -2130,11 +2156,41 @@ window.TV32_CFG={nome:"Documentos Regulatórios",cor:"#3DDC97",abas:['geral'],ex
   });
   addEventListener('resize', escala);
 
+  /* ---------- escolha dos gráficos (o portal abre o BI com ?tv32escolher=1) ---------- */
+  let ESC = (SEL || []).slice();
+  function escolherMontar(){
+    const L = graficos(abasDoBI().map(x => x.v));
+    if(!L.length){ if((T.tent = (T.tent||0)+1) < 30) setTimeout(escolherMontar, 1500); return; }
+    document.body.classList.add('tv32esc');
+    let el = $t('tv32esc'); if(!el){ el = document.createElement('div'); el.id = 'tv32esc'; document.body.appendChild(el); }
+    const grupos = []; L.forEach(g => { let k = grupos.find(x => x.n === g.nomeAba); if(!k) grupos.push(k = {n:g.nomeAba, l:[]}); k.l.push(g); });
+    const desenha = () => {
+      el.innerHTML = '<div class="t32e-top"><div><b>Escolha os gráficos deste BI para a TV 32″</b><small>Clique nos gráficos na ordem em que devem aparecer. Cada tela mostra 2 lado a lado; os largos (mês a mês, Pareto) ficam sozinhos. Sem nenhum marcado, a TV escolhe sozinha.</small></div>'
+        +'<div class="t32e-cnt">'+(ESC.length ? ESC.length+' escolhido'+(ESC.length>1?'s':'') : 'automático')+'</div><button data-t32e="limpar">Limpar</button></div>'
+        + grupos.map(gr => '<h3>'+escT(gr.n)+'</h3><div class="t32e-grid">'+gr.l.map(g => { const i = ESC.indexOf(g.key);
+            return '<div role="button" tabindex="0" class="t32e-card'+(i>=0?' on':'')+'" data-t32k="'+escT(g.key)+'"><span class="t32e-n">'+(i>=0?i+1:'')+'</span><span class="t32e-t">'+escT(g.titulo)+(g.largo?' <em>tela inteira</em>':'')+'</span><div class="t32e-prev"><div class="t32gi">'+g.html+'</div></div></div>'; }).join('')+'</div>').join('');
+    };
+    desenha();
+    el.onclick = e => {
+      const c = e.target.closest('[data-t32k]'), l = e.target.closest('[data-t32e="limpar"]');
+      if(l){ ESC = []; desenha(); }
+      if(c){ const k = c.dataset.t32k, i = ESC.indexOf(k); if(i >= 0) ESC.splice(i, 1); else ESC.push(k); desenha(); }
+    };
+  }
+  window.tv32Sel = {ler: () => ESC.slice()};
+  addEventListener('message', e => {
+    const d = e.data || {};
+    if(d.bi === 'tv32-sel-ler' && e.source) e.source.postMessage({bi:'tv32-sel', id:d.id, sel:ESC.slice()}, '*');
+  });
+
   /* ?modo=tv32 no endereço (o portal de BI usa isso) */
   let m = '';
   try{ m = new URLSearchParams(location.search).get('modo') || ''; }catch(e){}
   const iniciar = () => setTimeout(ligar, 2500);    // dá tempo de os dados chegarem
-  if(m === 'tv32') iniciar();
+  let esc0 = '';
+  try{ esc0 = new URLSearchParams(location.search).get('tv32escolher') || ''; }catch(e){}
+  if(esc0) setTimeout(escolherMontar, 2500);
+  else if(m === 'tv32') iniciar();
   try{ if(!m && window.google && google.script && google.script.url) google.script.url.getLocation(l => { if(l && l.parameter && l.parameter.modo === 'tv32') iniciar(); }); }catch(e){}
 })();
 
