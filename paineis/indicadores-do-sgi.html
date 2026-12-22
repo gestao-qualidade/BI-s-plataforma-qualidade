@@ -733,7 +733,7 @@ body.tv32 #tv32{display:block;position:fixed;left:0;top:0;width:1920px;height:10
 .t32pt{font-size:40px;font-weight:800;line-height:1.15;color:#0A1F6B;padding:24px 30px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .t32g{display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:0;padding:6px 18px 16px}
 .t32gi{width:560px;color:#12203A;flex:none}
-.t32gi svg{max-width:100%;height:auto}
+.t32gi svg{max-width:100%;height:auto;overflow:visible}
 .t32gi .bl{cursor:default}
 .t32gi .tw{overflow:visible;max-height:none}
 .t32gi .bl .bn,.t32gi .bl .bv{font-size:max(14px,1em)}
@@ -784,6 +784,12 @@ body.tv32esc #tv32esc{display:block;padding:0 22px 40px;background:#F3F6FC;min-h
 .t32e-t em{font-style:normal;font-weight:600;font-size:11px;color:#1747B8;background:#EEF3FF;border-radius:99px;padding:1px 7px;margin-left:4px}
 .t32e-prev{display:block;height:150px;overflow:hidden;pointer-events:none;border-radius:8px;background:#fff}
 .t32e-prev .t32gi{display:block;width:560px;zoom:.42}
+.t32e-prev .t32e-kpi{height:100%;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:10px 16px;color:#0A1F6B;background:#F5F8FD}
+.t32e-kpi b{font-size:46px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.t32e-kpi span{font-size:15px;font-weight:700;color:#0A1F6B;line-height:1.2}
+.t32k.n5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.t32mix .t32k.mini.n5 .t32kc{padding:14px 20px;gap:16px}.t32mix .t32k.mini.n5 .t32kv{font-size:72px}.t32mix .t32k.mini.n5 .t32kl{font-size:28px}
+.t32mix .t32k.mini.n4 .t32kv{font-size:80px}.t32mix .t32k.mini.n4 .t32kl{font-size:30px}
 .t32e-prev .t32ata{box-shadow:none;border:1px solid #DCE2EB;height:340px}
 /* cartões de indicador com velocímetro (SGI) */
 .t32ata{background:#fff;border-radius:28px;padding:24px 24px 20px;display:flex;flex-direction:column;min-width:0;min-height:0;color:#0A1F6B;box-shadow:0 24px 50px -28px rgba(0,0,0,.6)}
@@ -802,6 +808,17 @@ body.tv32esc #tv32esc{display:block;padding:0 22px 40px;background:#F3F6FC;min-h
 .t32e-md{display:flex;gap:4px;background:#EEF3FF;border-radius:10px;padding:3px}
 .t32e-md span{flex:1;text-align:center;font-size:12px;font-weight:700;color:#1747B8;border-radius:8px;padding:5px 4px;cursor:pointer}
 .t32e-md span.on{background:#2F6BFF;color:#fff}
+/* número de cada cor das barras empilhadas: na mesma linha, depois do total (a lista não fica mais alta) */
+.bl:has(>.t32seg),.rgr:has(>.t32seg){grid-template-columns:minmax(0,1.1fr) minmax(0,1.35fr) auto auto}
+.bl>.t32seg,.rgr>.t32seg{display:flex;flex-wrap:nowrap;gap:8px;font-size:11px;font-weight:700;line-height:1.2;color:#12203A;font-variant-numeric:tabular-nums;justify-self:start}
+.bl>.t32seg span,.rgr>.t32seg span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.bl>.t32seg i,.rgr>.t32seg i{display:inline-block;width:8px;height:8px;border-radius:2px;flex:none}
+body.tv .bl>.t32seg,body.tv .rgr>.t32seg{font-size:12.5px}
+body.tv .bl>.t32seg i,body.tv .rgr>.t32seg i{width:9px;height:9px}
+#tv32 .t32gi .bl>.t32seg,#tv32 .t32gi .rgr>.t32seg,#tv32esc .t32gi .bl>.t32seg{font-size:.9em;gap:10px}
+#tv32 .t32gi .bl>.t32seg i,#tv32 .t32gi .rgr>.t32seg i{width:.75em;height:.75em}
+.bl.t32abaixo,.rgr.t32abaixo{grid-template-columns:minmax(0,1.25fr) minmax(0,1.5fr) auto!important;row-gap:1px}
+.bl.t32abaixo>.t32seg,.rgr.t32abaixo>.t32seg{grid-column:2 / 4;flex-wrap:wrap;margin-top:-2px}
 
 </style>
 </head>
@@ -2812,7 +2829,7 @@ window.TV32_CFG={nome:"Indicadores do SGI",cor:"#FFC53D",abas:['ata'],
    ===================================================================== */
 (function(){
   const SEG = 20;                 // segundos por tela
-  const T = {on:false, i:0, slides:[], timer:null, ini:0, raf:null, uid:0};
+  const T = {on:false, i:0, slides:[], timer:null, ini:0, raf:null, uid:0, s:1};
   const $t = id => document.getElementById(id);
   const tx = (el, sel) => { const e = el.querySelector(sel); return e ? e.textContent.replace(/\s+/g,' ').trim() : ''; };
   const limpa = s => String(s||'').replace(/^\s*\d+\s*·\s*/,'').replace(/\s+/g,' ').trim();
@@ -2825,7 +2842,7 @@ window.TV32_CFG={nome:"Indicadores do SGI",cor:"#FFC53D",abas:['ata'],
   }
   function escala(){
     const el = $t('tv32'); if(!el || !T.on) return;
-    const s = Math.min(innerWidth/1920, innerHeight/1080);
+    const s = Math.min(innerWidth/1920, innerHeight/1080); T.s = s;
     el.style.transform = 'translate('+Math.max(0,(innerWidth-1920*s)/2)+'px,'+Math.max(0,(innerHeight-1080*s)/2)+'px) scale('+s+')';
   }
 
@@ -2841,6 +2858,42 @@ window.TV32_CFG={nome:"Indicadores do SGI",cor:"#FFC53D",abas:['ata'],
     if(N[ab]) return N[ab];
     const nav = document.querySelector('nav [data-v="'+ab+'"]'); return limpa(nav ? nav.textContent : ab);
   }
+  /* listas de barras empilhadas (.bl / .rgr): embaixo da barra, o número de cada cor.
+     orig = onde ler as cores e os números; dest = onde escrever (pode ser o próprio orig) */
+  function linhasDeStatus(orig, dest){
+    const O = [...orig.querySelectorAll('.bl, .rgr')], D = dest === orig ? O : [...dest.querySelectorAll('.bl, .rgr')];
+    const lidos = O.map(bo => [...bo.querySelectorAll('.bt i, .rgt i')].map(i => {
+        const m = /(\d[\d.,]*)\s*$/.exec((i.getAttribute('title')||'').split('\n').pop().split(':').pop());
+        const cs = getComputedStyle(i);
+        return m ? {v:m[1], bg:cs.backgroundColor, bi:cs.backgroundImage, bs:cs.backgroundSize} : null;
+      }).filter(x => x && +x.v.replace(/\./g,'').replace(',','.') > 0));
+    /* lista empilhada = alguma linha da mesma lista tem 2 ou mais cores; aí todas as linhas mostram os números (colunas alinhadas) */
+    const empilhada = new Set(); O.forEach((bo, k) => { if(lidos[k].length > 1) empilhada.add(bo.parentElement); });
+    O.forEach((bo, k) => {
+      const bc = D[k]; if(!bc || bc.querySelector(':scope > .t32seg') || !empilhada.has(bo.parentElement)) return;
+      const segs = lidos[k];
+      const lin = document.createElement('span'); lin.className = 't32seg';
+      lin.innerHTML = segs.map(g => '<span><i style="background-color:'+g.bg+';background-image:'+g.bi+';background-size:'+g.bs+'"></i>'+escT(g.v)+'</span>').join('');
+      bc.appendChild(lin);
+    });
+  }
+  /* linhas da mesma lista com as colunas do mesmo tamanho (total e números por cor), para as barras ficarem alinhadas */
+  function alinharListas(root){
+    const G = new Map();
+    root.querySelectorAll('.bl, .rgr').forEach(b => { const sg = b.querySelector(':scope > .t32seg'); if(!sg) return; const p = b.parentElement; if(!G.has(p)) G.set(p, []); G.get(p).push(b); });
+    G.forEach(L => {
+      L.forEach(b => { b.style.gridTemplateColumns = ''; b.classList.remove('t32abaixo'); const sg = b.querySelector(':scope > .t32seg'); if(sg) sg.style.width = ''; });
+      let wv = 0, ws = 0;
+      L.forEach(b => { const v = b.querySelector('.bv, .rgv'), sg = b.querySelector(':scope > .t32seg');
+        if(v) wv = Math.max(wv, v.scrollWidth); if(sg) ws = Math.max(ws, sg.scrollWidth); });
+      if(!ws) return;
+      /* muitos números (muitas cores): vão para a linha de baixo, para não cortar os nomes */
+      const nMax = Math.max(...L.map(b => b.querySelectorAll(':scope > .t32seg > span').length));
+      const larg = L[0].clientWidth || 1, embaixo = ws > larg * .3 || (!!root.closest('#tv32') && nMax >= 3);
+      L.forEach(b => { b.classList.toggle('t32abaixo', embaixo);
+        b.style.gridTemplateColumns = embaixo ? '' : 'minmax(0,1.1fr) minmax(0,1.35fr) '+Math.ceil(wv+2)+'px '+Math.ceil(ws+2)+'px'; });
+    });
+  }
   /* um card do BI vira um gráfico para a TV (sem botões, dicas e com ids próprios) */
   function graficoDoCard(cd, ab){
     if(cd.querySelector('.kpi')) return null;
@@ -2851,6 +2904,8 @@ window.TV32_CFG={nome:"Indicadores do SGI",cor:"#FFC53D",abas:['ata'],
     cl.querySelectorAll('button.btn, .shotb, [data-a="csv"], [data-a="rgcsv"], [data-a="lmcsv"], .pg, .pager, input, select, .seg').forEach(b => b.remove());
     cl.querySelectorAll('p, div, span, small').forEach(e => { if(!e.children.length && /^\s*(clique|toque|passe o mouse)/i.test(e.textContent)) e.remove(); });
     [...cl.querySelectorAll('svg text')].forEach(t => { if(/^\s*clique/i.test(t.textContent)) t.remove(); });
+    /* barras empilhadas (status em cores): número de cada cor embaixo da barra */
+    linhasDeStatus(cd, cl);
     const bls = [...cl.querySelectorAll('.bl')];
     if(bls.length > 8){
       bls.slice(8).forEach(b => b.remove());
@@ -2868,6 +2923,15 @@ window.TV32_CFG={nome:"Indicadores do SGI",cor:"#FFC53D",abas:['ata'],
     cl.querySelectorAll('svg').forEach(sv => { const vb = sv.viewBox && sv.viewBox.baseVal; if(vb && vb.height && vb.width / vb.height > 2.2) largo = true; });
     return {key: ab+'|'+titulo, aba: ab, nomeAba: nomeDaAba(ab), titulo, html: cl.innerHTML, largo};
   }
+  function kpiDoCard(k, ab){
+    const kv = k.querySelector('.kv'), kl = k.querySelector('.kl'), ks = k.querySelector('.ks');
+    if(!kv || !kl) return null;
+    const l = kl.textContent.replace(/\s+/g,' ').trim(); if(!l) return null;
+    let c = null;
+    try{ const cs = getComputedStyle(kv), fill = cs.webkitTextFillColor || '', col = cs.color, m = (/transparent|rgba\(0, 0, 0, 0\)/.test(fill) ? '' : col).match(/[\d.]+/g);
+      if(m && (m[3] == null || +m[3] > .9) && (0.299*m[0] + 0.587*m[1] + 0.114*m[2]) < 150) c = col; }catch(e){}
+    return {key: ab+'|kpi|'+l, kpi:true, aba: ab, nomeAba: nomeDaAba(ab), titulo: l, v: kv.textContent.replace(/\s+/g,' ').trim(), l, s: ks ? ks.textContent.replace(/\s+/g,' ').trim() : '', c};
+  }
   /* todos os gráficos das abas pedidas (respeita os filtros que estiverem aplicados no BI) */
   function graficos(abas){
     const cfg = window.TV32_CFG || {};
@@ -2877,47 +2941,127 @@ window.TV32_CFG={nome:"Indicadores do SGI",cor:"#FFC53D",abas:['ata'],
       try{ if(S0) S0.tab = ab; (typeof render==='function') && render(); }catch(e){ return; }
       const main = $t('main'); if(!main) return;
       main.querySelectorAll('.card').forEach(cd => { const g = graficoDoCard(cd, ab); if(g && !vistos.has(g.key)){ vistos.add(g.key); out.push(g); } });
+      /* cartões de números (KPIs): também podem ir para a TV, numa faixa em cima de uma tela ou numa tela só deles */
+      main.querySelectorAll('.kpi').forEach(k => { const g = kpiDoCard(k, ab); if(g && !vistos.has(g.key)){ vistos.add(g.key); out.push(g); } });
     });
     try{ if(S0) S0.tab = tab0; (typeof render==='function') && render(); }catch(e){}
     return out;
   }
   /* gráficos escolhidos no portal (Modo Apresentação > Escolher gráficos).
      Cada item: '1:aba|título' = sozinho na tela, '2:aba|título' = lado a lado, sem prefixo = automático */
-  const selItem = x => { const m = /^([12]):(.*)$/.exec(String(x)); return m ? {key:m[2], modo:m[1] === '1' ? 'so' : 'par'} : {key:String(x), modo:''}; };
+  const selItem = x => { const m = /^([123]):(.*)$/.exec(String(x)); return m ? {key:m[2], modo:m[1] === '1' ? 'so' : m[1] === '3' ? 'faixa' : 'par'} : {key:String(x), modo:''}; };
   let SEL = null;
   try{ const t = new URLSearchParams(location.search).get('tv32graf'); if(t) SEL = JSON.parse(t); }catch(e){}
   /* monta as telas: 2 gráficos lado a lado; gráfico largo (mês a mês, Pareto) sozinho */
   function telas(gs, max){
-    const out = []; let par = [];
-    const fecha = () => { if(par.length){ out.push({tipo:'g2', titulo: par.length === 1 ? par[0].nomeAba : (par[0].nomeAba === par[1].nomeAba ? par[0].nomeAba : par[0].nomeAba+' · '+par[1].nomeAba), itens:par}); par = []; } };
+    const out = []; let par = [], faixa = [], kso = [];
+    /* KPIs em faixa entram em cima da próxima tela de gráfico */
+    const poe = sl => { if(faixa.length && sl.tipo === 'g2'){ sl = {tipo:'mix', titulo:sl.titulo, kpis:faixa, itens:sl.itens}; faixa = []; } out.push(sl); };
+    const fechaK = () => { if(kso.length){ out.push({tipo:'kpi', titulo:kso[0].nomeAba, itens:kso}); kso = []; } };
+    const fecha = () => { if(par.length){ poe({tipo:'g2', titulo: par.length === 1 ? par[0].nomeAba : (par[0].nomeAba === par[1].nomeAba ? par[0].nomeAba : par[0].nomeAba+' · '+par[1].nomeAba), itens:par}); par = []; } };
     /* fecha o grupo aberto (respeita a ordem escolhida) */
     const fechaTudo = () => { if(!par.length) return; if(par[0].tile) out.push({tipo:'tiles', um:par.length === 1, titulo:par[0].nomeAba, itens:par}); else fecha(); par = []; };
     gs.forEach(g => {
+      if(g.kpi){
+        fechaTudo();
+        if(g.modo === 'so'){ kso.push(g); if(kso.length === 4) fechaK(); }
+        else { fechaK(); if(faixa.length === 5){ out.push({tipo:'kpi', titulo:faixa[0].nomeAba, itens:faixa}); faixa = []; } faixa.push(g); }
+        return;
+      }
+      fechaK();
       const so = g.modo ? g.modo === 'so' : (g.largo && !g.tile);
-      if(so){ fechaTudo(); out.push(g.tile ? {tipo:'tiles', um:true, titulo:g.nomeAba, itens:[g]} : {tipo:'g2', titulo:g.nomeAba, itens:[g]}); return; }
+      if(so){ fechaTudo(); if(g.tile) out.push({tipo:'tiles', um:true, titulo:g.nomeAba, itens:[g]}); else poe({tipo:'g2', titulo:g.nomeAba, itens:[g]}); return; }
       if(par.length && !!par[0].tile !== !!g.tile) fechaTudo();     /* velocímetros não se misturam com gráficos */
       par.push(g);
       if(g.tile ? par.length === 4 : par.length === 2) fechaTudo();
     });
-    fechaTudo();
+    fechaTudo(); fechaK();
+    if(faixa.length) out.push({tipo:'kpi', titulo:faixa[0].nomeAba, itens:faixa});
     return out.slice(0, max);
   }
   function coletar(){
     const cfg = window.TV32_CFG || {};
-    if(SEL && SEL.length){
+    const ESCOLHA = (SEL && SEL.length) ? SEL : (Array.isArray(cfg.padrao) && cfg.padrao.length ? cfg.padrao : null);
+    if(ESCOLHA){
       /* escolha feita no portal: só os gráficos marcados, na ordem escolhida */
       /* ordem escolhida; cada gráfico fica sozinho ou lado a lado conforme marcado na escolha
          (lado a lado: 2 gráficos seguidos dividem a tela; velocímetros, até 4) */
-      const its = SEL.map(selItem);
+      const its = ESCOLHA.map(selItem);
       const abas = [...new Set(its.map(x => x.key.split('|')[0]))];
       const todos = graficos(abas), por = new Map(todos.map(g => [g.key, g]));
-      return telas(its.map(x => { const g = por.get(x.key); return g ? Object.assign({}, g, {modo:x.modo || 'so'}) : null; }).filter(Boolean), 15);
+      return telas(its.map(x => { const g = por.get(x.key); return g ? Object.assign({}, g, {modo:x.modo || (g.kpi ? 'faixa' : 'so')}) : null; }).filter(Boolean), 15);
     }
     /* automático: gráficos da visão geral e da aba de destaque (sem os cartões de números) */
     const abas = (cfg.abas || []).slice(0, 1).concat(cfg.extras || []);
-    const todos = graficos(abas.length ? abas : abasDoBI().slice(0, 1).map(x => x.v));
+    const todos = graficos(abas.length ? abas : abasDoBI().slice(0, 1).map(x => x.v)).filter(g => !g.kpi);
     return telas(todos, 5);
   }
+  /* número de cada parte nas colunas/barras empilhadas de um SVG (vale para o painel normal, o Modo TV e o TV 32″).
+     Dentro da parte quando couber; parte baixa demais: ao lado da coluna, na cor dela, sem encostar em outro número. */
+  /* quantos px (na tela de 1920×1080, ou na página normal) vale 1 unidade do desenho do SVG */
+  function escSVG(sv){
+    const vb = sv.viewBox && sv.viewBox.baseVal, r = sv.getBoundingClientRect();
+    const palco = sv.closest('#tv32') ? (T.s || 1) : 1;
+    return vb && vb.width ? r.width / vb.width / palco : 1;
+  }
+  /* Colunas empilhadas viram colunas LADO A LADO (uma por cor, mesma escala), cada uma com o seu número em cima.
+     Assim todo número tem lugar fixo, do mesmo tamanho, sem encostar em nada. O total que ficava em cima da pilha sai
+     (os números de cada cor já estão à vista). Barras empilhadas na horizontal: número dentro, quando couber. */
+  function rotularSVG(sv, op){
+    if(!sv.getBoundingClientRect().width) return;
+    const esc = escSVG(sv), NS = 'http://www.w3.org/2000/svg';
+    const visivel = r => { const c = getComputedStyle(r); return c.fill !== 'none' && !/transparent|rgba\(0, 0, 0, 0\)/.test(c.fill) && +c.fillOpacity > 0 && +c.opacity > 0; };
+    const R = [...sv.querySelectorAll('rect, path')].filter(r => !r.hasAttribute('data-rot') && r.querySelector(':scope > title') && visivel(r)
+        && (!r.hasAttribute('transform') || r.hasAttribute('data-t32g'))).map(r => {
+      const m = /(\d[\d.,]*)\s*(?:[a-zA-ZÀ-ú%]*)?\s*$/.exec(r.querySelector(':scope > title').textContent.trim().split(':').pop());
+      const b = r.getBBox(); return m ? {r, v:m[1], b} : null; }).filter(o => o && o.b.width > 0 && o.b.height > 0);
+    const grupo = key => { const M = new Map(); R.forEach(o => { const k = key(o); if(!M.has(k)) M.set(k, []); M.get(k).push(o); }); return [...M.values()]; };
+    const encadeia = (g, ini, tam) => { if(g.length < 2) return false; const L = g.slice().sort((a,b) => a.b[ini] - b.b[ini]);
+      for(let i = 1; i < L.length; i++){ const d = L[i].b[ini] - (L[i-1].b[ini] + L[i-1].b[tam]); if(Math.abs(d) > 1.5) return false; } return true; };
+    const pilhaV = grupo(o => Math.round(o.b.x)+'|'+Math.round(o.b.width)).filter(g => encadeia(g, 'y', 'height'));
+    const pilhaH = grupo(o => Math.round(o.b.y)+'|'+Math.round(o.b.height)).filter(g => encadeia(g, 'x', 'width'));
+    const txt = (x, y, fs, cor, v, anc) => { const t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', x.toFixed(2)); t.setAttribute('y', y.toFixed(2)); t.setAttribute('text-anchor', anc || 'middle');
+      t.setAttribute('font-size', fs.toFixed(2)); t.setAttribute('font-weight', '700'); t.setAttribute('fill', cor);
+      t.setAttribute('pointer-events', 'none'); t.setAttribute('data-t32seg', '1'); t.textContent = v; return t; };
+    if(pilhaV.length){
+      /* tamanho único dos números neste gráfico: o que couber na coluna mais estreita */
+      let fs = op.alvo / esc;
+      pilhaV.forEach(g => { const sw = g[0].b.width / g.length * .9, dig = Math.max(...g.map(o => String(o.v).length));
+        fs = Math.min(fs, sw / (dig * .6)); });
+      fs = Math.max(fs, op.min * .8 / esc);
+      const topos = [];
+      /* as colunas lado a lado são mais baixas que a pilha: aumenta a escala para usar a altura do gráfico,
+         só quando o gráfico não tem números no eixo (que deixariam de bater) */
+      const x0min = Math.min(...pilhaV.map(g => g[0].b.x));
+      const temEixo = [...sv.querySelectorAll('text')].some(t => /^\s*\d[\d.,]*\s*%?\s*$/.test(t.textContent) && t.getBBox().x + t.getBBox().width <= x0min + 1);
+      const altoPilha = Math.max(...pilhaV.map(g => g.reduce((a, o) => a + o.b.height, 0)));
+      const altoParte = Math.max(...pilhaV.flatMap(g => g.map(o => o.b.height)));
+      const k = temEixo ? 1 : Math.max(1, altoPilha / altoParte * .92);
+      pilhaV.forEach(g => {
+        const L = g.slice().sort((a,b) => (b.b.y + b.b.height) - (a.b.y + a.b.height));   /* de baixo para cima = ordem das cores */
+        const base = Math.max(...L.map(o => o.b.y + o.b.height)), topo = Math.min(...L.map(o => o.b.y));
+        const x0 = L[0].b.x, w = L[0].b.width, n = L.length, folga = w * .06, sw = (w - folga * (n-1)) / n;
+        topos.push({x0, w, topo});
+        L.forEach((o, i) => {
+          const nx = x0 + i * (sw + folga), sx = sw / o.b.width, h = o.b.height * k, ny = base - h;
+          o.r.setAttribute('transform', 'matrix('+sx.toFixed(4)+',0,0,'+k.toFixed(4)+','+(nx - sx * o.b.x).toFixed(2)+','+(ny - k * o.b.y).toFixed(2)+')');
+          o.r.setAttribute('data-t32g', '1');
+          o.r.after(txt(nx + sw / 2, ny - 3 / esc, fs, '#12203A', o.v));
+        });
+      });
+      /* o total que ficava em cima da pilha sai (agora cada cor mostra o seu número) */
+      [...sv.querySelectorAll('text')].forEach(t => { if(t.hasAttribute('data-t32seg')) return; const b = t.getBBox(), cx = b.x + b.width/2;
+        if(topos.some(c => cx > c.x0 - 1 && cx < c.x0 + c.w + 1 && b.y + b.height <= c.topo + 2 && b.y + b.height >= c.topo - b.height * 2.2)) t.setAttribute('display', 'none'); });
+    }
+    pilhaH.forEach(g => g.forEach(o => {
+      const fs = Math.min(op.alvo / esc, o.b.height * .8), larg = String(o.v).length * fs * .62;
+      if(fs * esc < op.min || larg > o.b.width - 2) return;
+      const c = (getComputedStyle(o.r).fill || '').match(/[\d.]+/g), claro = c && (0.299*c[0] + 0.587*c[1] + 0.114*c[2]) > 170;
+      o.r.after(txt(o.b.x + o.b.width/2, o.b.y + o.b.height/2 + fs*.36, fs, claro ? '#12203A' : '#fff', o.v));
+    }));
+  }
+
   /* ---------- desenho de cada tela ---------- */
   function relogio(){
     const a = new Date(), p = n => String(n).padStart(2,'0');
@@ -2963,6 +3107,7 @@ window.TV32_CFG={nome:"Indicadores do SGI",cor:"#FFC53D",abas:['ata'],
     /* gráficos: cada painel amplia até ocupar o seu espaço, sem exagero */
     el.querySelectorAll('.t32g').forEach(box => {
       const gi = box.querySelector('.t32gi'); if(!gi) return;
+      alinharListas(gi);
       const W = box.clientWidth - 16, H = box.clientHeight - 8, MAX = box.closest('.n1') ? 3.2 : 2.4;
       /* gráfico SVG que acompanha a largura: vale o tamanho final na tela; lista de barras: vale o zoom */
       const fluido = !!gi.querySelector('svg[width="100%"], svg:not([width])');
@@ -2973,22 +3118,58 @@ window.TV32_CFG={nome:"Indicadores do SGI",cor:"#FFC53D",abas:['ata'],
         if(nota > melhor.nota * 1.03) melhor = {nota, z, w:bw};
       });
       gi.style.width = melhor.w+'px'; gi.style.zoom = Math.max(1, melhor.z);
-      /* textos dentro dos gráficos SVG: tamanho de leitura (até 2× o original) */
+      /* legendas e notas (fora do SVG): mesmo tamanho de leitura em todas as telas (~24 px na tela) */
+      { const z = parseFloat(gi.style.zoom) || 1;
+        gi.querySelectorAll('.leg, .t32mais, .ks3, p').forEach(e => { if(e.closest('svg')) return;
+          const fs = parseFloat(getComputedStyle(e).fontSize) || 13, alvo = e.classList.contains('t32mais') ? 18 : 24;
+          if(fs * z > alvo + 2 || fs * z < alvo - 6) e.style.fontSize = (alvo / z).toFixed(2) + 'px'; }); }
+      /* colunas e barras empilhadas em SVG: número de cada parte (tamanhos da TV) */
+      gi.querySelectorAll('[data-t32seg]').forEach(t => t.remove());
+      gi.querySelectorAll('svg').forEach(sv => rotularSVG(sv, {alvo:22, min:17, lado:20}));
+      /* textos dentro dos gráficos SVG.
+         Regra: nada pode encostar. Todos os textos do gráfico crescem juntos, no mesmo fator
+         (as etiquetas com fundo crescem junto com o texto), e o fator só sobe enquanto nenhum
+         texto passa a encostar em outro. Gráfico que já está grande na tela não é mexido. */
       gi.querySelectorAll('svg').forEach(sv => {
-        const vb = sv.viewBox && sv.viewBox.baseVal, r = sv.getBoundingClientRect();
-        const esc = vb && vb.width ? r.width / vb.width : 1;
-        sv.querySelectorAll('text').forEach(t => {
-          const fs = parseFloat(getComputedStyle(t).fontSize) || 11, real = fs * esc;
-          const girado = /rotate/.test((t.getAttribute('transform')||'') + (t.parentNode.getAttribute && t.parentNode.getAttribute('transform')||''));
-          if(real < 26) t.style.fontSize = Math.min(fs * (girado ? 1.4 : 2), 26 / esc) + 'px';
+        const esc = escSVG(sv);
+        const txt = [...sv.querySelectorAll('text')].filter(t => t.textContent.trim() && !t.hasAttribute('data-t32seg') && t.getAttribute('display') !== 'none' &&
+          !/rotate/.test((t.getAttribute('transform')||'') + ((t.parentNode.getAttribute && t.parentNode.getAttribute('transform'))||'')));
+        if(!txt.length) return;
+        const fsMed = txt.map(t => parseFloat(getComputedStyle(t).fontSize) || 11).sort((a,b) => a-b)[txt.length >> 1];
+        const fMax = Math.min(1.8, 22 / (fsMed * esc));     /* alvo: texto típico com ~22 px na tela */
+        if(fMax <= 1.05) return;
+        /* etiqueta com fundo: retângulo logo antes do texto, com o centro no mesmo lugar */
+        const pares = txt.map(t => {
+          const anc = t.getAttribute('text-anchor') || getComputedStyle(t).textAnchor || 'start';
+          const p = t.previousElementSibling;
+          let fundo = null;
+          if(p && p.tagName.toLowerCase() === 'rect' && +(p.getAttribute('rx')||0) > 0 && !p.querySelector('title') && !p.hasAttribute('data-rot')){
+            const tb = t.getBBox(), pb = p.getBBox();
+            if(Math.abs((tb.x + tb.width/2) - (pb.x + pb.width/2)) < 3 && Math.abs((tb.y + tb.height/2) - (pb.y + pb.height/2)) < 6) fundo = p;
+          }
+          return {t, fundo, ori: anc === 'middle' ? 'center' : anc === 'end' ? 'right center' : 'left center'};
         });
-        /* rótulos ampliados que encostam uns nos outros voltam ao tamanho original */
-        const linhas = new Map();
-        sv.querySelectorAll('text').forEach(t => { if(!t.style.fontSize) return; const r = t.getBoundingClientRect(); const k = Math.round(r.top / 6); if(!linhas.has(k)) linhas.set(k, []); linhas.get(k).push({t, r}); });
-        linhas.forEach(L => {
-          L.sort((a,b) => a.r.left - b.r.left);
-          for(let i = 1; i < L.length; i++) if(L[i].r.left < L[i-1].r.right + 2){ L.forEach(o => o.t.style.fontSize = ''); break; }
+        const aplica = f => pares.forEach(o => {
+          const tf = f === 1 ? '' : 'scale('+f.toFixed(3)+')';
+          o.t.style.transformBox = 'fill-box'; o.t.style.transformOrigin = o.fundo ? 'center' : o.ori; o.t.style.transform = tf;
+          if(o.fundo){ o.fundo.style.transformBox = 'fill-box'; o.fundo.style.transformOrigin = 'center'; o.fundo.style.transform = tf; }
         });
+        /* quantos pares de textos (ou etiquetas) se encostam */
+        const batidas = () => {
+          const R = pares.map(o => { const a = o.t.getBoundingClientRect(), b = o.fundo ? o.fundo.getBoundingClientRect() : a;
+            return {l:Math.min(a.left,b.left), r:Math.max(a.right,b.right), t:Math.min(a.top,b.top), b:Math.max(a.bottom,b.bottom)}; });
+          let n = 0;
+          for(let i = 0; i < R.length; i++) for(let j = i+1; j < R.length; j++){
+            const A = R[i], B = R[j];
+            if(A.l < B.r - 1 && B.l < A.r - 1 && A.t < B.b - 1 && B.t < A.b - 1) n++;
+          }
+          return n;
+        };
+        aplica(1); const base = batidas();
+        let lo = 1, hi = fMax;
+        aplica(hi); if(batidas() <= base){ return; }
+        for(let k = 0; k < 7; k++){ const m = (lo + hi) / 2; aplica(m); if(batidas() <= base) lo = m; else hi = m; }
+        aplica(lo);
       });
     });
   }
@@ -3063,24 +3244,27 @@ window.TV32_CFG={nome:"Indicadores do SGI",cor:"#FFC53D",abas:['ata'],
     T.escT = setTimeout(conferir, 3000);
     document.body.classList.add('tv32esc');
     let el = $t('tv32esc'); if(!el){ el = document.createElement('div'); el.id = 'tv32esc'; document.body.appendChild(el); }
-    const grupos = []; L.forEach(g => { let k = grupos.find(x => x.n === g.nomeAba); if(!k) grupos.push(k = {n:g.nomeAba, l:[]}); k.l.push(g); });
+    const grupos = []; L.forEach(g => { const n = g.nomeAba + (g.kpi ? ' · números (KPIs)' : ''); let k = grupos.find(x => x.n === n); if(!k) grupos.push(k = {n, l:[]}); k.l.push(g); });
     const pos = k => ESC.findIndex(x => selItem(x).key === k);
     const modoDe = i => selItem(ESC[i]).modo || 'so';
+    const kpiPrev = g => '<div class="t32e-kpi"'+(g.c?' style="color:'+g.c+'"':'')+'><b>'+escT(g.v)+'</b><span>'+escT(g.l)+'</span></div>';
     const desenha = () => {
-      el.innerHTML = '<div class="t32e-top"><div><b>Escolha os gráficos deste BI para a TV 32″</b><small>Clique nos gráficos na ordem em que devem aparecer. Em cada marcado, escolha <strong>Sozinho na tela</strong> ou <strong>Lado a lado</strong> (dois seguidos marcados como lado a lado dividem a mesma tela). Sem nenhum marcado, a TV escolhe sozinha (2 gráficos por tela).</small></div>'
+      el.innerHTML = '<div class="t32e-top"><div><b>Escolha os gráficos e os números (KPIs) deste BI para a TV 32″</b><small>Clique na ordem em que devem aparecer. Gráfico: <strong>Sozinho na tela</strong> ou <strong>Lado a lado</strong> (dois seguidos lado a lado dividem a tela). Número (KPI): <strong>Em cima da próxima tela</strong> (faixa no topo do gráfico seguinte, até 5) ou <strong>Tela só de números</strong> (até 4 por tela). Sem nada marcado, a TV usa a seleção padrão do BI.</small></div>'
         +'<div class="t32e-cnt">'+(ESC.length ? ESC.length+' escolhido'+(ESC.length>1?'s':'') : 'automático')+'</div><button data-t32e="limpar">Limpar</button></div>'
         + grupos.map(gr => '<h3>'+escT(gr.n)+'</h3><div class="t32e-grid">'+gr.l.map(g => { const i = pos(g.key), md = i >= 0 ? modoDe(i) : '';
             return '<div role="button" tabindex="0" class="t32e-card'+(i>=0?' on':'')+'" data-t32k="'+escT(g.key)+'"><span class="t32e-n">'+(i>=0?i+1:'')+'</span><span class="t32e-t">'+escT(g.titulo)+'</span>'
-              +(i >= 0 ? '<span class="t32e-md"><span data-t32m="so" class="'+(md==='so'?'on':'')+'">Sozinho na tela</span><span data-t32m="par" class="'+(md==='par'?'on':'')+'">'+(g.tile?'Junto (até 4)':'Lado a lado')+'</span></span>' : '')
-              +'<div class="t32e-prev"><div class="t32gi">'+g.html+'</div></div></div>'; }).join('')+'</div>').join('');
+              +(i >= 0 ? (g.kpi
+                  ? '<span class="t32e-md"><span data-t32m="faixa" class="'+(md==='faixa'?'on':'')+'">Em cima da próxima tela</span><span data-t32m="so" class="'+(md==='so'?'on':'')+'">Tela só de números</span></span>'
+                  : '<span class="t32e-md"><span data-t32m="so" class="'+(md==='so'?'on':'')+'">Sozinho na tela</span><span data-t32m="par" class="'+(md==='par'?'on':'')+'">'+(g.tile?'Junto (até 4)':'Lado a lado')+'</span></span>') : '')
+              +'<div class="t32e-prev">'+(g.kpi ? kpiPrev(g) : '<div class="t32gi">'+g.html+'</div>')+'</div></div>'; }).join('')+'</div>').join('');
     };
     desenha();
     el.onclick = e => {
       const c = e.target.closest('[data-t32k]'), l = e.target.closest('[data-t32e="limpar"]');
       if(l){ ESC = []; desenha(); }
       const mb = e.target.closest('[data-t32m]');
-      if(mb && c){ const k = c.dataset.t32k, i = pos(k); if(i >= 0){ ESC[i] = (mb.dataset.t32m === 'so' ? '1:' : '2:') + k; desenha(); } return; }
-      if(c){ const k = c.dataset.t32k, i = pos(k); if(i >= 0) ESC.splice(i, 1); else ESC.push('1:' + k); desenha(); }
+      if(mb && c){ const k = c.dataset.t32k, i = pos(k); if(i >= 0){ ESC[i] = ({so:'1:', par:'2:', faixa:'3:'}[mb.dataset.t32m] || '1:') + k; desenha(); } return; }
+      if(c){ const k = c.dataset.t32k, i = pos(k); if(i >= 0) ESC.splice(i, 1); else ESC.push((/\|kpi\|/.test(k) ? '3:' : '1:') + k); desenha(); }
     };
   }
   window.tv32Sel = {ler: () => ESC.slice()};
@@ -3088,6 +3272,36 @@ window.TV32_CFG={nome:"Indicadores do SGI",cor:"#FFC53D",abas:['ata'],
     const d = e.data || {};
     if(d.bi === 'tv32-sel-ler' && e.source) e.source.postMessage({bi:'tv32-sel', id:d.id, sel:ESC.slice()}, '*');
   });
+
+  /* ---------- painel normal e Modo TV 1920×1080: números de cada status também ----------
+     Toda vez que o BI redesenha a tela, coloca o número de cada cor nas barras empilhadas. */
+  let decorando = false, decT = null;
+  function decorar(){
+    if(T.on || document.body.classList.contains('tv32esc')) return;
+    decorando = true;
+    try{
+      ['main', 'tv'].forEach(id => { const r = $t(id); if(!r || getComputedStyle(r).display === 'none') return;
+        linhasDeStatus(r, r); alinharListas(r);
+        const tvG = id === 'tv' || document.body.classList.contains('tv');
+        r.querySelectorAll('svg').forEach(sv => { if(sv.closest('#tv32')) return;
+          sv.querySelectorAll('[data-t32seg]').forEach(t => t.remove());
+          rotularSVG(sv, tvG ? {alvo:15, min:11, lado:13} : {alvo:11.5, min:9, lado:10.5}); });
+      });
+    }catch(e){ console.warn('TV32 decorar', e); }
+    setTimeout(() => { decorando = false; }, 0);
+  }
+  window.TV32.decorar = decorar;
+  const nosso = n => n.nodeType === 1 && (n.classList.contains('t32seg') || n.hasAttribute('data-t32seg'));
+  const obs = new MutationObserver(ms => { if(T.on) return;
+    /* ignora o que este módulo mesmo acrescentou ou tirou, e as telas da TV 32″ */
+    ms = ms.filter(m => !(m.target.closest && m.target.closest('#tv32, #tv32esc, .t32seg')) &&
+      !([...m.addedNodes, ...m.removedNodes].length && [...m.addedNodes, ...m.removedNodes].every(nosso)));
+    if(!ms.length) return;
+    if(decT) return; decT = setTimeout(() => { decT = null; decorar(); }, 80); });   /* no máximo uma vez a cada 80 ms */
+  /* observa a página toda (alguns BIs trocam o próprio #main ao redesenhar) */
+  const observar = () => obs.observe(document.body, {childList:true, subtree:true});
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { observar(); decorar(); }); else { observar(); setTimeout(decorar, 100); }
+  addEventListener('resize', () => { clearTimeout(decT); decT = setTimeout(() => { decT = null; decorar(); }, 150); });
 
   /* ?modo=tv32 no endereço (o portal de BI usa isso) */
   let m = '';
