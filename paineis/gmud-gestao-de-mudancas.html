@@ -289,7 +289,7 @@ body.tv .bl>.t32seg i,body.tv .rgr>.t32seg i{width:9px;height:9px}
 /* ===== CONFIGURAÇÃO ===== */
 const CONFIG={
   EX_COLABORADORES:[], /* nomes (como no Qualiex) de quem saiu da empresa; planos abertos deles aparecem com o selo "Redirecionar". Ex.: ['SERGIO LUIZ DA SILVA'] */
-  TIPOS_OCORRENCIA:['gmud','oportunidade de melhoria'], /* considera SOMENTE o campo "Tipo da ocorrência": GMUD e Oportunidade de Melhoria */
+  CATEGORIAS:['gmud','oportunidade de melhoria'], /* considera SOMENTE a coluna "Categoria" da ocorrência: GMUD e Oportunidade de Melhoria */
   API_URL:"https://script.google.com/macros/s/AKfycbwhzxHe0KUllkw0suKMql9mBWA-cyDW9OcSJpJ_Ui8TmvS1MJQtnJsXtTVjzG5wMX3C/exec",API_TOKEN:"" /* só se hospedar fora do Apps Script; dentro dele, deixe vazio */
 };
 const DIA=864e5,HOJE=(()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime()})();
@@ -307,6 +307,8 @@ const lab=k=>['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov',
 const lk=(u,t)=>u?'<a href="'+esc(u)+'" target="_blank" rel="noopener" title="Abrir no Qualiex">'+esc(t)+'</a>':esc(t);
 const pk=r=>r.cod+'|'+r.ocod+'|'+r.nome;
 function pd(v){if(v==null||v==='')return null;let m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return new Date(+m[1],m[2]-1,+m[3]).getTime();m=String(v).match(/^(\d{2})\/(\d{2})\/(\d{4})/);return m?new Date(+m[3],m[2]-1,+m[1]).getTime():null}
+/* só as categorias GMUD e Oportunidade de Melhoria (coluna Categoria do Qualiex) */
+function catOk(c){const n=norm(c).trim();return CONFIG.CATEGORIAS.some(x=>n===x||n.indexOf(x)>=0)}
 const nm=v=>typeof v==='number'?v:(parseFloat(String(v||'').replace(/[R$\s.]/g,'').replace(',','.'))||0);
 function sit(r){const s=norm(r.st);if(s.startsWith('cancel'))return'canc';if(s.startsWith('suspens'))return'susp';
  if(s.startsWith('conclu'))return(r.real&&r.fim&&r.real>r.fim)?'concatr':'conc';
@@ -314,7 +316,7 @@ function sit(r){const s=norm(r.st);if(s.startsWith('cancel'))return'canc';if(s.s
 function P(o){const r={cod:o.code||'',nome:o.name||'',pai:o.parent_name||'',resp:o.task_responsible_name||'—',ver:o.checker_name||'',local:o.place_name||o.place_of_occurrence||'—',olocal:o.place_of_occurrence||o.place_name||'',tipo:o.type_id||'—',ini:pd(o.start_date),fim:pd(o.end_date),real:pd(o.real_end_date),
  prog:Math.min(100,(parseFloat(String(o.percent_progress).replace(',','.'))||0)*PESC),progRaw:o.percent_progress,est:nm(o.estimated_cost),rep:nm(o.total_reported_cost),st:ST1[o.id_status]||o.id_status||'',ocod:o.occurrence_code||'',otit:o.occurrence_title||'',ost:ST2[o.occurrence_id_status]||o.occurrence_id_status||'',
  link:o.occurrence_link||'',otipo:o.type_name_of_occurrence||'—',cat:o.category_name||'—',desc:o.description||'',just:o.justification||'',rdesc:o.last_report_progress_description||'',rdata:pd(o.last_report_progress_date),oresp:o.occurrence_responsible_name||'—'};
- r.s=sit(r);if(r.s==='conc'||r.s==='concatr')r.prog=100;r.ex=(r.s==='atrasado'||r.s==='v7'||r.s==='noprazo')&&CONFIG.EX_COLABORADORES.some(n=>norm(n)===norm(r.resp));r.dias=r.fim==null?null:Math.round((r.fim-HOJE)/DIA);r.g=CONFIG.TIPOS_OCORRENCIA.indexOf(norm(r.otipo).trim())>=0;
+ r.s=sit(r);if(r.s==='conc'||r.s==='concatr')r.prog=100;r.ex=(r.s==='atrasado'||r.s==='v7'||r.s==='noprazo')&&CONFIG.EX_COLABORADORES.some(n=>norm(n)===norm(r.resp));r.dias=r.fim==null?null:Math.round((r.fim-HOJE)/DIA);r.g=catOk(r.cat);
  r.busca=norm([r.cod,r.nome,r.resp,r.local,r.ocod,r.otit,r.oresp,r.pai].join(' '));return r}
 /* Auditoria rápida: no console (F12) digite auditoriaProgresso() */
 window.auditoriaProgresso=function(){const A=base(),conc=A.filter(r=>r.s==='conc'||r.s==='concatr'),dist={};
@@ -394,6 +396,9 @@ function vPlanos(rows){const R=resumo(rows),c=R.c;
  let h='<div class="grid g6">'+kpi('','','Total de planos',nf(R.n),'clique para ver todos')+kpi('ab',null,'Em aberto',nf(R.ab),'progresso médio '+(R.ab?R.pm+'%':'—'))+kpi('atrasado','atrasado','Atrasados',nf(c.atrasado),pc(c.atrasado,R.ab)+' dos abertos')+kpi('v7','v7','Vencem em 7 dias',nf(c.v7),'atenção imediata')+kpi('conc','conc','Concluídos',nf(R.conc),nf(c.concatr)+' com atraso')+kpi('conc',null,'Concluídos no prazo',R.pz==null?'—':R.pz+'%',nf(c.conc)+' de '+nf(R.conc))+'</div>';
  h+='<div class="grid g21"><div class="card"><div class="ct"><h2>Planos por mês de término</h2><span>clique em um mês para detalhar</span></div>'+linha(rows,'s',SIT,ORD,'mes','planos')+leg(R)+'</div><div class="card"><div class="ct"><h2>Situação dos planos</h2></div>'+donut(R,SIT,ORD,'s','planos')+'</div></div>';
  h+='<div class="grid g11"><div class="card"><div class="ct"><h2>Tempo de atraso</h2><span>apenas planos atrasados</span></div>'+aging(rows)+'</div><div class="card"><div class="ct"><h2>Por tipo do plano</h2></div>'+barras(agrupar(rows,'tipo').sort(porN),'tipo',8)+leg(R)+'</div></div>';
+ const atrP=agrupar(rows.filter(r=>r.s==='atrasado'),'resp').sort(porN);
+ h+='<div class="card" style="margin-bottom:14px"><div class="ct"><h2>Planos atrasados por responsável</h2><span>GMUD e oportunidade de melhoria · 10 pessoas com mais planos atrasados · clique para ver os planos</span></div>'
+   +(atrP.length?barras(atrP,'resp',10):'<div class="empty">Nenhum plano de ação atrasado. 🎉</div>')+'</div>';
  const top=rows.filter(r=>r.s==='atrasado').sort((a,b)=>a.dias-b.dias).slice(0,10);
  return h+'<div class="card"><div class="ct"><h2>10 maiores atrasos</h2><span>clique na linha para ver o plano</span></div>'+(top.length?'<div class="tw"><table><thead><tr><th>Cód. plano</th><th>Plano de ação</th><th>Cód. ocorrência</th><th>Responsável</th><th>Término</th><th class="num">Atraso</th></tr></thead><tbody>'+top.map(r=>'<tr class="clk" data-a="row" data-v="'+enc(pk(r))+'"><td class="nw">'+esc(r.cod)+'</td><td><div class="trunc">'+esc(r.nome)+'</div></td><td class="nw">'+lk(r.link,r.ocod)+'</td><td>'+esc(r.resp)+'</td><td class="nw">'+fmtD(r.fim)+'</td><td class="num nw rd">'+(-r.dias)+' dias</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Nenhum plano atrasado.</div>')+'</div>'}
 function vGestao(rows,R){const g=agrupar(rows,'resp').sort(PPOR),PG=pag('rank',g);
@@ -464,7 +469,7 @@ function rgBarLinha(meses,bars,linha,fmtL){
     P.forEach((p,i)=>{if(!p)return;d+=(d&&P[i-1]?' L':' M')+p[0].toFixed(1)+' '+p[1].toFixed(1)});
     g+='<path d="'+d+'" fill="none" stroke="'+linha.cor+'" stroke-width="3.5" stroke-linejoin="round"/>'
       +P.filter(Boolean).map(p=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="4.5" fill="#fff" stroke="'+linha.cor+'" stroke-width="2.2"><title>'+esc(linha.l+' · '+rgLab(p[2])+': '+fmtL(linha.v[p[2]]))+'</title></circle>'
-        +(()=>{const tx=fmtL(linha.v[p[2]]),w=tx.length*7.6+12,y=Math.max(4,p[1]-28);
+        +(()=>{const tx=fmtL(linha.v[p[2]]),w=tx.length*7.6+12,bt=H-pb-(H-pb-pt)*tot(p[2])/mx,y0=p[1]-28,y=Math.max(4,(tot(p[2])&&y0+19>bt-19)?Math.min(y0,bt-47):y0);
           return '<rect x="'+(p[0]-w/2).toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+w.toFixed(1)+'" height="19" rx="9.5" fill="'+linha.cor+'"/>'
             +'<text x="'+p[0]+'" y="'+(y+14).toFixed(1)+'" text-anchor="middle" font-size="12.5" font-weight="800" fill="#fff">'+tx+'</text>'})()).join('')}
   return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img">'+g+'</svg><div class="leg">'+bars.map(b=>'<span><i style="background:'+b.cor+'"></i>'+esc(b.l)+'</span>').join('')
@@ -507,7 +512,7 @@ function gzLer(d){
     GZ_ET.forEach(e=>{const x={ini:gzD(g(r,e.ini)),prev:gzD(g(r,e.prev)),fim:gzD(g(r,e.fim)),resp:(e.resp?String(g(r,e.resp)||'').trim():'')||o.resp};
       x.aqui=o.aberta&&e.ph.indexOf(norm(o.etapa))>=0;x.atr=x.prev?(x.fim?x.fim>x.prev:(x.aqui&&H>x.prev)):false;
       x.dias=x.ini&&x.fim?Math.max(0,Math.round((x.fim-x.ini)/DIA)):null;x.diasPrev=x.ini&&x.prev?Math.max(0,Math.round((x.prev-x.ini)/DIA)):null;o.et[e.k]=x});
-    o.dur=o.concl&&o.fim&&o.emi?Math.max(0,Math.round((o.fim-o.emi)/DIA)):null;return o}).filter(o=>o.cod);
+    o.dur=o.concl&&o.fim&&o.emi?Math.max(0,Math.round((o.fim-o.emi)/DIA)):null;return o}).filter(o=>o.cod&&catOk(o.cat));
 }
 function gzEscopo(){
   /* respeita os filtros do topo: GMUDs que têm plano no filtro; sem filtro, todas */
@@ -525,7 +530,7 @@ function vPrazoG(){
     return {e,n:l.length,a,p:l.length?a/l.length*100:null,med:dd.length?dd.reduce((s,x)=>s+x,0)/dd.length:null,prev:dp.length?dp.reduce((s,x)=>s+x,0)/dp.length:null,ag:l.filter(x=>x.aqui).length,agA:l.filter(x=>x.aqui&&x.atr).length}});
   const pior=ET.filter(x=>x.p!=null&&x.n>=3).sort((a,b)=>b.p-a.p)[0];
   let h='<div class="grid g6">'
-    +kpi('k-acc',null,'GMUDs e melhorias',nf(L.length),nf(L.filter(o=>/gmud/i.test(o.tipo)).length)+' GMUDs · '+nf(L.filter(o=>!/gmud/i.test(o.tipo)).length)+' oportunidades de melhoria')
+    +kpi('k-acc',null,'GMUDs e melhorias',nf(L.length),nf(L.filter(o=>/gmud/i.test(o.cat)).length)+' GMUDs · '+nf(L.filter(o=>!/gmud/i.test(o.cat)).length)+' oportunidades de melhoria')
     +kpi(tx==null?'':tx>=90?'k-ok':tx>=75?'k-v30':'k-venc',null,'Concluídas no prazo',tx==null?'—':Math.round(tx)+'%',nf(ok)+' de '+nf(C.length)+' concluídas · prazo oficial do Qualiex')
     +kpi(atr.length?'k-venc':'k-ok',null,'Abertas com prazo vencido',nf(atr.length),'de '+nf(ab.length)+' em aberto')
     +kpi('',null,'Tempo para implantar',md==null?'—':nf(md)+' dias','mediana da abertura até a conclusão')
@@ -536,12 +541,10 @@ function vPrazoG(){
     +gzCard('Onde as GMUDs abertas estão','etapa atual · atrasadas em vermelho',rgBarras(ET.filter(x=>x.ag).map(x=>({l:x.e.l,v:x.ag,seg:[{l:'Etapa atrasada',v:x.agA,cor:'#C0304F'},{l:'No prazo da etapa',v:x.ag-x.agA,cor:'#2F6BFF'}]})),nf,'Nenhuma GMUD aberta.')+rgLeg([['Etapa atrasada','#C0304F'],['No prazo da etapa','#2F6BFF']]))+'</div>';
   const ms=rgUlt(12),vp={},vn={},vok={},vat={},vmm={};ms.forEach(k=>{const l=(S.gz||[]).filter(o=>o.noPrazo!=null&&rgMes(o.fim)===k);vp[k]=l.length?l.filter(o=>o.noPrazo).length/l.length*100:null;
     vok[k]=l.filter(o=>o.noPrazo).length;vat[k]=l.length-vok[k];vn[k]=(S.gz||[]).filter(o=>!o.fora&&rgMes(o.emi)===k).length});
-  /* média móvel de 3 meses das abertas (tendência) */
-  ms.forEach((k,i)=>{const j=ms.slice(Math.max(0,i-2),i+1);vmm[k]=j.reduce((a,x)=>a+vn[x],0)/j.length});
   h+='<div class="grid g11">'+gzCard('Concluídas no prazo, mês a mês','pelo mês de conclusão · barras = concluídas (no prazo e com atraso) · linha = % no prazo · últimos 12 meses',
       rgBarLinha(ms,[{l:'Concluídas no prazo',cor:'#0E8A7D',v:vok},{l:'Concluídas com atraso',cor:'#C0304F',v:vat}],{l:'% no prazo',cor:'#0A1F6B',v:vp,pct:true},v=>Math.round(v)+'%'))
-    +gzCard('GMUDs abertas por mês','novas mudanças registradas · linha = média dos últimos 3 meses · últimos 12 meses',
-      rgBarLinha(ms,[{l:'Abertas no mês',cor:'#5B8DEF',v:vn}],{l:'Média de 3 meses',cor:'#0A1F6B',v:vmm,pct:false},v=>(Math.round(v*10)/10).toLocaleString('pt-BR')))+'</div>';
+    +gzCard('GMUDs abertas por mês','novas mudanças registradas · últimos 12 meses',
+      rgBarLinha(ms,[{l:'Abertas no mês',cor:'#5B8DEF',v:vn}],null,nf))+'</div>';
   const RM=new Map();L.forEach(o=>{let x=RM.get(o.resp);if(!x){x={n:o.resp,t:0,ab:0,atr:0,c:0,ok:0,d:[]};RM.set(o.resp,x)}x.t++;if(o.aberta)x.ab++;if(o.atr)x.atr++;if(o.noPrazo!=null){x.c++;if(o.noPrazo)x.ok++}if(o.dur!=null)x.d.push(o.dur)});
   h+=gzCard('Por responsável da GMUD','',rgTb([['Responsável'],['GMUDs',1],['Em aberto',1],['Prazo vencido',1],['Concluídas no prazo',1],['Tempo p/ implantar (mediana)',1]],
     [...RM.values()].sort((a,b)=>b.atr-a.atr||b.t-a.t).map(x=>'<tr><td><b>'+esc(x.n)+'</b></td><td class="num">'+nf(x.t)+'</td><td class="num">'+nf(x.ab)+'</td><td class="num" style="'+(x.atr?'color:var(--venc);font-weight:700':'')+'">'+nf(x.atr)+'</td><td class="num">'+(x.c?Math.round(x.ok/x.c*100)+'%':'—')+'</td><td class="num">'+(x.d.length?nf(gzMed(x.d))+' d':'—')+'</td></tr>'),'Sem dados.',15));
@@ -941,12 +944,12 @@ window.TV32_CFG={nome:"GMUD e Oportunidades de Melhoria",cor:"#4FD1C5",abas:['ge
     const titulo = h2 ? h2.textContent.replace(/\s+/g,' ').trim() : nomeDaAba(ab);
     if(ct) ct.remove();
     cl.querySelectorAll('button.btn, .shotb, [data-a="csv"], [data-a="rgcsv"], [data-a="lmcsv"], .pg, .pager, input, select, .seg').forEach(b => b.remove());
-    cl.querySelectorAll('p, div, span, small').forEach(e => { if(!e.children.length && /^\s*(clique|toque|passe o mouse)/i.test(e.textContent)) e.remove(); });
+    cl.querySelectorAll('p, div, span, small').forEach(e => { if(!e.children.length && (/^\s*(clique|toque|passe o mouse)/i.test(e.textContent) || /^\s*\+\s*\d+\s*(não exibid|itens? (não|fora))/i.test(e.textContent))) e.remove(); });
     [...cl.querySelectorAll('svg text')].forEach(t => { if(/^\s*clique/i.test(t.textContent)) t.remove(); });
     /* barras empilhadas (status em cores): número de cada cor embaixo da barra */
     linhasDeStatus(cd, cl);
     const bls = [...cl.querySelectorAll('.bl')];
-    const LIM = window.TV32_PERFIL === 'par' ? 6 : 8;   /* meia tela: menos linhas, letras maiores */
+    const LIM = window.TV32_PERFIL === 'par' ? 6 : 10;   /* meia tela: menos linhas, letras maiores */
     if(bls.length > LIM){
       bls.slice(LIM).forEach(b => b.remove());
       const nota = document.createElement('div'); nota.className = 't32mais'; nota.textContent = '+ '+(bls.length-LIM)+' itens (veja no painel)';
