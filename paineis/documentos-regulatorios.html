@@ -489,6 +489,12 @@ body.tv .bl>.t32seg i,body.tv .rgr>.t32seg i{width:9px;height:9px}
 #tv32 .t32gi .bl>.t32seg i,#tv32 .t32gi .rgr>.t32seg i{width:.75em;height:.75em}
 .bl.t32abaixo,.rgr.t32abaixo{grid-template-columns:minmax(0,1.25fr) minmax(0,1.5fr) auto!important;row-gap:1px}
 .bl.t32abaixo>.t32seg,.rgr.t32abaixo>.t32seg{grid-column:2 / 4;flex-wrap:wrap;margin-top:-2px}
+/* TV 32″: nomes das listas inteiros (até 2 linhas), coluna do nome maior */
+#tv32 .t32gi .bl{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto}
+#tv32 .t32gi .bl .bn,#tv32 .t32gi .rgr .rgn{white-space:normal;overflow:hidden;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.15;word-break:break-word}
+#tv32 .t32gi .bl.t32abaixo{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto!important}
+#tv32 .t32gi .leg i{width:.75em;height:.75em;border-radius:3px;vertical-align:-1px}
+#tv32 .t32gi .leg span{margin-right:28px}
 
 </style>
 </head>
@@ -963,11 +969,32 @@ function lmPainel(R){
   return '<div class="sl">'+LM_ORDEM.map(s=>{const n=R.c[s];
     return '<button class="sr" data-a="st" data-v="'+s+'">'+lmSw(s)+'<span>'+LM_ST[s].l+'</span><span><b>'+nf(n)+'</b><span class="pc">'+pct(n,R.total)+'%</span></span><span class="mb"><i style="width:'+pct(n,R.total)+'%;background:var('+LM_ST[s].v+')"></i></span></button>'}).join('')+'</div>';
 }
+/* ===== TV 32″: régua de vencimentos desenhada no tamanho real da tela =====
+   Colunas lado a lado (uma por cor), cada uma com o seu número; nomes em duas linhas, sem encostar. */
+function tvDimR(){const p=window.TV32_PERFIL;return p==='so'?{w:1780,h:680}:p==='mix'?{w:1780,h:560}:null}
+function reguaTV(cols,xh,T,defs){
+  const W=T.w,H=T.h-70,n=cols.length,sl=W/n,mt=58,mb=66,ch=H-mt-mb;
+  let mx=1;cols.forEach(c=>c.parts.forEach(p=>{if(p[0]>mx)mx=p[0]}));
+  const maxL=Math.max(...cols.map(c=>Math.max(c.l1.length,(c.l2||'').length))),fL=Math.min(19,(sl-10)/(maxL*.56));
+  const T2=(x,y,t,fs,cor,w)=>'<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" text-anchor="middle" font-size="'+fs.toFixed(1)+'" font-weight="'+(w||400)+'" fill="'+cor+'" font-family="IBM Plex Sans Condensed,Arial">'+t+'</text>';
+  let s='<svg data-tvn="1" viewBox="0 0 '+W+' '+H+'" width="100%" role="img">'+(defs||'')+'<line x1="0" x2="'+W+'" y1="'+(mt+ch)+'" y2="'+(mt+ch)+'" stroke="#DCE2EB" stroke-width="2"/>';
+  const xl=xh*sl;s+='<line x1="'+xl+'" x2="'+xl+'" y1="24" y2="'+(mt+ch)+'" stroke="#12203A" stroke-width="2" stroke-dasharray="6 5"/><text x="'+(xl+8)+'" y="30" font-size="18" font-weight="700" fill="#12203A">hoje</text>';
+  cols.forEach((c,k)=>{
+    const vis=c.parts.filter(p=>p[0]>0),np=Math.max(1,vis.length),gap=4,gw=Math.min(sl*.78,np*70),bw=(gw-gap*(np-1))/np,x0=k*sl+(sl-gw)/2;
+    const dig=Math.max(1,...vis.map(p=>String(nf(p[0])).length)),fV=Math.max(14,Math.min(23,bw/(dig*.6)));
+    vis.forEach((p,j)=>{const h=Math.max(3,p[0]/mx*ch),x=x0+j*(bw+gap),y=mt+ch-h;
+      s+='<rect data-rot="1" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="4" fill="'+p[1]+'"><title>'+c.l1+' '+(c.l2||'')+' · '+p[2]+': '+nf(p[0])+'</title></rect>'
+        +T2(x+bw/2,y-9,nf(p[0]),fV,'#12203A',800)});
+    const cx=k*sl+sl/2;s+=T2(cx,mt+ch+fL+8,c.l1,fL,'#3B4A66',600)+(c.l2?T2(cx,mt+ch+fL*2.25+8,c.l2,fL*.9,'#6B7A93',400):'');
+  });
+  return s+'</svg>';
+}
 function lmRegua(rows){
   const ids=['venc'];for(let i=0;i<12;i++)ids.push('m'+i);ids.push('m12','sem');
   const B={};ids.forEach(i=>B[i]={v30:0,v90:0,ok:0,n:0});
   rows.forEach(r=>{const b=B[lmBucket(r)];b.n++;if(r.st==='v30'||r.st==='v90'||r.st==='ok')b[r.st]++});
-  const W=840,H=250,mt=26,mb=46,ml=6,sl=(W-ml*2)/ids.length,bw=Math.min(36,sl-12),ch=H-mt-mb,mx=Math.max(1,...ids.map(i=>B[i].n)),y=v=>v/mx*ch;
+  {const T=tvDimR();if(T)return reguaTV(ids.map(id=>{const b=B[id];let l1,l2='';if(id==='venc'){l1='Vencidos'}else if(id==='sem'){l1='Sem';l2='prazo'}else if(id==='m12'){l1='Depois';l2='12 meses'}else{const t=lmRotulo(id).split('/');l1=t[0];l2=t[1]};return {l1,l2,parts:id==='venc'?[[b.n,'#C0304F','Vencido']]:id==='sem'?[[b.n,'#A9B4C6','Sem prazo']]:[[b.ok,'#0E8A7D','Mais de 90 dias'],[b.v90,'#8FAE2F','31 a 90 dias'],[b.v30,'#E3A008','Até 30 dias']]}}),1,T,'')}
+  const W=980,H=250,mt=26,mb=50,ml=6,sl=(W-ml*2)/ids.length,bw=Math.min(36,sl-12),ch=H-mt-mb,mx=Math.max(1,...ids.map(i=>B[i].n)),y=v=>v/mx*ch;
   let s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Distribuição dos documentos por vencimento"><line x1="'+ml+'" x2="'+(W-ml)+'" y1="'+(mt+ch)+'" y2="'+(mt+ch)+'" stroke="#DCE2EB"/>';
   const xh=ml+sl;
   s+='<line x1="'+xh+'" x2="'+xh+'" y1="12" y2="'+(mt+ch)+'" stroke="#12203A" stroke-dasharray="3 3"/><text x="'+(xh+5)+'" y="14" font-size="11" fill="#12203A">hoje</text>';
@@ -975,9 +1002,9 @@ function lmRegua(rows){
     const b=B[id],x=ml+k*sl+(sl-bw)/2;let yy=mt+ch;
     const seg=(h,f)=>{if(!h)return;yy-=h;s+='<rect x="'+x+'" y="'+yy+'" width="'+bw+'" height="'+h+'" fill="'+f+'"/>'};
     if(id==='venc')seg(y(b.n),'#C0304F');else if(id==='sem')seg(y(b.n),'#A9B4C6');else{seg(y(b.ok),'#0E8A7D');seg(y(b.v90),'#8FAE2F');seg(y(b.v30),'#E3A008')}
-    if(b.n)s+='<text x="'+(x+bw/2)+'" y="'+(yy-5)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#12203A" font-family="IBM Plex Sans Condensed,Arial">'+nf(b.n)+'</text>';
+    if(b.n)s+='<text x="'+(x+bw/2)+'" y="'+(yy-5)+'" text-anchor="middle" font-size="13.5" font-weight="700" fill="#12203A" font-family="IBM Plex Sans Condensed,Arial">'+nf(b.n)+'</text>';
     let l1,l2='';if(id==='venc'){l1='Vencidos'}else if(id==='sem'){l1='Sem';l2='prazo'}else if(id==='m12'){l1='Depois';l2='12 meses'}else{const t=lmRotulo(id).split('/');l1=t[0];l2=t[1]}
-    s+='<text x="'+(x+bw/2)+'" y="'+(mt+ch+16)+'" text-anchor="middle" font-size="11" fill="#3B4A66">'+l1+'</text><text x="'+(x+bw/2)+'" y="'+(mt+ch+29)+'" text-anchor="middle" font-size="11" fill="#6B7A93">'+l2+'</text>';
+    s+='<text x="'+(x+bw/2)+'" y="'+(mt+ch+16)+'" text-anchor="middle" font-size="12.5" fill="#3B4A66">'+l1+'</text><text x="'+(x+bw/2)+'" y="'+(mt+ch+31)+'" text-anchor="middle" font-size="12" fill="#6B7A93">'+l2+'</text>';
     s+='<rect data-a="bucket" data-v="'+id+'" x="'+(ml+k*sl)+'" y="'+mt+'" width="'+sl+'" height="'+(ch+mb-6)+'" fill="transparent" style="cursor:pointer"><title>'+lmRotulo(id)+': '+nf(b.n)+' documentos</title></rect>';
   });
   return s+'</svg>';
@@ -1132,7 +1159,8 @@ function regua(rows){
   const ids=['pend','venc'];for(let i=0;i<12;i++)ids.push('m'+i);ids.push('m12','sem');
   const B={};ids.forEach(i=>B[i]={v30:0,v90:0,ok:0,n:0});
   rows.forEach(r=>{const b=B[bucketOf(r)];b.n++;if(r.st==='v30'||r.st==='v90'||r.st==='ok')b[r.st]++});
-  const W=840,H=250,mt=26,mb=46,ml=6,sl=(W-ml*2)/ids.length,bw=Math.min(36,sl-12),ch=H-mt-mb;
+  {const T=tvDimR();if(T)return reguaTV(ids.map(id=>{const b=B[id];let l1,l2='';if(id==='pend'){l1='Sem';l2='arquivo'}else if(id==='venc'){l1='Vencidos'}else if(id==='sem'){l1='Sem';l2='venc.'}else if(id==='m12'){l1='Depois';l2='12 meses'}else{const t=rotulo(id).split('/');l1=t[0];l2=t[1]};return {l1,l2,parts:id==='pend'?[[b.n,'url(#htT)','Sem arquivo']]:id==='venc'?[[b.n,'#C0304F','Vencido']]:id==='sem'?[[b.n,'#A9B4C6','Sem data de vencimento']]:[[b.ok,'#0E8A7D','Mais de 90 dias'],[b.v90,'#8FAE2F','31 a 90 dias'],[b.v30,'#E3A008','Até 30 dias']]}}),2,T,'<defs><pattern id="htT" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#3A4660"/><rect width="5" height="10" fill="#5A6684"/></pattern></defs>')}
+  const W=980,H=250,mt=26,mb=50,ml=6,sl=(W-ml*2)/ids.length,bw=Math.min(36,sl-12),ch=H-mt-mb;
   const mx=Math.max(1,...ids.map(i=>B[i].n)), y=v=>v/mx*ch;
   let s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Distribuição dos documentos por vencimento"><defs><pattern id="ht" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#3A4660"/><rect width="4" height="8" fill="#5A6684"/></pattern>'+
     [['gV','#E04A6A','#B02548'],['gO','#14B3A2','#0B7A6E'],['gG','#A9CB45','#7F9E26'],['gY','#F5B82E','#D99200'],['gS','#BCC6D8','#98A5BC']]
@@ -1151,11 +1179,11 @@ function regua(rows){
         s+='<path d="M'+x+','+(yy+h)+'V'+(yy+r)+'Q'+x+','+yy+' '+(x+r)+','+yy+'H'+(x+bw-r)+'Q'+(x+bw)+','+yy+' '+(x+bw)+','+(yy+r)+'V'+(yy+h)+'Z" fill="'+p[1]+'"><title>'+p[3]+': '+nf(p[2])+'</title></path>'}
       else s+='<rect x="'+x+'" y="'+yy+'" width="'+bw+'" height="'+h+'" fill="'+p[1]+'"><title>'+p[3]+': '+nf(p[2])+'</title></rect>';
     });
-    if(b.n) s+='<text x="'+(x+bw/2)+'" y="'+(yy-5)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#12203A" font-family="IBM Plex Sans Condensed,Arial">'+nf(b.n)+'</text>';
+    if(b.n) s+='<text x="'+(x+bw/2)+'" y="'+(yy-5)+'" text-anchor="middle" font-size="13.5" font-weight="700" fill="#12203A" font-family="IBM Plex Sans Condensed,Arial">'+nf(b.n)+'</text>';
     let l1,l2='';
     if(id==='pend'){l1='Sem';l2='arquivo'}else if(id==='venc'){l1='Vencidos'}else if(id==='sem'){l1='Sem';l2='venc.'}else if(id==='m12'){l1='Depois';l2='12 meses'}
     else{const t=rotulo(id).split('/');l1=t[0];l2=t[1]}
-    s+='<text x="'+(x+bw/2)+'" y="'+(mt+ch+16)+'" text-anchor="middle" font-size="11" fill="#3B4A66">'+l1+'</text><text x="'+(x+bw/2)+'" y="'+(mt+ch+29)+'" text-anchor="middle" font-size="11" fill="#6B7A93">'+l2+'</text>';
+    s+='<text x="'+(x+bw/2)+'" y="'+(mt+ch+16)+'" text-anchor="middle" font-size="12.5" fill="#3B4A66">'+l1+'</text><text x="'+(x+bw/2)+'" y="'+(mt+ch+31)+'" text-anchor="middle" font-size="12" fill="#6B7A93">'+l2+'</text>';
     s+='<rect data-a="bucket" data-v="'+id+'" x="'+(ml+k*sl)+'" y="'+mt+'" width="'+sl+'" height="'+(ch+mb-6)+'" fill="transparent" style="cursor:pointer"><title>'+rotulo(id)+': '+nf(b.n)+' documentos</title></rect>';
   });
   return s+'</svg>';
@@ -2015,9 +2043,9 @@ window.TV32_CFG={nome:"Documentos Regulatórios",cor:"#3DDC97",abas:['geral'],ex
       if(!ws) return;
       /* muitos números (muitas cores): vão para a linha de baixo, para não cortar os nomes */
       const nMax = Math.max(...L.map(b => b.querySelectorAll(':scope > .t32seg > span').length));
-      const larg = L[0].clientWidth || 1, embaixo = ws > larg * .3 || (!!root.closest('#tv32') && nMax >= 3);
+      const larg = L[0].clientWidth || 1, embaixo = ws > larg * .3 || (!!root.closest('#tv32') && nMax >= 3 && (ws > larg * .22 || !!root.closest('.n2')));
       L.forEach(b => { b.classList.toggle('t32abaixo', embaixo);
-        b.style.gridTemplateColumns = embaixo ? '' : 'minmax(0,1.1fr) minmax(0,1.35fr) '+Math.ceil(wv+2)+'px '+Math.ceil(ws+2)+'px'; });
+        b.style.gridTemplateColumns = embaixo ? '' : (root.closest('#tv32') ? 'minmax(0,1.5fr) minmax(0,1fr) ' : 'minmax(0,1.1fr) minmax(0,1.35fr) ')+Math.ceil(wv+2)+'px '+Math.ceil(ws+2)+'px'; });
     });
   }
   /* um card do BI vira um gráfico para a TV (sem botões, dicas e com ids próprios) */
@@ -2033,10 +2061,11 @@ window.TV32_CFG={nome:"Documentos Regulatórios",cor:"#3DDC97",abas:['geral'],ex
     /* barras empilhadas (status em cores): número de cada cor embaixo da barra */
     linhasDeStatus(cd, cl);
     const bls = [...cl.querySelectorAll('.bl')];
-    if(bls.length > 8){
-      bls.slice(8).forEach(b => b.remove());
-      const nota = document.createElement('div'); nota.className = 't32mais'; nota.textContent = '+ '+(bls.length-8)+' itens (veja no painel)';
-      bls[7].after(nota);
+    const LIM = window.TV32_PERFIL === 'par' ? 6 : 8;   /* meia tela: menos linhas, letras maiores */
+    if(bls.length > LIM){
+      bls.slice(LIM).forEach(b => b.remove());
+      const nota = document.createElement('div'); nota.className = 't32mais'; nota.textContent = '+ '+(bls.length-LIM)+' itens (veja no painel)';
+      bls[LIM-1].after(nota);
     }
     const ren = {};
     cl.querySelectorAll('[id]').forEach(e => { const n = 't32x' + (++T.uid) + '_' + e.id; ren[e.id] = n; e.id = n; });
@@ -2059,8 +2088,12 @@ window.TV32_CFG={nome:"Documentos Regulatórios",cor:"#3DDC97",abas:['geral'],ex
     return {key: ab+'|kpi|'+l, kpi:true, aba: ab, nomeAba: nomeDaAba(ab), titulo: l, v: kv.textContent.replace(/\s+/g,' ').trim(), l, s: ks ? ks.textContent.replace(/\s+/g,' ').trim() : '', c};
   }
   /* todos os gráficos das abas pedidas (respeita os filtros que estiverem aplicados no BI) */
-  function graficos(abas){
+  function graficos(abas, perfil){
     const cfg = window.TV32_CFG || {};
+    window.TV32_PERFIL = perfil || null;   /* o BI pode desenhar no tamanho da TV: 'so' (tela inteira) ou 'par' (meia tela) */
+    try{ return graficosX(abas, cfg); } finally { window.TV32_PERFIL = null; }
+  }
+  function graficosX(abas, cfg){
     if(typeof cfg.opcoes === 'function'){ try{ return cfg.opcoes() || []; }catch(e){ return []; } }
     const S0 = (typeof S!=='undefined') ? S : null, tab0 = S0 && S0.tab, out = [], vistos = new Set();
     abas.forEach(ab => {
@@ -2070,6 +2103,7 @@ window.TV32_CFG={nome:"Documentos Regulatórios",cor:"#3DDC97",abas:['geral'],ex
       /* cartões de números (KPIs): também podem ir para a TV, numa faixa em cima de uma tela ou numa tela só deles */
       main.querySelectorAll('.kpi').forEach(k => { const g = kpiDoCard(k, ab); if(g && !vistos.has(g.key)){ vistos.add(g.key); out.push(g); } });
     });
+    window.TV32_PERFIL = null;
     try{ if(S0) S0.tab = tab0; (typeof render==='function') && render(); }catch(e){}
     return out;
   }
@@ -2105,6 +2139,16 @@ window.TV32_CFG={nome:"Documentos Regulatórios",cor:"#3DDC97",abas:['geral'],ex
     if(faixa.length) out.push({tipo:'kpi', titulo:faixa[0].nomeAba, itens:faixa});
     return out.slice(0, max);
   }
+  /* cada gráfico desenhado duas vezes: para a tela inteira e para meia tela */
+  function duplo(abas){
+    const so = graficos(abas, 'so'), mp = new Map(graficos(abas, 'par').map(g => [g.key, g])), mm = new Map(graficos(abas, 'mix').map(g => [g.key, g]));
+    return new Map(so.map(g => [g.key, Object.assign({}, g, {htmlSo:g.html, htmlPar:(mp.get(g.key) || g).html, htmlMix:(mm.get(g.key) || g).html})]));
+  }
+  function encaixa(sls){
+    sls.forEach(sl => { if(!sl.itens || sl.tipo === 'kpi' || sl.tipo === 'tiles') return;
+      const dois = sl.itens.length === 2; sl.itens = sl.itens.map(g => Object.assign({}, g, {html: (dois ? g.htmlPar : sl.tipo === 'mix' ? g.htmlMix : g.htmlSo) || g.html})); });
+    return sls;
+  }
   function coletar(){
     const cfg = window.TV32_CFG || {};
     const ESCOLHA = (SEL && SEL.length) ? SEL : (Array.isArray(cfg.padrao) && cfg.padrao.length ? cfg.padrao : null);
@@ -2114,13 +2158,14 @@ window.TV32_CFG={nome:"Documentos Regulatórios",cor:"#3DDC97",abas:['geral'],ex
          (lado a lado: 2 gráficos seguidos dividem a tela; velocímetros, até 4) */
       const its = ESCOLHA.map(selItem);
       const abas = [...new Set(its.map(x => x.key.split('|')[0]))];
-      const todos = graficos(abas), por = new Map(todos.map(g => [g.key, g]));
-      return telas(its.map(x => { const g = por.get(x.key); return g ? Object.assign({}, g, {modo:x.modo || (g.kpi ? 'faixa' : 'so')}) : null; }).filter(Boolean), 15);
+      const por = duplo(abas);
+      return encaixa(telas(its.map(x => { const g = por.get(x.key); return g ? Object.assign({}, g, {modo:x.modo || (g.kpi ? 'faixa' : 'so')}) : null; }).filter(Boolean), 15));
     }
     /* automático: gráficos da visão geral e da aba de destaque (sem os cartões de números) */
     const abas = (cfg.abas || []).slice(0, 1).concat(cfg.extras || []);
-    const todos = graficos(abas.length ? abas : abasDoBI().slice(0, 1).map(x => x.v)).filter(g => !g.kpi);
-    return telas(todos, 5);
+    const ab2 = abas.length ? abas : abasDoBI().slice(0, 1).map(x => x.v);
+    const por = duplo(ab2);
+    return encaixa(telas([...por.values()].filter(g => !g.kpi), 5));
   }
   /* número de cada parte nas colunas/barras empilhadas de um SVG (vale para o painel normal, o Modo TV e o TV 32″).
      Dentro da parte quando couber; parte baixa demais: ao lado da coluna, na cor dela, sem encostar em outro número. */
@@ -2235,6 +2280,12 @@ window.TV32_CFG={nome:"Documentos Regulatórios",cor:"#3DDC97",abas:['geral'],ex
       const gi = box.querySelector('.t32gi'); if(!gi) return;
       alinharListas(gi);
       const W = box.clientWidth - 16, H = box.clientHeight - 8, MAX = box.closest('.n1') ? 3.2 : 2.4;
+      if(gi.querySelector('svg[data-tvn]')){
+        gi.style.zoom = 1; gi.style.width = W+'px';
+        gi.querySelectorAll('.leg, .ks3, p').forEach(e => { if(!e.closest('svg')) e.style.fontSize = '22px'; });
+        if(gi.scrollHeight > H) gi.style.zoom = (H / gi.scrollHeight).toFixed(3);
+        return;
+      }
       /* gráfico SVG que acompanha a largura: vale o tamanho final na tela; lista de barras: vale o zoom */
       const fluido = !!gi.querySelector('svg[width="100%"], svg:not([width])');
       let melhor = {nota:0, z:1, w:560};
