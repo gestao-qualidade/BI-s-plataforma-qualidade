@@ -289,7 +289,7 @@ body.tv .bl>.t32seg i,body.tv .rgr>.t32seg i{width:9px;height:9px}
 /* ===== CONFIGURAÇÃO ===== */
 const CONFIG={
   EX_COLABORADORES:[], /* nomes (como no Qualiex) de quem saiu da empresa; planos abertos deles aparecem com o selo "Redirecionar". Ex.: ['SERGIO LUIZ DA SILVA'] */
-  CATEGORIAS:['gmud','oportunidade de melhoria'], /* considera SOMENTE a coluna "Categoria" da ocorrência: GMUD e Oportunidade de Melhoria */
+  CATEGORIAS:['gmud','oportunidade de melhoria','melhoria continua'], /* considera SOMENTE a coluna "Categoria" da ocorrência: GMUD, Oportunidade de Melhoria e Melhoria Contínua (sem acento, em minúsculas) */
   API_URL:"https://script.google.com/macros/s/AKfycbwhzxHe0KUllkw0suKMql9mBWA-cyDW9OcSJpJ_Ui8TmvS1MJQtnJsXtTVjzG5wMX3C/exec",API_TOKEN:"" /* só se hospedar fora do Apps Script; dentro dele, deixe vazio */
 };
 const DIA=864e5,HOJE=(()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime()})();
